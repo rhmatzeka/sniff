@@ -8,5 +8,5 @@ contracts/cache
 /.env
 *.session
 *.session.tmp
-data/
-server/data/
+/data/
+/server/data/

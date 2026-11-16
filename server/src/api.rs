@@ -33,7 +33,8 @@ pub struct AppState {
 struct WebState {
     store: Store,
     base_url: String,
-    shell: std::sync::Arc<String>,
+    /// None kalau cangkang hilang atau tanpa kedua penanda.
+    shell: Option<std::sync::Arc<String>>,
 }
 
 fn html_response(status: StatusCode, body: String) -> Response {
@@ -49,6 +50,18 @@ fn html_response(status: StatusCode, body: String) -> Response {
 }
 
 async fn report_page(State(ws): State<WebState>, Path(id): Path<String>) -> Response {
+    let Some(shell) = &ws.shell else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            [
+                (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
+                (header::CACHE_CONTROL, "no-store"),
+                (header::HeaderName::from_static("x-robots-tag"), "noindex"),
+            ],
+            "Halaman rapor sedang tidak tersedia. Coba lagi nanti.",
+        )
+            .into_response();
+    };
     let found = match ws.store.get_report_any(&id).await {
         Ok(f) => f,
         Err(e) => return internal(e),
@@ -57,7 +70,7 @@ async fn report_page(State(ws): State<WebState>, Path(id): Path<String>) -> Resp
         Some((r, hidden)) => render_report(Some(r), *hidden, &ws.base_url),
         None => render_report(None, false, &ws.base_url),
     };
-    html_response(rendered.status, fill_shell(&ws.shell, &rendered))
+    html_response(rendered.status, fill_shell(shell, &rendered))
 }
 
 /// Cache-Control untuk aset statis kalau handler belum menetapkannya.
@@ -93,16 +106,19 @@ pub fn app(state: AppState, web_dist: Option<std::path::PathBuf>) -> Router {
     let mut router = api_router(state.clone());
     if let Some(dir) = web_dist {
         // Cangkang rapor dibaca sekali saat start.
-        let shell = std::fs::read_to_string(dir.join("r").join("index.html")).unwrap_or_default();
-        if !(shell.contains("<!--cek:head-->") && shell.contains("<!--cek:report-->")) {
-            tracing::warn!(
-                "cangkang rapor tidak memuat penanda <!--cek:head--> dan <!--cek:report-->"
+        let shell = std::fs::read_to_string(dir.join("r").join("index.html"))
+            .ok()
+            .filter(|s| s.contains("<!--cek:head-->") && s.contains("<!--cek:report-->"));
+        if shell.is_none() {
+            tracing::error!(
+                "cangkang rapor {}/r/index.html hilang atau tanpa penanda <!--cek:head--> dan <!--cek:report-->: /r/{{id}} akan 503",
+                dir.display()
             );
         }
         let ws = WebState {
             store: state.store.clone(),
             base_url: state.public_base_url.clone(),
-            shell: std::sync::Arc::new(shell),
+            shell: shell.map(std::sync::Arc::new),
         };
         let mut pages = Router::new().route("/r/{id}", get(report_page));
         for name in ["daftar", "admin"] {
@@ -945,6 +961,27 @@ mod tests {
                 .unwrap();
             assert_eq!(resp.status(), StatusCode::OK, "{uri}");
             assert_eq!(resp.headers()[header::CONTENT_ENCODING], "gzip", "{uri}");
+        }
+    }
+
+    #[tokio::test]
+    async fn report_page_is_503_when_shell_is_broken() {
+        let st = state().await;
+        let r = bahaya_report(&st).await;
+        for shell in [
+            Some("<html>tanpa penanda</html>"),
+            Some("<!--cek:head-->"),
+            None,
+        ] {
+            let dir = web_dir();
+            match shell {
+                Some(c) => std::fs::write(dir.path().join("r/index.html"), c).unwrap(),
+                None => std::fs::remove_file(dir.path().join("r/index.html")).unwrap(),
+            }
+            let (s, h, body) = call_web(&st, &dir, &format!("/r/{}", r.id)).await;
+            assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE, "{shell:?}");
+            assert_eq!(h["x-robots-tag"], "noindex");
+            assert!(body.contains("tidak tersedia"));
         }
     }
 
