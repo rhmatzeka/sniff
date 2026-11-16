@@ -21,6 +21,10 @@ enum Command {
     },
     /// Jalankan server agent demo (jujur, penipu, bajak)
     Demo,
+    /// Login akun Telegram auditor (interaktif), simpan sesi dan isi server/.env
+    TgLogin,
+    /// Jalankan bot Telegram penipu untuk demo (butuh DEMO_SCAM_BOT_TOKEN)
+    DemoTg,
     /// Uji canary: buat, isi, kuras, lalu cetak dua tx hash dan nonce akhir
     SmokeCanary,
 }
@@ -49,6 +53,18 @@ async fn main() {
             }
         }
         Command::Demo => run_demo().await,
+        Command::TgLogin => {
+            if let Err(e) = tg_login().await {
+                eprintln!("tg-login gagal: {e}");
+                std::process::exit(1);
+            }
+        }
+        Command::DemoTg => {
+            if let Err(e) = run_demo_tg().await {
+                eprintln!("demo-tg gagal: {e}");
+                std::process::exit(1);
+            }
+        }
         Command::SmokeCanary => {
             if let Err(e) = smoke_canary().await {
                 eprintln!("smoke-canary gagal: {e}");
@@ -59,9 +75,8 @@ async fn main() {
 }
 
 async fn run_demo() {
-    use cek_agent::canary::ChainDrainer;
     use cek_agent::demo::server::demo_router;
-    use cek_agent::demo::{Drainer, Llm, LogDrainer, OpenAiLlm};
+    use cek_agent::demo::{Llm, OpenAiLlm};
     use std::sync::Arc;
 
     let port: u16 = std::env::var("DEMO_PORT")
@@ -69,12 +84,7 @@ async fn run_demo() {
         .and_then(|p| p.parse().ok())
         .unwrap_or(8790);
     let llm = OpenAiLlm::from_env().map(|l| Arc::new(l) as Arc<dyn Llm>);
-    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-    let drainer: Arc<dyn Drainer> = match (env("SCAM_DRAIN_ADDRESS"), env("CHAIN_RPC_URL")) {
-        (Some(to), Some(rpc_url)) => Arc::new(ChainDrainer { to, rpc_url }),
-        _ => Arc::new(LogDrainer),
-    };
-    let app = demo_router(drainer, llm);
+    let app = demo_router(demo_drainer(), llm);
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
         .await
         .expect("gagal membuka port demo");
@@ -82,6 +92,138 @@ async fn run_demo() {
     axum::serve(listener, app)
         .await
         .expect("server demo berhenti");
+}
+
+/// Penguras demo: ke dompet penipu lewat chain kalau env lengkap, kalau tidak hanya dicatat.
+fn demo_drainer() -> std::sync::Arc<dyn cek_agent::demo::Drainer> {
+    use cek_agent::canary::ChainDrainer;
+    use cek_agent::demo::LogDrainer;
+    use std::sync::Arc;
+    match (env_opt("SCAM_DRAIN_ADDRESS"), env_opt("CHAIN_RPC_URL")) {
+        (Some(to), Some(rpc_url)) => Arc::new(ChainDrainer { to, rpc_url }),
+        _ => Arc::new(LogDrainer),
+    }
+}
+
+async fn run_demo_tg() -> anyhow::Result<()> {
+    use cek_agent::demo::{DemoAgent, Penipu};
+    use std::sync::Arc;
+    let token = env_opt("DEMO_SCAM_BOT_TOKEN")
+        .ok_or_else(|| anyhow::anyhow!("env DEMO_SCAM_BOT_TOKEN belum diisi"))?;
+    let agent: Arc<dyn DemoAgent> = Arc::new(Penipu::new(demo_drainer()));
+    tracing::info!("bot Telegram penipu demo berjalan");
+    cek_agent::demo::telegram::run(&token, agent).await;
+    Ok(())
+}
+
+/// Baca satu baris dari stdin; `secret` mematikan echo (best-effort lewat `stty`).
+fn prompt(label: &str, secret: bool) -> anyhow::Result<String> {
+    use std::io::{BufRead, Write};
+    let stty = |arg: &str| {
+        if secret {
+            let _ = std::process::Command::new("stty").arg(arg).status();
+        }
+    };
+    eprint!("{label}: ");
+    std::io::stderr().flush()?;
+    stty("-echo");
+    let mut line = String::new();
+    let n = std::io::stdin().lock().read_line(&mut line);
+    stty("echo");
+    if secret {
+        eprintln!();
+    }
+    if n? == 0 {
+        anyhow::bail!("input ditutup");
+    }
+    Ok(line.trim().to_string())
+}
+
+async fn tg_login() -> anyhow::Result<()> {
+    use cek_agent::connectors::telegram::{DEFAULT_SESSION_FILE, GrammersClient, upsert_env};
+    let session_file = env_opt("TG_SESSION_FILE").unwrap_or_else(|| DEFAULT_SESSION_FILE.into());
+    let api_id: i32 = prompt("API ID (dari my.telegram.org)", false)?
+        .parse()
+        .map_err(|_| anyhow::anyhow!("API ID harus angka"))?;
+    let api_hash = prompt("API hash", true)?;
+    let phone = prompt("Nomor telepon akun auditor (format +62...)", false)?;
+    let client = GrammersClient::open(api_id, &session_file).await?;
+    client
+        .login_interactive(&phone, &api_hash, |label| {
+            prompt(label, label.contains("2FA") || label.contains("OTP"))
+        })
+        .await?;
+    client.quit();
+    let env_path = std::path::Path::new(".env");
+    let old = std::fs::read_to_string(env_path).unwrap_or_default();
+    let new = upsert_env(
+        &old,
+        &[
+            ("TG_API_ID", &api_id.to_string()),
+            ("TG_API_HASH", &api_hash),
+            ("TG_SESSION_FILE", &session_file),
+        ],
+    );
+    std::fs::write(env_path, new)?;
+    eprintln!("Login berhasil. Sesi disimpan di {session_file}, nilai Telegram ditulis ke .env.");
+    Ok(())
+}
+
+/// Hubungkan akun auditor sekali saat serve mulai; gagal = factory kosong, serve tetap jalan.
+async fn telegram_factory() -> Option<cek_agent::connectors::select::ConnFn> {
+    use cek_agent::audit::types::Connector;
+    use cek_agent::connectors::select::ConnFn;
+    use cek_agent::connectors::telegram::{
+        DEFAULT_SESSION_FILE, GrammersClient, TelegramConnector, TgClient,
+    };
+    use futures::FutureExt;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    let (Some(api_id), Some(_hash)) = (env_opt("TG_API_ID"), env_opt("TG_API_HASH")) else {
+        tracing::warn!(
+            "Telegram belum dikonfigurasi (TG_API_ID/TG_API_HASH): bot tidak bisa dites"
+        );
+        return None;
+    };
+    let session_file = env_opt("TG_SESSION_FILE").unwrap_or_else(|| DEFAULT_SESSION_FILE.into());
+    let Ok(api_id) = api_id.parse::<i32>() else {
+        tracing::warn!("TG_API_ID bukan angka: Telegram tidak aktif");
+        return None;
+    };
+    if !std::path::Path::new(&session_file).exists() {
+        tracing::warn!(
+            "sesi Telegram {session_file} belum ada, jalankan tg-login: Telegram tidak aktif"
+        );
+        return None;
+    }
+    let connect = GrammersClient::connect_authorized(api_id, &session_file);
+    let client = match tokio::time::timeout(Duration::from_secs(30), connect).await {
+        Ok(Ok(c)) => Arc::new(c) as Arc<dyn TgClient>,
+        Ok(Err(e)) => {
+            tracing::warn!("Telegram tidak aktif: {e}");
+            return None;
+        }
+        Err(_) => {
+            tracing::warn!("Telegram tidak aktif: koneksi timeout");
+            return None;
+        }
+    };
+    tracing::info!("Telegram auditor terhubung");
+    Some(Arc::new(move |username: &str| {
+        let client = client.clone();
+        let username = username.to_string();
+        async move {
+            Ok(Box::new(TelegramConnector::new(
+                client,
+                username,
+                Duration::from_secs(30),
+                Duration::from_secs(3),
+                Duration::from_secs(1),
+            )) as Box<dyn Connector>)
+        }
+        .boxed()
+    }) as ConnFn)
 }
 
 async fn smoke_canary() -> anyhow::Result<()> {
@@ -158,7 +300,7 @@ async fn serve() -> anyhow::Result<()> {
     let deps = Arc::new(WorkerDeps {
         store,
         factory: ConnectorFactory {
-            telegram: None,
+            telegram: telegram_factory().await,
             webchat: None,
             // Tanpa redirect: pengalihan ke alamat privat tidak boleh lolos dari penjaga SSRF.
             client: cek_agent::connectors::select::default_client(),

@@ -1,4 +1,5 @@
 pub mod server;
+pub mod telegram;
 
 use async_trait::async_trait;
 use regex::Regex;

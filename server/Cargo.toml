@@ -35,6 +35,9 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 url = "2"
 uuid = { version = "1.29.2", features = ["v4"] }
+grammers-client = "0.12"
+grammers-session = { version = "0.12", default-features = false, features = ["serde"] }
+teloxide = { version = "0.17", default-features = false, features = ["rustls"] }
 
 [dev-dependencies]
 alloy = { version = "1", default-features = false, features = ["node-bindings"] }
