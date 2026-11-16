@@ -5,4 +5,6 @@ pub mod connectors;
 pub mod demo;
 pub mod passive;
 pub mod report;
+pub mod service;
 pub mod store;
+pub mod worker;

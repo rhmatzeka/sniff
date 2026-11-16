@@ -187,6 +187,8 @@ impl Store {
         requester: &str,
         now: DateTime<Utc>,
     ) -> Result<Job> {
+        // Bulatkan seperti yang dibaca ulang dari DB (mikrodetik).
+        let now = parse_ts(&ts(now))?;
         let id = uuid::Uuid::new_v4().to_string();
         sqlx::query(
             "INSERT INTO jobs (id, target_id, target, status, requester, created_at) \
@@ -480,6 +482,14 @@ mod tests {
 
     async fn store() -> Store {
         Store::connect("sqlite::memory:").await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn created_job_equals_reread_job() {
+        let s = store().await;
+        let now = t0() + Duration::nanoseconds(123_456_789);
+        let a = s.create_job(&target("a"), "r", now).await.unwrap();
+        assert_eq!(s.get_job(&a.id).await.unwrap().unwrap(), a);
     }
 
     #[tokio::test]

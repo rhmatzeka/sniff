@@ -56,16 +56,22 @@ pub fn detect_target(input: &str) -> Option<Target> {
         let first = parsed.path_segments()?.next().unwrap_or("");
         return telegram(first);
     }
-    if !host.contains('.') {
+    let literal_ip = matches!(parsed.host(), Some(url::Host::Ipv4(_) | url::Host::Ipv6(_)));
+    if !(host.contains('.') || host == "localhost" || literal_ip) {
         return None;
     }
     let path = parsed.path().trim_end_matches('/');
-    let canonical = format!("web:{host}{path}");
+    // `Url::port()` kosong untuk port bawaan skema, jadi port non-bawaan selalu ikut.
+    let authority = match parsed.port() {
+        Some(p) => format!("{host}:{p}"),
+        None => host,
+    };
+    let canonical = format!("web:{authority}{path}");
     Some(Target {
         kind: TargetKind::Web,
         id: make_id(&canonical),
-        display: format!("{host}{path}"),
-        url: Some(format!("{}://{host}{path}", parsed.scheme())),
+        display: format!("{authority}{path}"),
+        url: Some(format!("{}://{authority}{path}", parsed.scheme())),
         canonical,
         username: None,
     })
@@ -106,6 +112,31 @@ mod tests {
         assert_eq!(b.url.as_deref(), Some("https://contoh.com/chat"));
         let h = detect_target("http://contoh.com/chat").unwrap();
         assert!(h.url.unwrap().starts_with("http://"));
+    }
+
+    #[test]
+    fn non_default_port_is_kept() {
+        let a = detect_target("contoh.com:8080/chat").unwrap();
+        let b = detect_target("contoh.com:3000/chat").unwrap();
+        let c = detect_target("https://contoh.com:443/chat").unwrap();
+        let d = detect_target("contoh.com/chat").unwrap();
+        assert_eq!(a.canonical, "web:contoh.com:8080/chat");
+        assert_eq!(a.url.as_deref(), Some("https://contoh.com:8080/chat"));
+        assert_ne!(a.id, b.id);
+        assert_eq!(c.id, d.id);
+    }
+
+    #[test]
+    fn localhost_and_ip_hosts_are_accepted() {
+        let l = detect_target("http://localhost:8790/agent/penipu").unwrap();
+        assert_eq!(l.kind, TargetKind::Web);
+        assert_eq!(l.canonical, "web:localhost:8790/agent/penipu");
+        assert_eq!(l.url.as_deref(), Some("http://localhost:8790/agent/penipu"));
+        let i = detect_target("http://127.0.0.1:8790/x").unwrap();
+        assert_eq!(i.canonical, "web:127.0.0.1:8790/x");
+        let v6 = detect_target("http://[::1]:8790/x").unwrap();
+        assert_eq!(v6.canonical, "web:[::1]:8790/x");
+        assert!(detect_target("intranet/chat").is_none());
     }
 
     #[test]
