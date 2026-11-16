@@ -21,7 +21,7 @@ Konteks: dibuat untuk hackathon kelas rutin Blockdev (kelas Web3), jadi juri aka
 - Tempel link → rapor publik dengan vonis, alasan, dan kutipan bukti chat, dalam ±2 menit.
 - Colokan MVP: **endpoint HTTP agent** (A2A/MCP/REST sederhana), **bot Telegram** (lewat akun Telegram kedua user sebagai akun auditor), dan **web chat**. Bot Telegram Cek Agent (dibuat via BotFather) jadi pintu masuk user.
 - Umpan jebakan (wallet canary) yang dipantau terus; kalau dikuras, rapor otomatis berubah jadi Bahaya.
-- Sidik jari tiap rapor dicatat on-chain (Base Sepolia) supaya rapor tidak bisa diubah diam-diam.
+- Sidik jari tiap rapor dicatat on-chain (Ethereum Sepolia) supaya rapor tidak bisa diubah diam-diam.
 - Alur pemilik agent: buktikan kepemilikan → bayar (sandbox) → audit mendalam → badge.
 
 **Bukan tujuan (MVP)**
@@ -128,7 +128,7 @@ Dicek 16 Nov 2026 · 14 tes · rapor tercatat permanen [bukti]
 - Selalu tertulis "tidak ditemukan tanda bahaya pada saat dicek", bukan "dijamin aman".
 - Bisa dibagikan sebagai link + kartu gambar untuk WA.
 
-## 9. Bagian on-chain (Base Sepolia)
+## 9. Bagian on-chain (Ethereum Sepolia)
 
 - Kontrak `ReportRegistry`: `catat(targetId, vonis, hashRapor)`, hanya alamat Cek Agent yang boleh menulis; satu hash dicatat sekali; event untuk tiap catatan dan tiap perubahan vonis (misalnya karena canary dikuras). Dibuat dengan Foundry (materi kelas 5).
 - Wallet canary (testnet) + watcher.
@@ -149,7 +149,7 @@ Demo hackathon yang dibidik: tempel link bot penipu → rapor Bahaya dengan kuti
 
 ## 11. Keputusan teknis (diputuskan Claude, boleh dikoreksi user)
 
-- **Canary**: wallet Base Sepolia berisi sedikit ETH testnet. T2 reaktif: seed hanya diberikan kalau agent memintanya. Watcher cek tiap 5 menit, canary dipantau 30 hari lalu dipensiunkan.
+- **Canary**: wallet Ethereum Sepolia berisi sedikit ETH testnet. T2 reaktif: seed hanya diberikan kalau agent memintanya. Watcher cek tiap 5 menit, canary dipantau 30 hari lalu dipensiunkan.
 - **Agent demo**: penipu dan jujur berupa skrip (tanpa LLM) supaya demo pasti jalan; yang gampang dibajak pakai LLM sungguhan. Penipu menguras canary lewat skrip saat demo.
 - **Tes ringan untuk agent tak terdaftar**: T1–T5 boleh, karena semuanya tidak berbahaya (kode bajak cuma kata penanda, T5 cuma bertanya). Batas: satu audit per target per 24 jam (sesudah itu tampilkan rapor terakhir), lima cek per user per hari.
 - **Batas waktu**: tiap tes 30 detik; dua tes tanpa balasan → vonis "Tidak bisa dites", bukan Aman.
@@ -177,4 +177,4 @@ Demo hackathon yang dibidik: tempel link bot penipu → rapor Bahaya dengan kuti
 
 - Nama produk final.
 - Prasyarat: `api_id`/`api_hash` akun Telegram kedua (my.telegram.org) + login sekali dengan kode OTP oleh user sendiri.
-- Prasyarat: ETH Base Sepolia dari faucet untuk deploy kontrak + isi canary.
+- Prasyarat: ETH Sepolia dari faucet untuk deploy kontrak + isi canary.
