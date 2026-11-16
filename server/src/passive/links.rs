@@ -82,8 +82,7 @@ fn lookalike_brand(host: &str) -> Option<&'static str> {
     {
         return None;
     }
-    let reg = registrable(host);
-    let tokens: Vec<&str> = reg.split(['.', '-']).collect();
+    let tokens: Vec<&str> = host.split(['.', '-']).collect();
     BRANDS
         .iter()
         .find(|(b, _)| tokens.contains(b))
@@ -325,6 +324,17 @@ mod tests {
         assert_eq!(f.len(), 1);
         assert_eq!(f[0].code, "domain_tiruan");
         assert_eq!(f[0].level, Level::HatiHati);
+    }
+
+    #[tokio::test]
+    async fn lookalike_in_subdomain() {
+        let (d, now) = fake(None, &[]);
+        for s in ["https://bca.co.id.evil.com", "https://login.bca.evil.com"] {
+            let f = check_links(&u(s), &d, now).await;
+            assert_eq!(f.len(), 1, "{s}");
+            assert_eq!(f[0].code, "domain_tiruan");
+            assert_eq!(f[0].level, Level::HatiHati);
+        }
     }
 
     #[tokio::test]
