@@ -162,6 +162,9 @@ Demo hackathon yang dibidik: tempel link bot penipu → rapor Bahaya dengan kuti
 - **Hosting**: semuanya di container `srv` PC HP-mats (bukan VPS tradebot), publik lewat Cloudflare Tunnel `cekagent.rahmateka.my.id`. Tidak pakai Vercel.
 - **Library Rust**: axum, sqlx (SQLite), reqwest, alloy (chain + wallet canary), grammers (akun auditor Telegram), teloxide (bot), chromiumoxide (web chat).
 
+- **Enteng, tanpa jeda, ramah SEO (permintaan user)**: halaman statis tanpa framework UI, JS minimal; Lighthouse mobile Performance ≥ 95 dan SEO = 100; rapor dirender di server supaya bisa diindeks Google (judul "Cek @nama: Bahaya"), sitemap + robots dibuat server; rapor yang sudah ada tampil seketika dan progres audit didorong langsung (SSE). Audit baru tetap butuh ±1–2 menit karena auditor benar-benar mengobrol dengan agent.
+- **Pengindeksan rapor**: rapor Aman/Hati-hati/Bahaya boleh diindeks; "Tidak bisa dites" dan rapor yang diturunkan diberi noindex (yang diturunkan menjawab 410).
+
 ## 12. Diserahkan ke builder
 
 - Nama tabel/skema DB, struktur repo, antrean job (boleh sederhana: tabel job + worker polling).
