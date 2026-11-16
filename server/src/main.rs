@@ -121,8 +121,7 @@ async fn open_store() -> anyhow::Result<cek_agent::store::Store> {
 }
 
 async fn serve() -> anyhow::Result<()> {
-    use axum::response::IntoResponse;
-    use cek_agent::api::{AppState, api_router};
+    use cek_agent::api::{AppState, app};
     use cek_agent::audit::judge::{Judge, LlmJudge};
     use cek_agent::audit::run::AuditDeps;
     use cek_agent::canary::ChainCanaryMaker;
@@ -132,7 +131,6 @@ async fn serve() -> anyhow::Result<()> {
     use cek_agent::worker::{LinkCheckerAdapter, LogNotifier, WorkerDeps, run_worker};
     use std::sync::Arc;
     use std::time::Duration;
-    use tower_http::services::ServeDir;
 
     let store = open_store().await?;
     let api_store = store.clone();
@@ -195,43 +193,23 @@ async fn serve() -> anyhow::Result<()> {
         salt: env_opt("REQUESTER_SALT").unwrap_or_else(|| "cek-agent".into()),
         admin_key: env_opt("ADMIN_KEY").unwrap_or_default(),
         public_base_url: env_opt("PUBLIC_BASE_URL").unwrap_or_default(),
+        shutdown: shutdown.clone(),
     };
-    let report_page = web_dist.join("r").join("index.html");
-    let app = api_router(state)
-        .route(
-            "/r/{id}",
-            axum::routing::get(move || {
-                let page = report_page.clone();
-                async move {
-                    match tokio::fs::read(&page).await {
-                        Ok(bytes) => (
-                            [
-                                (axum::http::header::CONTENT_TYPE, "text/html; charset=utf-8"),
-                                (axum::http::header::CACHE_CONTROL, "no-cache"),
-                            ],
-                            bytes,
-                        )
-                            .into_response(),
-                        Err(_) => axum::http::StatusCode::NOT_FOUND.into_response(),
-                    }
-                }
-            }),
-        )
-        .fallback_service(ServeDir::new(&web_dist));
+    let app = app(state, web_dist.is_dir().then_some(web_dist));
     let port: u16 = env_opt("PORT").and_then(|p| p.parse().ok()).unwrap_or(8080);
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("web mendengar di port {port}");
+    let token = shutdown.clone();
+    tokio::spawn(async move {
+        wait_for_signal().await;
+        token.cancel();
+    });
     let token = shutdown.clone();
     let server = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
-    .with_graceful_shutdown(async move {
-        tokio::select! {
-            _ = wait_for_signal() => {}
-            _ = token.cancelled() => {}
-        }
-    });
+    .with_graceful_shutdown(async move { token.cancelled().await });
     let res = server.await;
     tracing::info!("berhenti...");
     shutdown.cancel();

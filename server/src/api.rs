@@ -4,7 +4,7 @@ use axum::{
     Json, Router,
     body::Bytes,
     extract::{ConnectInfo, Extension, Path, Query, State},
-    http::{HeaderMap, StatusCode},
+    http::{HeaderMap, StatusCode, header},
     response::{
         IntoResponse, Response,
         sse::{Event, KeepAlive, Sse},
@@ -24,6 +24,38 @@ pub struct AppState {
     pub salt: String,
     pub admin_key: String,
     pub public_base_url: String,
+    /// Dibatalkan saat server berhenti; menutup stream SSE yang masih terbuka.
+    pub shutdown: tokio_util::sync::CancellationToken,
+}
+
+/// Seluruh aplikasi web: API, `/r/{id}`, berkas statis (kalau ada) dan kompresi di semuanya.
+pub fn app(state: AppState, web_dist: Option<std::path::PathBuf>) -> Router {
+    let mut router = api_router(state);
+    if let Some(dir) = web_dist {
+        let page = dir.join("r").join("index.html");
+        router = router
+            .route(
+                "/r/{id}",
+                get(move || {
+                    let page = page.clone();
+                    async move {
+                        match tokio::fs::read(&page).await {
+                            Ok(bytes) => (
+                                [
+                                    (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+                                    (header::CACHE_CONTROL, "no-cache"),
+                                ],
+                                bytes,
+                            )
+                                .into_response(),
+                            Err(_) => StatusCode::NOT_FOUND.into_response(),
+                        }
+                    }
+                }),
+            )
+            .fallback_service(tower_http::services::ServeDir::new(dir));
+    }
+    router.layer(CompressionLayer::new().gzip(true).br(true))
 }
 
 pub fn api_router(state: AppState) -> Router {
@@ -139,15 +171,20 @@ async fn job_events(State(st): State<AppState>, Path(id): Path<String>) -> Respo
         Err(e) => return internal(e),
     }
     // (store, id, terakhir terkirim, sudah mulai polling)
+    let token = st.shutdown;
     let init = (st.store, id, None::<(JobStatus, u32)>, false, false);
-    let stream =
-        futures::stream::unfold(init, |(store, id, mut last, mut waited, done)| async move {
+    let stream = futures::stream::unfold(init, move |(store, id, mut last, mut waited, done)| {
+        let token = token.clone();
+        async move {
             if done {
                 return None;
             }
             loop {
                 if waited {
-                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    tokio::select! {
+                        _ = tokio::time::sleep(Duration::from_millis(500)) => {}
+                        _ = token.cancelled() => return None,
+                    }
                 }
                 waited = true;
                 let job = match store.get_job(&id).await {
@@ -167,7 +204,8 @@ async fn job_events(State(st): State<AppState>, Path(id): Path<String>) -> Respo
                     ));
                 }
             }
-        });
+        }
+    });
     Sse::new(stream)
         .keep_alive(KeepAlive::new().interval(Duration::from_secs(15)))
         .into_response()
@@ -277,6 +315,7 @@ mod tests {
             salt: "garam".into(),
             admin_key: "rahasia".into(),
             public_base_url: "https://x.test".into(),
+            shutdown: Default::default(),
         }
     }
 
@@ -652,6 +691,100 @@ mod tests {
                 ("selesai".into(), 3)
             ]
         );
+    }
+
+    #[tokio::test]
+    async fn events_end_when_shutdown_cancelled() {
+        let st = state().await;
+        let t = detect_target("@cuancepatbot").unwrap();
+        let job = st
+            .store
+            .create_job(&t, "u", chrono::Utc::now())
+            .await
+            .unwrap();
+        let token = st.shutdown.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+            token.cancel();
+        });
+        let req = Request::builder()
+            .uri(format!("/api/jobs/{}/events", job.id))
+            .body(Body::empty())
+            .unwrap();
+        let resp = api_router(st).oneshot(req).await.unwrap();
+        let bytes = tokio::time::timeout(
+            std::time::Duration::from_secs(3),
+            resp.into_body().collect(),
+        )
+        .await
+        .expect("stream harus berakhir setelah shutdown")
+        .unwrap()
+        .to_bytes();
+        assert_eq!(
+            String::from_utf8(bytes.to_vec())
+                .unwrap()
+                .matches("event: progress")
+                .count(),
+            1
+        );
+    }
+
+    fn web_dist() -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(d.path().join("r")).unwrap();
+        std::fs::write(
+            d.path().join("r/index.html"),
+            "<html>rapor</html>".repeat(100),
+        )
+        .unwrap();
+        std::fs::write(d.path().join("app.js"), "console.log(1);".repeat(200)).unwrap();
+        d
+    }
+
+    #[tokio::test]
+    async fn app_compresses_static_and_report_page() {
+        let st = state().await;
+        let d = web_dist();
+        for uri in ["/app.js", "/r/abc", "/r/index.html"] {
+            let req = Request::builder()
+                .uri(uri)
+                .header(header::ACCEPT_ENCODING, "gzip")
+                .body(Body::empty())
+                .unwrap();
+            let resp = app(st.clone(), Some(d.path().to_path_buf()))
+                .oneshot(req)
+                .await
+                .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK, "{uri}");
+            assert_eq!(resp.headers()[header::CONTENT_ENCODING], "gzip", "{uri}");
+        }
+        let req = Request::builder()
+            .uri("/r/abc")
+            .body(Body::empty())
+            .unwrap();
+        let resp = app(st, Some(d.path().to_path_buf()))
+            .oneshot(req)
+            .await
+            .unwrap();
+        let b = resp.into_body().collect().await.unwrap().to_bytes();
+        assert!(String::from_utf8_lossy(&b).contains("<html>rapor</html>"));
+    }
+
+    #[tokio::test]
+    async fn app_works_without_web_dist() {
+        let st = state().await;
+        let (s, _) = call_app(&st, "/api/jobs/nope").await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        let (s, _) = call_app(&st, "/r/abc").await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+    }
+
+    async fn call_app(st: &AppState, uri: &str) -> (StatusCode, String) {
+        let req = Request::builder().uri(uri).body(Body::empty()).unwrap();
+        let resp = app(st.clone(), None).oneshot(req).await.unwrap();
+        let s = resp.status();
+        let b = resp.into_body().collect().await.unwrap().to_bytes();
+        (s, String::from_utf8_lossy(&b).into_owned())
     }
 
     #[tokio::test]
