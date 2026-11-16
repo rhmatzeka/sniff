@@ -1,4 +1,5 @@
 pub mod audit;
+pub mod canary;
 pub mod chain;
 pub mod connectors;
 pub mod demo;

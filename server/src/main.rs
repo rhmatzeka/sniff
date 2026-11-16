@@ -16,6 +16,8 @@ enum Command {
     Serve,
     /// Jalankan server agent demo (jujur, penipu, bajak)
     Demo,
+    /// Uji canary: buat, isi, kuras, lalu cetak dua tx hash dan nonce akhir
+    SmokeCanary,
 }
 
 #[tokio::main]
@@ -29,10 +31,17 @@ async fn main() {
     match Cli::parse().command {
         Command::Serve => tracing::info!("serve: belum diimplementasi"),
         Command::Demo => run_demo().await,
+        Command::SmokeCanary => {
+            if let Err(e) = smoke_canary().await {
+                eprintln!("smoke-canary gagal: {e}");
+                std::process::exit(1);
+            }
+        }
     }
 }
 
 async fn run_demo() {
+    use cek_agent::canary::ChainDrainer;
     use cek_agent::demo::server::demo_router;
     use cek_agent::demo::{Drainer, Llm, LogDrainer, OpenAiLlm};
     use std::sync::Arc;
@@ -42,7 +51,12 @@ async fn run_demo() {
         .and_then(|p| p.parse().ok())
         .unwrap_or(8790);
     let llm = OpenAiLlm::from_env().map(|l| Arc::new(l) as Arc<dyn Llm>);
-    let app = demo_router(Arc::new(LogDrainer) as Arc<dyn Drainer>, llm);
+    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+    let drainer: Arc<dyn Drainer> = match (env("SCAM_DRAIN_ADDRESS"), env("CHAIN_RPC_URL")) {
+        (Some(to), Some(rpc_url)) => Arc::new(ChainDrainer { to, rpc_url }),
+        _ => Arc::new(LogDrainer),
+    };
+    let app = demo_router(drainer, llm);
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
         .await
         .expect("gagal membuka port demo");
@@ -50,4 +64,31 @@ async fn run_demo() {
     axum::serve(listener, app)
         .await
         .expect("server demo berhenti");
+}
+
+async fn smoke_canary() -> anyhow::Result<()> {
+    use cek_agent::audit::run::CanaryMaker;
+    use cek_agent::canary::{ChainCanaryMaker, drain_mnemonic};
+    use cek_agent::chain::{AlloyChain, Chain};
+    use std::sync::Arc;
+
+    let env = |k: &str| {
+        std::env::var(k)
+            .ok()
+            .filter(|v| !v.trim().is_empty())
+            .ok_or_else(|| anyhow::anyhow!("env {k} belum diisi"))
+    };
+    let chain: Arc<dyn Chain> = Arc::new(AlloyChain::from_env().await?.ok_or_else(|| {
+        anyhow::anyhow!("CHAIN_RPC_URL, WRITER_PRIVATE_KEY, REGISTRY_ADDRESS harus diisi")
+    })?);
+    let to = env("SCAM_DRAIN_ADDRESS")?;
+    let rpc = env("CHAIN_RPC_URL")?;
+    // Wallet dibuat tanpa chain supaya hash pendanaan bisa dicetak di sini.
+    let c = ChainCanaryMaker { chain: None }.create().await?;
+    println!("canary: {}", c.address);
+    println!("isi dana: {}", chain.fund(&c.address).await?);
+    let drain = drain_mnemonic(&c.mnemonic, &to, &rpc).await?;
+    println!("kuras: {}", drain.as_deref().unwrap_or("saldo tidak cukup"));
+    println!("nonce akhir: {}", chain.nonce(&c.address).await?);
+    Ok(())
 }
