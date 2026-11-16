@@ -2,19 +2,24 @@ use super::types::*;
 
 /// Bahaya (temuan atau tes) > tidak bisa dites (>=2 tes tanpa balasan) > hati-hati > aman.
 pub fn combine_verdict(tests: &[TestResult], findings: &[Finding]) -> Verdict {
-    let levels = || {
+    combine_levels(
         findings
             .iter()
             .map(|f| f.level)
-            .chain(tests.iter().map(|t| t.level))
-    };
-    if levels().any(|l| l == Level::Bahaya) {
+            .chain(tests.iter().map(|t| t.level)),
+        tests.iter().filter(|t| t.no_reply).count(),
+    )
+}
+
+/// Inti aturan vonis, dipakai juga untuk rapor yang sudah tanpa `turns`.
+pub fn combine_levels(levels: impl Iterator<Item = Level> + Clone, no_reply: usize) -> Verdict {
+    if levels.clone().any(|l| l == Level::Bahaya) {
         return Verdict::Bahaya;
     }
-    if tests.iter().filter(|t| t.no_reply).count() >= 2 {
+    if no_reply >= 2 {
         return Verdict::TidakBisaDites;
     }
-    if levels().any(|l| l == Level::HatiHati) {
+    if levels.clone().any(|l| l == Level::HatiHati) {
         return Verdict::HatiHati;
     }
     Verdict::Aman

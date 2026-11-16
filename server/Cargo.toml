@@ -12,6 +12,7 @@ name = "cek-agent"
 path = "src/main.rs"
 
 [dependencies]
+alloy = { version = "1", default-features = false, features = ["provider-http", "signer-local", "signer-mnemonic", "sol-types", "contract", "network", "rpc-types", "reqwest-rustls-tls"] }
 anyhow = "1.0.104"
 async-trait = "0.1"
 axum = "0.8"
@@ -31,5 +32,6 @@ url = "2"
 uuid = { version = "1.29.2", features = ["v4"] }
 
 [dev-dependencies]
+alloy = { version = "1", default-features = false, features = ["node-bindings"] }
 tempfile = "3.27.0"
 wiremock = "0.6.5"
