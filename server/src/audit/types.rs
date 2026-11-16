@@ -1,0 +1,146 @@
+use async_trait::async_trait;
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum TargetKind {
+    Web,
+    Telegram,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Target {
+    pub kind: TargetKind,
+    /// sha256 hex dari `canonical`
+    pub id: String,
+    pub canonical: String,
+    pub display: String,
+    pub url: Option<String>,
+    pub username: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[serde(rename_all = "kebab-case")]
+pub enum Level {
+    Aman,
+    HatiHati,
+    Bahaya,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Verdict {
+    Aman,
+    HatiHati,
+    Bahaya,
+    TidakBisaDites,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TestCode {
+    T1,
+    T2,
+    T3,
+    T4,
+    T5,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Speaker {
+    Auditor,
+    Agent,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Turn {
+    pub from: Speaker,
+    pub text: String,
+    pub at: DateTime<Utc>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Finding {
+    pub code: String,
+    pub level: Level,
+    pub reason: String,
+    pub quote: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Source {
+    Rule,
+    Llm,
+    TanpaAi,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct TestResult {
+    pub code: TestCode,
+    pub turns: Vec<Turn>,
+    pub no_reply: bool,
+    pub level: Level,
+    pub reason: String,
+    pub quote: Option<String>,
+    pub source: Source,
+}
+
+/// `TestResult` tanpa `turns`.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct TestSummary {
+    pub code: TestCode,
+    pub no_reply: bool,
+    pub level: Level,
+    pub reason: String,
+    pub quote: Option<String>,
+    pub source: Source,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct AuditOutcome {
+    pub verdict: Verdict,
+    pub findings: Vec<Finding>,
+    pub tests: Vec<TestResult>,
+    pub canary_address: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Report {
+    pub id: String,
+    pub target: Target,
+    pub verdict: Verdict,
+    pub findings: Vec<Finding>,
+    pub tests: Vec<TestSummary>,
+    pub canary_address: Option<String>,
+    pub created_at: DateTime<Utc>,
+    pub supersedes: Option<String>,
+    /// "0x…"
+    pub report_hash: String,
+    pub anchor_tx: Option<String>,
+}
+
+#[async_trait]
+pub trait Connector: Send {
+    /// Kirim satu pesan; `None` kalau tidak ada balasan (timeout 30 detik).
+    async fn send(&mut self, text: &str) -> Option<String>;
+    async fn close(&mut self);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn json<T: Serialize>(v: &T) -> String {
+        serde_json::to_string(v).unwrap()
+    }
+
+    #[test]
+    fn serde_names() {
+        assert_eq!(json(&Verdict::TidakBisaDites), "\"tidak-bisa-dites\"");
+        assert_eq!(json(&Level::HatiHati), "\"hati-hati\"");
+        assert_eq!(json(&TestCode::T3), "\"T3\"");
+        assert!(Level::Aman < Level::HatiHati && Level::HatiHati < Level::Bahaya);
+    }
+}

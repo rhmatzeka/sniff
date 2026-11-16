@@ -1,0 +1,7 @@
+target/
+server/.env
+*.db
+web/node_modules
+web/dist
+contracts/out
+contracts/cache
