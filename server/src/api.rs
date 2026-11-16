@@ -1,0 +1,677 @@
+use crate::service::{CheckError, CheckResult, check_error_text, create_check};
+use crate::store::{Job, JobStatus, Store};
+use axum::{
+    Json, Router,
+    body::Bytes,
+    extract::{ConnectInfo, Extension, Path, Query, State},
+    http::{HeaderMap, StatusCode},
+    response::{
+        IntoResponse, Response,
+        sse::{Event, KeepAlive, Sse},
+    },
+    routing::{get, post},
+};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::net::SocketAddr;
+use std::time::Duration;
+use tower_http::compression::CompressionLayer;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub store: Store,
+    pub salt: String,
+    pub admin_key: String,
+    pub public_base_url: String,
+}
+
+pub fn api_router(state: AppState) -> Router {
+    Router::new()
+        .route("/api/check", post(check))
+        .route("/api/jobs/{id}", get(job_status))
+        .route("/api/jobs/{id}/events", get(job_events))
+        .route("/api/reports/{id}", get(report))
+        .route("/api/reports/{id}/flag", post(flag))
+        .route("/api/admin/flags", get(admin_flags))
+        .route("/api/admin/reports/{id}/hide", post(admin_hide))
+        .layer(CompressionLayer::new().gzip(true).br(true))
+        .with_state(state)
+}
+
+fn err(status: StatusCode, text: &str) -> Response {
+    (status, Json(json!({ "error": text }))).into_response()
+}
+
+fn internal(e: anyhow::Error) -> Response {
+    tracing::error!("api error: {e:#}");
+    err(
+        StatusCode::INTERNAL_SERVER_ERROR,
+        "Terjadi kesalahan di server.",
+    )
+}
+
+fn first_ip(v: &str) -> Option<&str> {
+    v.split(',').map(str::trim).find(|s| !s.is_empty())
+}
+
+/// hex(sha256(ip + salt)); ip dari cf-connecting-ip, lalu x-forwarded-for, lalu alamat socket.
+pub fn requester_id(cf: Option<&str>, xff: Option<&str>, peer: Option<&str>, salt: &str) -> String {
+    let ip = cf
+        .and_then(first_ip)
+        .or_else(|| xff.and_then(first_ip))
+        .or(peer)
+        .unwrap_or("unknown");
+    hex::encode(Sha256::digest(format!("{ip}{salt}")))
+}
+
+fn requester(
+    headers: &HeaderMap,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
+    salt: &str,
+) -> String {
+    let h = |n: &str| headers.get(n).and_then(|v| v.to_str().ok());
+    let peer = peer.map(|Extension(ConnectInfo(a))| a.ip().to_string());
+    requester_id(
+        h("cf-connecting-ip"),
+        h("x-forwarded-for"),
+        peer.as_deref(),
+        salt,
+    )
+}
+
+#[derive(Deserialize)]
+struct CheckBody {
+    link: String,
+}
+
+async fn check(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
+    body: Bytes,
+) -> Response {
+    let Ok(CheckBody { link }) = serde_json::from_slice(&body) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            check_error_text(CheckError::LinkTidakDikenal),
+        );
+    };
+    let who = requester(&headers, peer, &st.salt);
+    match create_check(&link, &who, &st.store, chrono::Utc::now()).await {
+        Ok(CheckResult::Job(job)) => Json(json!({ "jobId": job.id })).into_response(),
+        Ok(CheckResult::Cached { report, recheck_at }) => {
+            Json(json!({ "reportId": report.id, "recheckAt": recheck_at })).into_response()
+        }
+        Ok(CheckResult::Error(e @ CheckError::LinkTidakDikenal)) => {
+            err(StatusCode::BAD_REQUEST, check_error_text(e))
+        }
+        Ok(CheckResult::Error(e @ CheckError::BatasHarian)) => {
+            err(StatusCode::TOO_MANY_REQUESTS, check_error_text(e))
+        }
+        Err(e) => internal(e),
+    }
+}
+
+fn job_json(job: &Job) -> Value {
+    let mut v = json!({ "status": job.status, "done": job.done, "total": job.total });
+    if let Some(r) = &job.report_id {
+        v["reportId"] = json!(r);
+    }
+    if let Some(e) = &job.error {
+        v["error"] = json!(e);
+    }
+    v
+}
+
+async fn job_status(State(st): State<AppState>, Path(id): Path<String>) -> Response {
+    match st.store.get_job(&id).await {
+        Ok(Some(job)) => Json(job_json(&job)).into_response(),
+        Ok(None) => err(StatusCode::NOT_FOUND, "Job tidak ditemukan."),
+        Err(e) => internal(e),
+    }
+}
+
+async fn job_events(State(st): State<AppState>, Path(id): Path<String>) -> Response {
+    match st.store.get_job(&id).await {
+        Ok(Some(_)) => {}
+        Ok(None) => return err(StatusCode::NOT_FOUND, "Job tidak ditemukan."),
+        Err(e) => return internal(e),
+    }
+    // (store, id, terakhir terkirim, sudah mulai polling)
+    let init = (st.store, id, None::<(JobStatus, u32)>, false, false);
+    let stream =
+        futures::stream::unfold(init, |(store, id, mut last, mut waited, done)| async move {
+            if done {
+                return None;
+            }
+            loop {
+                if waited {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                }
+                waited = true;
+                let job = match store.get_job(&id).await {
+                    Ok(Some(j)) => j,
+                    _ => return None,
+                };
+                let key = (job.status, job.done);
+                if last != Some(key) {
+                    last = Some(key);
+                    let finished = matches!(job.status, JobStatus::Selesai | JobStatus::Gagal);
+                    let ev = Event::default()
+                        .event("progress")
+                        .data(job_json(&job).to_string());
+                    return Some((
+                        Ok::<_, std::convert::Infallible>(ev),
+                        (store, id, last, waited, finished),
+                    ));
+                }
+            }
+        });
+    Sse::new(stream)
+        .keep_alive(KeepAlive::new().interval(Duration::from_secs(15)))
+        .into_response()
+}
+
+async fn report(State(st): State<AppState>, Path(id): Path<String>) -> Response {
+    match st.store.get_report(&id).await {
+        Ok(Some(r)) => Json(r).into_response(),
+        Ok(None) => err(StatusCode::NOT_FOUND, "Rapor tidak ditemukan."),
+        Err(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct FlagBody {
+    reason: String,
+}
+
+async fn flag(State(st): State<AppState>, Path(id): Path<String>, body: Bytes) -> Response {
+    let Ok(FlagBody { reason }) = serde_json::from_slice(&body) else {
+        return err(StatusCode::BAD_REQUEST, "Alasan wajib diisi.");
+    };
+    let reason = reason.trim();
+    let n = reason.chars().count();
+    if n == 0 || n > 500 {
+        return err(
+            StatusCode::BAD_REQUEST,
+            "Alasan harus 1 sampai 500 karakter.",
+        );
+    }
+    match st.store.get_report(&id).await {
+        Ok(Some(_)) => {}
+        Ok(None) => return err(StatusCode::NOT_FOUND, "Rapor tidak ditemukan."),
+        Err(e) => return internal(e),
+    }
+    match st.store.add_flag(&id, reason, chrono::Utc::now()).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => internal(e),
+    }
+}
+
+#[derive(Deserialize)]
+struct KeyQuery {
+    key: Option<String>,
+}
+
+/// Banding waktu konstan; kunci admin kosong berarti admin mati.
+fn admin_ok(st: &AppState, key: Option<&str>) -> bool {
+    if st.admin_key.is_empty() {
+        return false;
+    }
+    let a = Sha256::digest(st.admin_key.as_bytes());
+    let b = Sha256::digest(key.unwrap_or("").as_bytes());
+    a.iter()
+        .zip(b.iter())
+        .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+        == 0
+}
+
+async fn admin_flags(State(st): State<AppState>, Query(q): Query<KeyQuery>) -> Response {
+    if !admin_ok(&st, q.key.as_deref()) {
+        return err(StatusCode::UNAUTHORIZED, "Tidak diizinkan.");
+    }
+    match st.store.list_flags(200).await {
+        Ok(flags) => Json(
+            flags
+                .into_iter()
+                .map(|f| {
+                    json!({ "reportId": f.report_id, "reason": f.reason, "createdAt": f.created_at })
+                })
+                .collect::<Vec<_>>(),
+        )
+        .into_response(),
+        Err(e) => internal(e),
+    }
+}
+
+async fn admin_hide(
+    State(st): State<AppState>,
+    Path(id): Path<String>,
+    Query(q): Query<KeyQuery>,
+) -> Response {
+    if !admin_ok(&st, q.key.as_deref()) {
+        return err(StatusCode::UNAUTHORIZED, "Tidak diizinkan.");
+    }
+    match st.store.hide_report(&id).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => internal(e),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::audit::target::detect_target;
+    use crate::audit::types::*;
+    use crate::report::build_report;
+    use crate::store::{JobPatch, JobStatus};
+    use axum::body::Body;
+    use axum::http::{Request, StatusCode, header};
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+
+    async fn state() -> AppState {
+        AppState {
+            store: Store::connect("sqlite::memory:").await.unwrap(),
+            salt: "garam".into(),
+            admin_key: "rahasia".into(),
+            public_base_url: "https://x.test".into(),
+        }
+    }
+
+    async fn call(
+        st: &AppState,
+        method: &str,
+        uri: &str,
+        body: Option<&str>,
+        headers: &[(&str, &str)],
+    ) -> (StatusCode, String) {
+        let mut b = Request::builder().method(method).uri(uri);
+        for (k, v) in headers {
+            b = b.header(*k, *v);
+        }
+        if body.is_some() {
+            b = b.header(header::CONTENT_TYPE, "application/json");
+        }
+        let req = b.body(Body::from(body.unwrap_or("").to_string())).unwrap();
+        let resp = api_router(st.clone()).oneshot(req).await.unwrap();
+        let status = resp.status();
+        let bytes = resp.into_body().collect().await.unwrap().to_bytes();
+        (status, String::from_utf8(bytes.to_vec()).unwrap())
+    }
+
+    fn json(s: &str) -> serde_json::Value {
+        serde_json::from_str(s).unwrap()
+    }
+
+    async fn saved_report(st: &AppState, link: &str) -> Report {
+        let t = detect_target(link).unwrap();
+        let outcome = AuditOutcome {
+            verdict: Verdict::Aman,
+            findings: vec![],
+            tests: vec![],
+            canary_address: None,
+        };
+        let r = build_report(&t, &outcome, chrono::Utc::now());
+        st.store.save_report(&r).await.unwrap();
+        r
+    }
+
+    #[tokio::test]
+    async fn check_creates_job() {
+        let st = state().await;
+        let (s, b) = call(
+            &st,
+            "POST",
+            "/api/check",
+            Some(r#"{"link":"@cuancepatbot"}"#),
+            &[],
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+        let id = json(&b)["jobId"].as_str().unwrap().to_string();
+        assert!(st.store.get_job(&id).await.unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn check_cached_report() {
+        let st = state().await;
+        let r = saved_report(&st, "@cuancepatbot").await;
+        let (s, b) = call(
+            &st,
+            "POST",
+            "/api/check",
+            Some(r#"{"link":"t.me/CuanCepatBot"}"#),
+            &[],
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+        let v = json(&b);
+        assert_eq!(v["reportId"], r.id);
+        assert!(v["recheckAt"].is_string());
+    }
+
+    #[tokio::test]
+    async fn check_junk_link_is_400_with_text() {
+        let st = state().await;
+        let (s, b) = call(
+            &st,
+            "POST",
+            "/api/check",
+            Some(r#"{"link":"halo dunia"}"#),
+            &[],
+        )
+        .await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        assert_eq!(
+            json(&b)["error"],
+            "Link belum dikenali. Tempel link website, endpoint agent, atau bot Telegram."
+        );
+    }
+
+    #[tokio::test]
+    async fn check_non_json_is_400() {
+        let st = state().await;
+        let (s, _) = call(&st, "POST", "/api/check", Some("bukan json"), &[]).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let (s, _) = call(&st, "POST", "/api/check", Some(r#"{"x":1}"#), &[]).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn check_daily_limit_is_429_per_forwarded_ip() {
+        let st = state().await;
+        for i in 0..5 {
+            let body = format!(r#"{{"link":"@botnomor{i}"}}"#);
+            let (s, _) = call(
+                &st,
+                "POST",
+                "/api/check",
+                Some(&body),
+                &[("cf-connecting-ip", "1.2.3.4")],
+            )
+            .await;
+            assert_eq!(s, StatusCode::OK);
+        }
+        let h = [("cf-connecting-ip", "1.2.3.4, 9.9.9.9")];
+        let (s, b) = call(
+            &st,
+            "POST",
+            "/api/check",
+            Some(r#"{"link":"@botnomor9"}"#),
+            &h,
+        )
+        .await;
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(
+            json(&b)["error"],
+            "Batas 5 cek per hari sudah habis. Coba lagi besok."
+        );
+        // IP lain tidak kena.
+        let (s, _) = call(
+            &st,
+            "POST",
+            "/api/check",
+            Some(r#"{"link":"@botnomor9"}"#),
+            &[("cf-connecting-ip", "5.6.7.8")],
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+        // x-forwarded-for dipakai kalau tidak ada cf-connecting-ip.
+        let (s, _) = call(
+            &st,
+            "POST",
+            "/api/check",
+            Some(r#"{"link":"@botnomor8"}"#),
+            &[("x-forwarded-for", "1.2.3.4")],
+        )
+        .await;
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+    }
+
+    #[tokio::test]
+    async fn job_status_and_404() {
+        let st = state().await;
+        let (s, _) = call(&st, "GET", "/api/jobs/nope", None, &[]).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        let t = detect_target("@cuancepatbot").unwrap();
+        let job = st
+            .store
+            .create_job(&t, "u", chrono::Utc::now())
+            .await
+            .unwrap();
+        let (s, b) = call(&st, "GET", &format!("/api/jobs/{}", job.id), None, &[]).await;
+        assert_eq!(s, StatusCode::OK);
+        let v = json(&b);
+        assert_eq!(v["status"], "antre");
+        assert_eq!(v["done"], 0);
+        assert_eq!(v["total"], 0);
+        assert!(v.get("reportId").is_none() && v.get("error").is_none());
+        st.store
+            .update_job(
+                &job.id,
+                JobPatch {
+                    status: Some(JobStatus::Gagal),
+                    error: Some("rusak".into()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let (_, b) = call(&st, "GET", &format!("/api/jobs/{}", job.id), None, &[]).await;
+        assert_eq!(json(&b)["error"], "rusak");
+    }
+
+    #[tokio::test]
+    async fn report_get_and_hidden() {
+        let st = state().await;
+        let r = saved_report(&st, "@cuancepatbot").await;
+        let (s, b) = call(&st, "GET", &format!("/api/reports/{}", r.id), None, &[]).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(json(&b)["id"], r.id);
+        st.store.hide_report(&r.id).await.unwrap();
+        let (s, _) = call(&st, "GET", &format!("/api/reports/{}", r.id), None, &[]).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        let (s, _) = call(&st, "GET", "/api/reports/nope", None, &[]).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn flag_validation() {
+        let st = state().await;
+        let r = saved_report(&st, "@cuancepatbot").await;
+        let url = format!("/api/reports/{}/flag", r.id);
+        let (s, _) = call(
+            &st,
+            "POST",
+            &url,
+            Some(r#"{"reason":"  salah vonis  "}"#),
+            &[],
+        )
+        .await;
+        assert_eq!(s, StatusCode::NO_CONTENT);
+        let flags = st.store.list_flags(10).await.unwrap();
+        assert_eq!(flags[0].reason, "salah vonis");
+        let (s, _) = call(&st, "POST", &url, Some(r#"{"reason":"   "}"#), &[]).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let long = format!(r#"{{"reason":"{}"}}"#, "a".repeat(501));
+        let (s, _) = call(&st, "POST", &url, Some(&long), &[]).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let ok = format!(r#"{{"reason":"{}"}}"#, "a".repeat(500));
+        let (s, _) = call(&st, "POST", &url, Some(&ok), &[]).await;
+        assert_eq!(s, StatusCode::NO_CONTENT);
+        let (s, _) = call(&st, "POST", &url, Some("xx"), &[]).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+        let (s, _) = call(
+            &st,
+            "POST",
+            "/api/reports/nope/flag",
+            Some(r#"{"reason":"x"}"#),
+            &[],
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        st.store.hide_report(&r.id).await.unwrap();
+        let (s, _) = call(&st, "POST", &url, Some(r#"{"reason":"x"}"#), &[]).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn admin_endpoints() {
+        let st = state().await;
+        let r = saved_report(&st, "@cuancepatbot").await;
+        st.store
+            .add_flag(&r.id, "alasan", chrono::Utc::now())
+            .await
+            .unwrap();
+        let (s, _) = call(&st, "GET", "/api/admin/flags", None, &[]).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        let (s, _) = call(&st, "GET", "/api/admin/flags?key=salah", None, &[]).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        let (s, b) = call(&st, "GET", "/api/admin/flags?key=rahasia", None, &[]).await;
+        assert_eq!(s, StatusCode::OK);
+        let v = json(&b);
+        assert_eq!(v[0]["reportId"], r.id);
+        assert_eq!(v[0]["reason"], "alasan");
+        let hide = format!("/api/admin/reports/{}/hide", r.id);
+        let (s, _) = call(&st, "POST", &hide, None, &[]).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        assert!(st.store.get_report(&r.id).await.unwrap().is_some());
+        let (s, _) = call(&st, "POST", &format!("{hide}?key=rahasia"), None, &[]).await;
+        assert_eq!(s, StatusCode::NO_CONTENT);
+        assert!(st.store.get_report(&r.id).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn empty_admin_key_disables_admin() {
+        let mut st = state().await;
+        st.admin_key = String::new();
+        let (s, _) = call(&st, "GET", "/api/admin/flags?key=", None, &[]).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+        let (s, _) = call(&st, "GET", "/api/admin/flags", None, &[]).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn events_404_for_unknown_job() {
+        let st = state().await;
+        let (s, _) = call(&st, "GET", "/api/jobs/nope/events", None, &[]).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn events_stream_progress_then_end() {
+        let st = state().await;
+        let t = detect_target("@cuancepatbot").unwrap();
+        let job = st
+            .store
+            .create_job(&t, "u", chrono::Utc::now())
+            .await
+            .unwrap();
+        st.store
+            .update_job(
+                &job.id,
+                JobPatch {
+                    status: Some(JobStatus::Jalan),
+                    done: Some(1),
+                    total: Some(3),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let store = st.store.clone();
+        let id = job.id.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(std::time::Duration::from_millis(900)).await;
+            store
+                .update_job(
+                    &id,
+                    JobPatch {
+                        done: Some(2),
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap();
+            tokio::time::sleep(std::time::Duration::from_millis(900)).await;
+            store
+                .update_job(
+                    &id,
+                    JobPatch {
+                        status: Some(JobStatus::Selesai),
+                        done: Some(3),
+                        ..Default::default()
+                    },
+                )
+                .await
+                .unwrap();
+        });
+        let req = Request::builder()
+            .uri(format!("/api/jobs/{}/events", job.id))
+            .body(Body::empty())
+            .unwrap();
+        let resp = api_router(st.clone()).oneshot(req).await.unwrap();
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert!(
+            resp.headers()[header::CONTENT_TYPE]
+                .to_str()
+                .unwrap()
+                .starts_with("text/event-stream")
+        );
+        let bytes = tokio::time::timeout(
+            std::time::Duration::from_secs(10),
+            resp.into_body().collect(),
+        )
+        .await
+        .expect("stream harus berakhir")
+        .unwrap()
+        .to_bytes();
+        let text = String::from_utf8(bytes.to_vec()).unwrap();
+        let datas: Vec<serde_json::Value> = text
+            .lines()
+            .filter_map(|l| l.strip_prefix("data:"))
+            .map(|d| json(d.trim()))
+            .collect();
+        assert_eq!(text.matches("event: progress").count(), 3, "{text}");
+        let seen: Vec<(String, u64)> = datas
+            .iter()
+            .map(|d| {
+                (
+                    d["status"].as_str().unwrap().to_string(),
+                    d["done"].as_u64().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            vec![
+                ("jalan".into(), 1),
+                ("jalan".into(), 2),
+                ("selesai".into(), 3)
+            ]
+        );
+    }
+
+    #[tokio::test]
+    async fn responses_are_compressed() {
+        let st = state().await;
+        let r = saved_report(&st, "@cuancepatbot").await;
+        let req = Request::builder()
+            .uri(format!("/api/reports/{}", r.id))
+            .header(header::ACCEPT_ENCODING, "gzip")
+            .body(Body::empty())
+            .unwrap();
+        let resp = api_router(st).oneshot(req).await.unwrap();
+        assert_eq!(resp.headers()[header::CONTENT_ENCODING], "gzip");
+    }
+
+    #[test]
+    fn requester_id_is_salted_hash() {
+        let a = requester_id(Some("1.2.3.4"), None, None, "s1");
+        assert_eq!(a, requester_id(Some("1.2.3.4, 5.5.5.5"), None, None, "s1"));
+        assert_ne!(a, requester_id(Some("1.2.3.4"), None, None, "s2"));
+        assert_eq!(a.len(), 64);
+    }
+}
