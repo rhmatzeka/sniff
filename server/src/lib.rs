@@ -1,9 +1,11 @@
 pub mod api;
 pub mod audit;
+pub mod bot;
 pub mod canary;
 pub mod chain;
 pub mod connectors;
 pub mod demo;
+pub mod notify;
 pub mod passive;
 pub mod render;
 pub mod report;

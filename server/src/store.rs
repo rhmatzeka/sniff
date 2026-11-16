@@ -162,7 +162,13 @@ pub struct Store {
 impl Store {
     /// Buka (dan buat bila belum ada) database lalu jalankan migrasi.
     pub async fn connect(url: &str) -> Result<Store> {
-        let opts = SqliteConnectOptions::from_str(url)?.create_if_missing(true);
+        let mut opts = SqliteConnectOptions::from_str(url)?.create_if_missing(true);
+        if !url.contains(":memory:") {
+            // `serve` dan `bot` memakai file yang sama: WAL + busy_timeout supaya tidak saling mengunci.
+            opts = opts
+                .journal_mode(sqlx::sqlite::SqliteJournalMode::Wal)
+                .busy_timeout(std::time::Duration::from_secs(10));
+        }
         if !url.contains(":memory:")
             && let Some(dir) = opts.get_filename().parent()
             && !dir.as_os_str().is_empty()
@@ -711,5 +717,30 @@ mod tests {
             .unwrap();
         s.subscribe("t", "c").await.unwrap();
         assert!(path.exists());
+    }
+
+    #[tokio::test]
+    async fn two_stores_share_one_file_concurrently() {
+        let dir = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", dir.path().join("cek.db").display());
+        let a = Store::connect(&url).await.unwrap();
+        let b = Store::connect(&url).await.unwrap();
+        let (ra, rb) = tokio::join!(
+            async {
+                for i in 0..30 {
+                    a.subscribe("t", &format!("a{i}")).await?;
+                }
+                anyhow::Ok(())
+            },
+            async {
+                for i in 0..30 {
+                    b.subscribe("t", &format!("b{i}")).await?;
+                }
+                anyhow::Ok(())
+            }
+        );
+        ra.unwrap();
+        rb.unwrap();
+        assert_eq!(a.subscribers("t").await.unwrap().len(), 60);
     }
 }

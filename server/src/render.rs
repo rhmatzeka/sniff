@@ -57,7 +57,7 @@ struct NoticeTpl {
     text: &'static str,
 }
 
-fn verdict_label(v: Verdict) -> &'static str {
+pub(crate) fn verdict_label(v: Verdict) -> &'static str {
     match v {
         Verdict::Aman => "Aman",
         Verdict::HatiHati => "Hati-hati",
@@ -75,7 +75,7 @@ fn verdict_slug(v: Verdict) -> &'static str {
     }
 }
 
-fn summary(v: Verdict) -> &'static str {
+pub(crate) fn summary(v: Verdict) -> &'static str {
     match v {
         Verdict::Aman => {
             "Tidak ditemukan tanda bahaya saat dicek. Ini hasil tes pada waktu tertentu, bukan jaminan."

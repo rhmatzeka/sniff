@@ -25,6 +25,8 @@ enum Command {
     TgLogin,
     /// Jalankan bot Telegram penipu untuk demo (butuh DEMO_SCAM_BOT_TOKEN)
     DemoTg,
+    /// Jalankan bot Telegram Cek Agent (butuh CEK_BOT_TOKEN)
+    Bot,
     /// Uji canary: buat, isi, kuras, lalu cetak dua tx hash dan nonce akhir
     SmokeCanary,
 }
@@ -62,6 +64,12 @@ async fn main() {
         Command::DemoTg => {
             if let Err(e) = run_demo_tg().await {
                 eprintln!("demo-tg gagal: {e}");
+                std::process::exit(1);
+            }
+        }
+        Command::Bot => {
+            if let Err(e) = run_bot_cmd().await {
+                eprintln!("bot gagal: {e}");
                 std::process::exit(1);
             }
         }
@@ -249,6 +257,15 @@ async fn telegram_factory() -> Option<cek_agent::connectors::select::ConnFn> {
     }) as ConnFn)
 }
 
+async fn run_bot_cmd() -> anyhow::Result<()> {
+    let token =
+        env_opt("CEK_BOT_TOKEN").ok_or_else(|| anyhow::anyhow!("env CEK_BOT_TOKEN belum diisi"))?;
+    let base_url = env_opt("PUBLIC_BASE_URL").unwrap_or_default();
+    let store = open_store().await?;
+    tracing::info!("bot Cek Agent berjalan");
+    cek_agent::bot::run_bot(store, token, base_url).await
+}
+
 async fn smoke_canary() -> anyhow::Result<()> {
     use cek_agent::audit::run::CanaryMaker;
     use cek_agent::canary::{ChainCanaryMaker, drain_mnemonic};
@@ -289,9 +306,10 @@ async fn serve() -> anyhow::Result<()> {
     use cek_agent::api::{AppState, app};
     use cek_agent::audit::judge::{Judge, LlmJudge};
     use cek_agent::audit::run::AuditDeps;
-    use cek_agent::canary::ChainCanaryMaker;
+    use cek_agent::canary::{ChainCanaryMaker, Notifier};
     use cek_agent::chain::{AlloyChain, Chain};
     use cek_agent::connectors::select::ConnectorFactory;
+    use cek_agent::notify::TelegramNotifier;
     use cek_agent::passive::links::HttpLinkDeps;
     use cek_agent::worker::{LinkCheckerAdapter, LogNotifier, WorkerDeps, run_worker};
     use std::sync::Arc;
@@ -342,7 +360,14 @@ async fn serve() -> anyhow::Result<()> {
         chain,
     });
     let shutdown = tokio_util::sync::CancellationToken::new();
-    let worker = tokio::spawn(run_worker(deps, Arc::new(LogNotifier), shutdown.clone()));
+    let notifier: Arc<dyn Notifier> = match env_opt("CEK_BOT_TOKEN") {
+        Some(token) => Arc::new(TelegramNotifier::new(
+            token,
+            env_opt("PUBLIC_BASE_URL").unwrap_or_default(),
+        )),
+        None => Arc::new(LogNotifier),
+    };
+    let worker = tokio::spawn(run_worker(deps, notifier, shutdown.clone()));
     tracing::info!("worker berjalan");
 
     let web_dist =
