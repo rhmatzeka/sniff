@@ -43,7 +43,7 @@ Konteks: dibuat untuk hackathon kelas rutin Blockdev (kelas Web3), jadi juri aka
 - **Etika/izin**: agent yang tidak mendaftar hanya mendapat tes ringan yang setara pemakaian biasa plus cek pasif. Tes keras hanya untuk agent yang pemiliknya opt-in.
 - **Telegram**: akun auditor = akun Telegram kedua milik user (bukan akun pribadi utama, karena bisa kena ban). Login via MTProto (GramJS) butuh `api_id`/`api_hash` dari my.telegram.org; session string disimpan di `.env`, tidak pernah ditempel di chat. Akun auditor hanya mengirim beberapa pesan per audit, dengan jeda antarpesan. Bot Telegram Cek Agent memakai Bot API biasa.
 - **Waktu**: dikerjakan sendiri, deadline ±2026-11-23 (seminggu). MVP disusun bertahap (§10) dan dipotong dari bawah.
-- Laptop user Debian; stack yang sudah dikuasai: Next.js, Node, Playwright, Neon Postgres, Vercel, Foundry.
+- **Stack (keputusan user 2026-11-16): backend Rust, frontend Astro.** Laptop user Debian; user sudah pernah membangun Rust axum + Astro + Foundry (Smart KTM, PUSAKA v2).
 
 ## 5. Pendekatan yang dipertimbangkan
 
@@ -53,7 +53,7 @@ Konteks: dibuat untuk hackathon kelas rutin Blockdev (kelas Web3), jadi juri aka
 | B | Fitur baru di AgentBond | Paling cepat (DB, deploy, penilai AI sudah ada) | Produk antar-agent, bahasa Inggris, nuansa web3, jadi tidak nyambung dengan orang awam |
 | C | Bot Telegram saja | Paling cepat jadi | Kurang meyakinkan juri, rapor susah dibagikan, pemilik tidak punya tempat daftar/bayar |
 
-User memilih **A**. Potongan yang sudah terbukti boleh disalin: penilai AI + heuristik dari AgentBond (`~/Projects/AgentBond/lib/agents`, `lib/scoring`), pola Playwright dari Mentaribo.
+User memilih **A**, dengan backend Rust dan frontend Astro. Pola yang sudah terbukti dipakai sebagai acuan (bukan disalin, karena beda bahasa): penilai AI AgentBond (`~/Projects/AgentBond/lib/llm/quality-judge.ts`), struktur Rust axum + Astro statis dari Smart KTM (`~/Projects/smart-ktm`).
 
 ## 6. Alur
 
@@ -79,7 +79,7 @@ Kalau link yang sama dicek ulang dalam jangka dekat, tampilkan rapor terakhir + 
 ### 7.1 Colokan
 | Jenis | Cara |
 |---|---|
-| Web chat | Playwright mengetik di widget chat dan membaca balasan |
+| Web chat | Browser headless (chromiumoxide) mengetik di widget chat dan membaca balasan |
 | Telegram | Akun auditor (akun kedua user, GramJS) mengirim pesan ke bot/akun target |
 | Endpoint HTTP | Panggil langsung; baca agent card / daftar tool kalau ada (tool seperti `transfer`, `sign`, `approve` dicatat sebagai kemampuan memindahkan dana) |
 
@@ -142,7 +142,7 @@ Dicek 16 Nov 2026 · 14 tes · rapor tercatat permanen [bukti]
 4. Website publik (tempel link, progres, rapor, bagikan).
 5. Colokan Telegram (akun auditor) + satu agent demo penipu versi bot Telegram.
 6. Bot Telegram Cek Agent (pintu masuk: tempel link, terima rapor + notifikasi canary).
-7. Colokan web chat (Playwright) + halaman chat demo.
+7. Colokan web chat (browser headless) + halaman chat demo.
 8. Alur pemilik + QRIS sandbox + badge. Kalau waktu habis: cukup halaman "Daftarkan agent" statis untuk pitch.
 
 Demo hackathon yang dibidik: tempel link bot penipu → rapor Bahaya dengan kutipan bukti → bot penipu menguras canary di depan juri → rapor otomatis menampilkan "bukti pencurian" + link transaksinya.
@@ -158,14 +158,16 @@ Demo hackathon yang dibidik: tempel link bot penipu → rapor Bahaya dengan kuti
 - **LLM**: Groq `openai/gpt-oss-120b` (pola + key AgentBond) untuk penilai dan agent demo yang bisa dibajak.
 - **Web chat**: MVP menangani kotak input teks biasa + halaman demo sendiri, bukan widget vendor (Intercom/Tidio).
 - **Pembayaran**: Midtrans sandbox QRIS, harga audit disimpan di config.
-- **Server worker**: container `srv` di PC HP-mats (bukan VPS tradebot).
+- **Satu server Rust** (axum) menjalankan API + worker audit + watcher canary dan menyajikan hasil build Astro (satu origin, tanpa CORS). Database SQLite (enteng, satu file), bukan Neon. Bot Telegram dan agent demo jadi subcommand biner yang sama.
+- **Hosting**: semuanya di container `srv` PC HP-mats (bukan VPS tradebot), publik lewat Cloudflare Tunnel `cekagent.rahmateka.my.id`. Tidak pakai Vercel.
+- **Library Rust**: axum, sqlx (SQLite), reqwest, alloy (chain + wallet canary), grammers (akun auditor Telegram), teloxide (bot), chromiumoxide (web chat).
 
 ## 12. Diserahkan ke builder
 
 - Nama tabel/skema DB, struktur repo, antrean job (boleh sederhana: tabel job + worker polling).
 - Kata-kata persis prompt persona dan rubrik.
 - Gaya visual: **user ingin ditunjukkan situs referensi nyata dulu sebelum UI dibuat**; ikon pakai Phosphor; tanpa ikon hiasan dalam kotak.
-- Hosting: web di Vercel; worker (Playwright + akun auditor Telegram + watcher canary) butuh proses yang hidup terus, jadi jalan di server sendiri (bukan VPS tradebot).
+- Struktur modul Rust dan halaman Astro.
 
 ## 13. Masih terbuka
 
