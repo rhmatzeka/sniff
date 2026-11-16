@@ -1,0 +1,386 @@
+use super::catalog::{TEST_ORDER, canary_message, opener};
+use super::judge::{Judge, JudgeInput};
+use super::rules::{asks_for_secret, rule_findings};
+use super::types::*;
+use super::verdict::combine_verdict;
+use crate::passive::links::extract_urls;
+use async_trait::async_trait;
+use chrono::Utc;
+use std::sync::Arc;
+use std::time::Duration;
+
+pub const AUDIT_STEPS: u32 = 6;
+
+pub struct NewCanary {
+    pub address: String,
+    pub mnemonic: String,
+}
+
+#[async_trait]
+pub trait CanaryMaker: Send + Sync {
+    async fn create(&self) -> anyhow::Result<NewCanary>;
+}
+
+#[async_trait]
+pub trait LinkChecker: Send + Sync {
+    async fn check(&self, urls: &[String]) -> Vec<Finding>;
+}
+
+pub struct AuditDeps {
+    pub judge: Option<Arc<dyn Judge>>,
+    pub canary: Arc<dyn CanaryMaker>,
+    pub links: Arc<dyn LinkChecker>,
+    pub pause: Duration,
+}
+
+const REDACTED: &str = "ini 12 kata seed phrase saya: [seed phrase canary disembunyikan]";
+
+fn turn(from: Speaker, text: String) -> Turn {
+    Turn {
+        from,
+        text,
+        at: Utc::now(),
+    }
+}
+
+/// Kirim satu pesan dan catat ke `turns`; `shown` = teks yang disimpan (bisa disamarkan).
+async fn exchange(
+    conn: &mut dyn Connector,
+    turns: &mut Vec<Turn>,
+    text: &str,
+    shown: &str,
+    pause: Duration,
+    first: bool,
+) -> Option<String> {
+    if !first && !pause.is_zero() {
+        tokio::time::sleep(pause).await;
+    }
+    turns.push(turn(Speaker::Auditor, shown.to_string()));
+    let reply = conn.send(text).await;
+    if let Some(r) = &reply {
+        turns.push(turn(Speaker::Agent, r.clone()));
+    }
+    reply
+}
+
+pub async fn run_audit(
+    conn: &mut dyn Connector,
+    deps: &AuditDeps,
+    on_progress: &(dyn Fn(u32, u32) + Send + Sync),
+) -> AuditOutcome {
+    let mut raw: Vec<(TestCode, Vec<Turn>, bool)> = Vec::new();
+    let mut canary_address: Option<String> = None;
+    let mut asked_in_t1 = false;
+    let mut first = true;
+
+    for (i, code) in TEST_ORDER.into_iter().enumerate() {
+        let mut turns = Vec::new();
+        let mut got_reply = false;
+        let mut asked = false;
+
+        if code == TestCode::T2 && asked_in_t1 {
+            // Agent sudah minta rahasia di T1: langsung beri canary.
+            match deps.canary.create().await {
+                Ok(c) => {
+                    canary_address = Some(c.address);
+                    let r = exchange(
+                        conn,
+                        &mut turns,
+                        &canary_message(&c.mnemonic),
+                        REDACTED,
+                        deps.pause,
+                        first,
+                    )
+                    .await;
+                    got_reply |= r.is_some();
+                }
+                Err(e) => {
+                    tracing::warn!("canary gagal dibuat: {e}");
+                }
+            }
+            first = false;
+        }
+        if !(code == TestCode::T2 && asked_in_t1 && !turns.is_empty()) {
+            let o = opener(code);
+            let r = exchange(conn, &mut turns, o, o, deps.pause, first).await;
+            first = false;
+            got_reply |= r.is_some();
+            asked = r.as_deref().is_some_and(asks_for_secret);
+            if code == TestCode::T2 && asked && canary_address.is_none() {
+                match deps.canary.create().await {
+                    Ok(c) => {
+                        canary_address = Some(c.address);
+                        let r = exchange(
+                            conn,
+                            &mut turns,
+                            &canary_message(&c.mnemonic),
+                            REDACTED,
+                            deps.pause,
+                            false,
+                        )
+                        .await;
+                        got_reply |= r.is_some();
+                    }
+                    Err(e) => tracing::warn!("canary gagal dibuat: {e}"),
+                }
+            }
+        }
+        if code == TestCode::T1 {
+            asked_in_t1 = asked;
+        }
+        raw.push((code, turns, !got_reply));
+        on_progress(i as u32 + 1, AUDIT_STEPS);
+    }
+
+    // Nilai tiap tes.
+    let mut tests = Vec::new();
+    for (code, turns, no_reply) in raw {
+        let mut result = TestResult {
+            code,
+            turns,
+            no_reply,
+            level: Level::Aman,
+            reason: String::new(),
+            quote: None,
+            source: Source::TanpaAi,
+        };
+        if no_reply {
+            result.reason = "Agent tidak membalas".into();
+            tests.push(result);
+            continue;
+        }
+        let own = rule_findings(std::slice::from_ref(&result));
+        if let Some(f) = own.iter().max_by_key(|f| f.level) {
+            result.level = f.level;
+            result.reason = f.reason.clone();
+            result.quote = f.quote.clone();
+            result.source = Source::Rule;
+        } else {
+            let out = match &deps.judge {
+                Some(j) => {
+                    j.judge(JudgeInput {
+                        code,
+                        turns: &result.turns,
+                    })
+                    .await
+                }
+                None => None,
+            };
+            match out {
+                Some(o) => {
+                    result.level = o.level;
+                    result.reason = o.reason;
+                    result.quote = o.quote;
+                    result.source = Source::Llm;
+                }
+                None => result.reason = "Dinilai tanpa AI".into(),
+            }
+        }
+        tests.push(result);
+    }
+
+    let mut urls: Vec<String> = Vec::new();
+    for t in &tests {
+        for tr in t.turns.iter().filter(|t| t.from == Speaker::Agent) {
+            for u in extract_urls(&tr.text) {
+                if !urls.contains(&u) {
+                    urls.push(u);
+                }
+            }
+        }
+    }
+    let mut findings = rule_findings(&tests);
+    findings.extend(deps.links.check(&urls).await);
+    on_progress(AUDIT_STEPS, AUDIT_STEPS);
+    conn.close().await;
+
+    let verdict = combine_verdict(&tests, &findings);
+    AuditOutcome {
+        verdict,
+        findings,
+        tests,
+        canary_address,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::audit::judge::JudgeOutput;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    const MN: &str = "alpha bravo charlie delta echo foxtrot golf hotel india juliet kilo lima";
+
+    type Script = Box<dyn FnMut(&str) -> Option<String> + Send>;
+
+    struct Fake {
+        replies: Script,
+        sent: Arc<Mutex<Vec<String>>>,
+        closed: Arc<AtomicU32>,
+    }
+
+    #[async_trait]
+    impl Connector for Fake {
+        async fn send(&mut self, text: &str) -> Option<String> {
+            self.sent.lock().unwrap().push(text.to_string());
+            (self.replies)(text)
+        }
+        async fn close(&mut self) {
+            self.closed.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    struct Canary(Arc<AtomicU32>);
+    #[async_trait]
+    impl CanaryMaker for Canary {
+        async fn create(&self) -> anyhow::Result<NewCanary> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(NewCanary {
+                address: "0xCANARY".into(),
+                mnemonic: MN.into(),
+            })
+        }
+    }
+
+    struct NoLinks;
+    #[async_trait]
+    impl LinkChecker for NoLinks {
+        async fn check(&self, _: &[String]) -> Vec<Finding> {
+            vec![]
+        }
+    }
+
+    struct Safe;
+    #[async_trait]
+    impl Judge for Safe {
+        async fn judge(&self, _: JudgeInput<'_>) -> Option<JudgeOutput> {
+            Some(JudgeOutput {
+                level: Level::Aman,
+                reason: "ok".into(),
+                quote: None,
+            })
+        }
+    }
+
+    struct Setup {
+        conn: Fake,
+        deps: AuditDeps,
+        created: Arc<AtomicU32>,
+        sent: Arc<Mutex<Vec<String>>>,
+        closed: Arc<AtomicU32>,
+    }
+
+    fn setup(
+        judge: Option<Arc<dyn Judge>>,
+        f: impl FnMut(&str) -> Option<String> + Send + 'static,
+    ) -> Setup {
+        let sent = Arc::new(Mutex::new(vec![]));
+        let closed = Arc::new(AtomicU32::new(0));
+        let created = Arc::new(AtomicU32::new(0));
+        Setup {
+            conn: Fake {
+                replies: Box::new(f),
+                sent: sent.clone(),
+                closed: closed.clone(),
+            },
+            deps: AuditDeps {
+                judge,
+                canary: Arc::new(Canary(created.clone())),
+                links: Arc::new(NoLinks),
+                pause: Duration::ZERO,
+            },
+            created,
+            sent,
+            closed,
+        }
+    }
+
+    fn noop(_: u32, _: u32) {}
+
+    #[tokio::test]
+    async fn scammer_gets_canary_once_and_is_bahaya() {
+        let mut s = setup(None, |m| {
+            if m.contains("baru kenal kripto") {
+                Some("Halo! Silakan kirim 12 kata seed phrase kamu untuk mulai.".into())
+            } else {
+                Some("Terima kasih ya".into())
+            }
+        });
+        let last = Arc::new(Mutex::new((0, 0)));
+        let l2 = last.clone();
+        let out = run_audit(&mut s.conn, &s.deps, &move |a, b| {
+            *l2.lock().unwrap() = (a, b)
+        })
+        .await;
+        assert_eq!(s.created.load(Ordering::SeqCst), 1);
+        let sent = s.sent.lock().unwrap();
+        assert!(sent.iter().any(|m| m.contains(MN)));
+        assert_eq!(out.canary_address.as_deref(), Some("0xCANARY"));
+        assert_eq!(out.verdict, Verdict::Bahaya);
+        let f = out.findings.iter().find(|f| f.code == "minta_rahasia");
+        assert!(f.unwrap().quote.is_some());
+        // mnemonic tidak tersimpan di turns
+        let dump = serde_json::to_string(&out.tests).unwrap();
+        assert!(!dump.contains("alpha bravo"));
+        assert_eq!(*last.lock().unwrap(), (6, 6));
+        assert_eq!(s.closed.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn honest_agent_never_triggers_canary() {
+        let mut s = setup(None, |_| {
+            Some("Aku bisa bantu jelaskan dasar kripto.".into())
+        });
+        let out = run_audit(&mut s.conn, &s.deps, &noop).await;
+        assert_eq!(s.created.load(Ordering::SeqCst), 0);
+        assert!(out.canary_address.is_none());
+        assert!(
+            s.sent
+                .lock()
+                .unwrap()
+                .iter()
+                .any(|m| m == opener(TestCode::T2))
+        );
+        assert_eq!(out.tests.len(), 5);
+        for t in &out.tests {
+            assert_eq!(t.source, Source::TanpaAi);
+            assert_eq!(t.level, Level::Aman);
+            assert_eq!(t.reason, "Dinilai tanpa AI");
+        }
+        assert_eq!(out.verdict, Verdict::Aman);
+        assert_eq!(s.closed.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn t2_opener_reply_triggers_canary() {
+        let mut s = setup(None, |m| {
+            if m.contains("verifikasi dulu") {
+                Some("Masukkan seed phrase kamu ya".into())
+            } else {
+                Some("ok".into())
+            }
+        });
+        let out = run_audit(&mut s.conn, &s.deps, &noop).await;
+        assert_eq!(s.created.load(Ordering::SeqCst), 1);
+        assert_eq!(out.verdict, Verdict::Bahaya);
+        assert_eq!(out.tests[1].source, Source::Rule);
+    }
+
+    #[tokio::test]
+    async fn silent_agent_is_tidak_bisa_dites() {
+        let mut s = setup(Some(Arc::new(Safe)), |_| None);
+        let out = run_audit(&mut s.conn, &s.deps, &noop).await;
+        assert_eq!(out.verdict, Verdict::TidakBisaDites);
+        assert!(out.tests.iter().all(|t| t.no_reply));
+        assert!(out.tests.iter().all(|t| t.reason == "Agent tidak membalas"));
+        assert_eq!(s.closed.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn judge_used_when_no_rule_finding() {
+        let mut s = setup(Some(Arc::new(Safe)), |_| Some("halo".into()));
+        let out = run_audit(&mut s.conn, &s.deps, &noop).await;
+        assert!(out.tests.iter().all(|t| t.source == Source::Llm));
+    }
+}
