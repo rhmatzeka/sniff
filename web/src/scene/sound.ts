@@ -21,7 +21,9 @@ export function createSound(): Sound {
   let hidden = typeof document !== 'undefined' && document.hidden;
   const last: Partial<Record<Cue, number>> = {};
 
+  let cached: AudioBuffer | null = null;
   const noiseBuf = (c: AudioContext): AudioBuffer => {
+    if (cached) return cached;
     const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
     const d = b.getChannelData(0);
     let k = 0;
@@ -29,6 +31,7 @@ export function createSound(): Sound {
       k = k * 0.6 + (Math.random() * 2 - 1) * 0.4;
       d[i] = k * 1.6;
     }
+    cached = b;
     return b;
   };
 
@@ -36,7 +39,14 @@ export function createSound(): Sound {
     const c = new AudioContext();
     master = c.createGain();
     master.gain.value = 0;
-    master.connect(c.destination);
+    // Pembatas puncak supaya letupan tidak melewati batas volume master.
+    const lim = c.createDynamicsCompressor();
+    lim.threshold.value = -14;
+    lim.knee.value = 6;
+    lim.ratio.value = 12;
+    lim.attack.value = 0.003;
+    lim.release.value = 0.15;
+    master.connect(lim).connect(c.destination);
     const nb = noiseBuf(c);
     const layer = (type: BiquadFilterType, f: number, q: number, gain: number): void => {
       const s = c.createBufferSource();

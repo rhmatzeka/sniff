@@ -19,7 +19,9 @@ export function initScene(): void {
     } catch {
       return;
     }
-    void import('./world').then((m) => m.start(root)).catch(() => undefined);
+    void import('./world')
+      .then((m) => m.start(root))
+      .catch(() => document.documentElement.classList.remove('imersif'));
   };
   const arm = (): void => {
     const opt = { once: true, passive: true } as const;

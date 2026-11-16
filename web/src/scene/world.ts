@@ -90,7 +90,7 @@ export async function start(root: HTMLElement): Promise<void> {
 
   // ---- jalur trail (statis)
   const P0 = new Vector3(-3.8, 3.4, 2.8);
-  const P1 = new Vector3(-1.5, 5.4, 2.6);
+  const P1 = new Vector3(-1.6, 4.3, 2.4);
   const P2 = new Vector3(0, 2.5, 1.5);
   const P3 = new Vector3(-4, 5.6, 2.4);
   const WALLET_END = new Vector3(-1.3, 0.28, 2.3);
@@ -121,6 +121,22 @@ export async function start(root: HTMLElement): Promise<void> {
     const out = 1 - ease(clamp01((p - (b - 0.015)) / 0.015));
     m.scale.setScalar(Math.max(0.001, pop * out));
     m.quaternion.copy(camera.quaternion);
+  };
+
+  // Di HP kartu bab ada di pita bawah; saat bergeser naik melewati subjek ia dipudarkan supaya bot tidak tertutup.
+  const panels = [...root.querySelectorAll<HTMLElement>('.bab .panel')];
+  const fade = new Float32Array(panels.length).fill(1);
+  const fadePanels = (portrait: boolean): void => {
+    const y = window.scrollY - top;
+    panels.forEach((el, i) => {
+      const d = (y - i * H) / H;
+      const op = portrait ? Math.max(0, Math.min(1, 1 - (d - 0.03) / 0.17)) : 1;
+      if (Math.abs(op - fade[i]!) > 0.02) {
+        fade[i] = op;
+        el.style.opacity = op >= 0.99 ? '' : op.toFixed(2);
+        el.style.pointerEvents = op < 0.3 ? 'none' : '';
+      }
+    });
   };
 
   const animate = (p: number, t: number, dt: number): void => {
@@ -203,7 +219,7 @@ export async function start(root: HTMLElement): Promise<void> {
       can.wingL.rotation.z = fl;
       can.wingR.rotation.z = -fl;
       can.wallet.visible = sn < 0.3;
-      can.wallet.rotation.z = Math.sin(t * 5) * 0.12;
+      can.wallet.rotation.set(0, -1.75, Math.sin(t * 5) * 0.12);
     }
     const w2 = w.wallet2;
     const s3 = ease(span(p, [0.755, 0.8]));
@@ -293,6 +309,7 @@ export async function start(root: HTMLElement): Promise<void> {
     if (Math.abs(target - ps) < 1e-4) ps = target;
     for (const c of cuesBetween(prev, ps)) fire(c);
     animate(ps, now / 1000, dt);
+    fadePanels(W < H);
     if (usePost) post.render(renderer, world.scene, camera, now / 1000);
     else renderer.render(world.scene, camera);
     frames++;
@@ -335,12 +352,29 @@ export async function start(root: HTMLElement): Promise<void> {
   new IntersectionObserver(
     (e) => {
       visible = e[0]!.isIntersecting;
-      sound.setActive(visible);
-      if (toggle) toggle.hidden = !visible;
       run();
     },
     { threshold: 0 },
   ).observe(root);
+  // Bagian cerita "berarti" terlihat kalau menyentuh pita tengah layar: pengatur suara baru muncul saat itu.
+  let engaged = false;
+  new IntersectionObserver(
+    (e) => {
+      engaged = e[0]!.isIntersecting;
+      sound.setActive(engaged);
+      if (toggle) toggle.hidden = !engaged;
+      updateMasuk();
+    },
+    { rootMargin: '-30% 0px -30% 0px', threshold: 0 },
+  ).observe(root);
+  canvas.addEventListener('webglcontextlost', (ev) => {
+    ev.preventDefault();
+    visible = false;
+    document.documentElement.classList.remove('imersif');
+    if (masuk) masuk.hidden = true;
+    if (toggle) toggle.hidden = true;
+    sound.disable();
+  });
   document.addEventListener('visibilitychange', run);
 
   // ---- tombol pilihan suara dan tombol di pojok
@@ -351,24 +385,49 @@ export async function start(root: HTMLElement): Promise<void> {
     toggle.setAttribute('aria-pressed', String(sound.on));
     toggle.setAttribute('aria-label', sound.on ? 'Matikan suara' : 'Nyalakan suara');
   };
+  const enableSound = (): void => {
+    void sound
+      .enable()
+      .catch(() => undefined)
+      .then(setToggle);
+  };
+  let dismissed = false;
   const closeMasuk = (): void => {
+    dismissed = true;
     if (masuk) masuk.hidden = true;
   };
+  const formInView = (): boolean => {
+    for (const f of document.querySelectorAll('.cek-form')) {
+      const r = f.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < innerHeight) return true;
+    }
+    return false;
+  };
+  // Pilihan suara hanya tampil saat cerita benar-benar terlihat, tidak ada kolom yang sedang diisi, dan
+  // kotak tempel link tidak sedang terlihat, jadi tidak pernah menutupi formulir.
+  function updateMasuk(): void {
+    if (!masuk || dismissed) return;
+    const ae = document.activeElement;
+    const typing = ae instanceof HTMLInputElement || ae instanceof HTMLTextAreaElement;
+    masuk.hidden = !(engaged && !typing && !formInView());
+  }
   masuk?.querySelectorAll<HTMLButtonElement>('[data-suara]').forEach((b) =>
     b.addEventListener('click', () => {
-      if (b.dataset['suara'] === '1') void sound.enable().then(setToggle);
+      if (b.dataset['suara'] === '1') enableSound();
       closeMasuk();
     }),
   );
+  addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && masuk && !masuk.hidden) closeMasuk();
+  });
+  addEventListener('scroll', updateMasuk, { passive: true });
+  addEventListener('focusin', updateMasuk);
+  addEventListener('focusout', () => setTimeout(updateMasuk, 0));
   toggle?.addEventListener('click', () => {
     if (sound.on) sound.disable();
-    else void sound.enable();
+    else enableSound();
     setToggle();
   });
   setToggle();
-  if (masuk) {
-    masuk.hidden = false;
-    addEventListener('scroll', () => window.scrollY > innerHeight * 0.6 && closeMasuk(), { passive: true });
-  }
   run();
 }

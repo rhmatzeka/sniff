@@ -483,9 +483,11 @@ export interface Canary {
 
 function walletGeo(): BufferGeometry {
   const p = new Parts();
-  p.add(roundBox(0.62, 0.44, 0.16, 0.05, 3), 0x7a2a2a);
-  p.add(new BoxGeometry(0.64, 0.06, 0.18), 0xd8cdb4, [0, 0.12, 0]);
-  p.add(new BoxGeometry(0.1, 0.14, 0.2), 0xf2e8d5, [0, 0.02, 0]);
+  p.add(roundBox(0.84, 0.58, 0.2, 0.06, 3), 0xb23030);
+  p.add(roundBox(0.88, 0.24, 0.24, 0.05, 3), 0xd8cdb4, [0, 0.2, 0]);
+  p.add(new CylinderGeometry(0.15, 0.15, 0.05, 16), 0xf2e8d5, [0.12, -0.08, 0.11], [Math.PI / 2, 0, 0]);
+  p.add(new BoxGeometry(0.11, 0.11, 0.04), 0x141010, [0.12, -0.08, 0.14], [0, 0, Math.PI / 4]);
+  p.add(new CylinderGeometry(0.06, 0.06, 0.06, 10), 0xf2e8d5, [0, 0.02, 0.13], [Math.PI / 2, 0, 0]);
   return p.build();
 }
 
@@ -515,9 +517,9 @@ function canary(u: Uniforms): Canary {
   const sp = new Parts();
   for (const s of [-1, 1]) sp.add(new CylinderGeometry(0.012, 0.012, 0.35, 4), 0x141010, [s * 0.09, -0.25, 0]);
   wallet.add(inked(walletGeo(), u, 1.5), new Mesh(sp.build(), toonMaterial(u)));
-  wallet.position.set(0, -0.62, 0);
+  wallet.position.set(0, -0.7, 0);
   group.add(wingL, wingR, wallet);
-  group.scale.setScalar(1.5);
+  group.scale.setScalar(1.2);
   return { group, wingL, wingR, wallet };
 }
 
