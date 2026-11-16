@@ -1,0 +1,16 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base title="Admin — Cek Agent" description="Halaman admin Cek Agent." path="/admin" noindex>
+  <section class="hero">
+    <h1>Admin</h1>
+    <form id="admin-form" class="admin-form">
+      <label class="sembunyi" for="kunci">Kunci admin</label>
+      <input id="kunci" type="password" autocomplete="off" placeholder="Kunci admin" required />
+      <button class="tombol" type="submit">Buka</button>
+    </form>
+    <p id="admin-status" class="status" role="status"></p>
+    <ul id="admin-daftar" class="temuan"></ul>
+  </section>
+  <script>import '../scripts/admin.ts';</script>
+</Base>

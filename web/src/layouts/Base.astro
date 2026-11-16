@@ -1,0 +1,74 @@
+---
+import '../styles/global.css';
+import Kaca from '../components/Kaca.astro';
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** Path kanonik, mis. "/" atau "/daftar". */
+  path?: string;
+  image?: string;
+  noindex?: boolean;
+  /** Halaman rapor: head diisi server lewat penanda <!--cek:head-->. */
+  bare?: boolean;
+  jsonLd?: object[];
+}
+const { title = '', description = '', path = '/', image = '/og/bahaya.png', noindex = false, bare = false, jsonLd = [] } = Astro.props;
+const base = (import.meta.env.PUBLIC_BASE_URL ?? 'https://cekagent.rahmateka.my.id').replace(/\/$/, '');
+const url = base + path;
+const icon =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23141010'/%3E%3Ccircle cx='28' cy='28' r='13' fill='none' stroke='%23F2E8D5' stroke-width='6'/%3E%3Cpath d='M38 38l15 15' stroke='%23C82924' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E";
+---
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#141010" />
+    <link rel="icon" href={icon} />
+    <link rel="preload" href="/fonts/bangers-latin.woff2" as="font" type="font/woff2" crossorigin />
+    {bare ? (
+      <Fragment set:html={'<!--cek:head-->'} />
+    ) : (
+      <>
+        <title>{title}</title>
+        <meta name="description" content={description} />
+        <link rel="canonical" href={url} />
+        {noindex && <meta name="robots" content="noindex" />}
+        <meta property="og:site_name" content="Cek Agent" />
+        <meta property="og:locale" content="id_ID" />
+        <meta property="og:type" content="website" />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:url" content={url} />
+        <meta property="og:image" content={base + image} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta name="twitter:card" content="summary_large_image" />
+        <meta name="twitter:title" content={title} />
+        <meta name="twitter:description" content={description} />
+        <meta name="twitter:image" content={base + image} />
+      </>
+    )}
+    {jsonLd.map((d) => <script type="application/ld+json" set:html={JSON.stringify(d)} />)}
+  </head>
+  <body>
+    <a class="lompat" href="#isi">Lompat ke isi</a>
+    <header class="kop">
+      <div class="bungkus">
+        <a class="logo" href="/"><Kaca size={24} /><span>CEK AGENT</span></a>
+        <nav aria-label="Menu utama"><a href="/daftar">Audit mendalam</a></nav>
+      </div>
+    </header>
+    <main id="isi" class="bungkus">
+      {bare ? <Fragment set:html={'<!--cek:report-->'} /> : <slot />}
+    </main>
+    <footer class="kaki">
+      <div class="bungkus">
+        <p><strong>Cek Agent</strong>: cek bot dan AI agent sebelum kamu percaya.</p>
+        <p>Hasil cek berlaku untuk saat pengecekan dan bukan jaminan. <a href="/daftar">Audit mendalam</a></p>
+      </div>
+    </footer>
+    <script>import "../scripts/cek.ts";</script>
+  </body>
+</html>

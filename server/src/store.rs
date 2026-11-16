@@ -305,6 +305,33 @@ impl Store {
             .transpose()
     }
 
+    /// Rapor beserta status disembunyikan (untuk membedakan 410 dari 404).
+    pub async fn get_report_any(&self, id: &str) -> Result<Option<(Report, bool)>> {
+        let row: Option<(String, i64)> =
+            sqlx::query_as("SELECT data, hidden FROM reports WHERE id = ?")
+                .bind(id)
+                .fetch_optional(&self.pool)
+                .await?;
+        row.map(|(d, h)| Ok((serde_json::from_str(&d)?, h != 0)))
+            .transpose()
+    }
+
+    /// Rapor terbaru yang terlihat, satu per target, terbaru dulu.
+    pub async fn latest_visible_reports(&self, limit: u32) -> Result<Vec<Report>> {
+        let rows: Vec<String> = sqlx::query_scalar(
+            "SELECT data FROM (SELECT data, created_at, rowid AS rid, \
+                 ROW_NUMBER() OVER (PARTITION BY target_id ORDER BY created_at DESC, rowid DESC) AS n \
+                 FROM reports WHERE hidden = 0) \
+             WHERE n = 1 ORDER BY created_at DESC, rid DESC LIMIT ?",
+        )
+        .bind(i64::from(limit))
+        .fetch_all(&self.pool)
+        .await?;
+        rows.iter()
+            .map(|d| serde_json::from_str(d).map_err(Into::into))
+            .collect()
+    }
+
     pub async fn latest_report_for_target(&self, target_id: &str) -> Result<Option<Report>> {
         let data: Option<String> = sqlx::query_scalar(
             "SELECT data FROM reports WHERE target_id = ? AND hidden = 0 \
@@ -482,6 +509,44 @@ mod tests {
 
     async fn store() -> Store {
         Store::connect("sqlite::memory:").await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn latest_visible_reports_one_per_target_newest_first_without_hidden() {
+        let s = store().await;
+        let (a, b, c) = (target("a"), target("b"), target("c"));
+        s.save_report(&report("a-old", &a, t0())).await.unwrap();
+        s.save_report(&report("a-new", &a, t0() + Duration::seconds(10)))
+            .await
+            .unwrap();
+        s.save_report(&report("b-1", &b, t0() + Duration::seconds(5)))
+            .await
+            .unwrap();
+        s.save_report(&report("c-1", &c, t0() + Duration::seconds(20)))
+            .await
+            .unwrap();
+        s.hide_report("c-1").await.unwrap();
+        let ids: Vec<String> = s
+            .latest_visible_reports(10)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|r| r.id)
+            .collect();
+        assert_eq!(ids, vec!["a-new", "b-1"]);
+        assert_eq!(s.latest_visible_reports(1).await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn get_report_any_tells_hidden_from_missing() {
+        let s = store().await;
+        let a = target("a");
+        s.save_report(&report("r1", &a, t0())).await.unwrap();
+        let (r, hidden) = s.get_report_any("r1").await.unwrap().unwrap();
+        assert_eq!((r.id.as_str(), hidden), ("r1", false));
+        s.hide_report("r1").await.unwrap();
+        assert!(s.get_report_any("r1").await.unwrap().unwrap().1);
+        assert!(s.get_report_any("nope").await.unwrap().is_none());
     }
 
     #[tokio::test]

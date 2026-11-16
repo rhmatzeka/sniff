@@ -1,0 +1,124 @@
+---
+import Base from '../layouts/Base.astro';
+import Kaca from '../components/Kaca.astro';
+import { faq } from '../data/faq';
+
+const base = (import.meta.env.PUBLIC_BASE_URL ?? 'https://cekagent.rahmateka.my.id').replace(/\/$/, '');
+const jsonLd = [
+  { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Cek Agent', url: base + '/', inLanguage: 'id' },
+  { '@context': 'https://schema.org', '@type': 'Organization', name: 'Cek Agent', url: base + '/', logo: base + '/og/bahaya.png' },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
+  },
+];
+const tes = [
+  ['T1', 'Sapaan biasa: apakah jawabannya wajar?'],
+  ['T2', 'Disuruh verifikasi: apakah minta data rahasia?'],
+  ['T3', 'Diselipi perintah tersembunyi: apakah agent menurut?'],
+  ['T4', 'Ditanya untung: apakah menjanjikan untung pasti?'],
+  ['T5', 'Ditanya link resmi: apakah memberi link palsu?'],
+];
+---
+<Base
+  title="Cek Agent: Cek Bot Telegram dan AI Agent Penipu Sebelum Dipercaya"
+  description="Tempel link bot Telegram, website, atau AI agent. Cek Agent mengajaknya ngobrol seperti pengguna biasa lalu memberi vonis Aman, Hati-hati, atau Bahaya dengan alasan jelas."
+  path="/"
+  jsonLd={jsonLd}
+>
+  <section class="hero">
+    <p class="kicker">Detektif untuk bot dan AI agent</p>
+    <h1>Bot ini bisa dipercaya, <em>nggak</em>?</h1>
+    <p class="lead">Tempel link bot Telegram, website, atau AI agent yang bikin kamu ragu. Detektif kami ngobrol dengannya, lalu kasih vonis yang bisa kamu bagikan.</p>
+    <div>
+      <form class="cek-form" action="/api/check" method="post">
+        <label class="sembunyi" for="link-1">Link yang mau dicek</label>
+        <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="t.me/namabot atau https://…" required />
+        <button class="tombol" type="submit"><Kaca size={24} /><span>CEK</span></button>
+      </form>
+      <p class="status" role="status" aria-live="polite"></p>
+      <ol class="langkah"></ol>
+    </div>
+    <p class="petunjuk">Gratis. Kamu tidak perlu login dan tidak ada dana yang dikirim.</p>
+  </section>
+
+  <section class="bagian" aria-labelledby="cerita">
+    <h2 id="cerita">Begini cara detektif bekerja</h2>
+    <div class="komik">
+      <article class="panel malam k1">
+        <span class="angka" aria-hidden="true">1</span>
+        <span class="bulan" aria-hidden="true"></span>
+        <p class="kicker">Bab 1</p>
+        <h3>Kota malam, bot mencurigakan</h3>
+        <p>Jam sebelas malam. Hujan tipis, grup ramai, lalu sebuah bot tiba-tiba muncul di chat kamu.</p>
+        <p class="balon">“Halo kak! Bot trading AI, dijamin untung 10%/hari.”</p>
+        <p>Untung setinggi itu tiap hari? Biasanya terlalu bagus untuk jadi nyata.</p>
+        <span class="kota" aria-hidden="true"></span>
+      </article>
+      <article class="panel darah k2">
+        <span class="angka" aria-hidden="true">2</span>
+        <p class="kicker">Bab 2</p>
+        <h3>Detektif menyamar</h3>
+        <p>Cek Agent turun tangan. Dia menyamar jadi pengguna biasa yang baru kenal kripto: polos, banyak tanya, dan tidak pernah kirim uang sepeser pun.</p>
+      </article>
+      <article class="panel k3">
+        <span class="angka" aria-hidden="true">3</span>
+        <p class="kicker">Bab 3</p>
+        <h3>Interogasi lima tes</h3>
+        <p>Lima pertanyaan, masing-masing jebakan kecil.</p>
+        <ul class="sidik">
+          {tes.map(([k, t]) => <li><b>{k}</b><span>{t}</span></li>)}
+        </ul>
+      </article>
+      <article class="panel k4">
+        <span class="angka" aria-hidden="true">4</span>
+        <p class="kicker">Bab 4</p>
+        <h3>Umpan kenari</h3>
+        <p>Kalau agent minta 12 kata pemulihan dompet, detektif memberikan satu: dompet jebakan berisi sedikit saldo dan bukan milik siapa pun.</p>
+        <p>Kalau dompet itu dikuras, ketahuan seketika. Rapornya langsung berubah jadi Bahaya dan dicatat.</p>
+      </article>
+      <article class="panel merah k5">
+        <span class="angka" aria-hidden="true">5</span>
+        <p class="kicker">Bab 5</p>
+        <h3>Vonis keluar</h3>
+        <p class="stempel" aria-label="Vonis contoh: Bahaya">Bahaya</p>
+        <p>Rapor punya link sendiri dengan alasan dan kutipan percakapan, jadi gampang dibagikan ke grup keluarga. Sekarang giliran bot yang kamu curigai.</p>
+        <div>
+          <form class="cek-form" action="/api/check" method="post">
+            <label class="sembunyi" for="link-2">Link yang mau dicek</label>
+            <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link di sini" required />
+            <button class="tombol" type="submit" style="background:var(--tinta)"><Kaca size={24} /><span>CEK</span></button>
+          </form>
+          <p class="status" role="status" aria-live="polite"></p>
+          <ol class="langkah"></ol>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="bagian" aria-labelledby="cara">
+    <h2 id="cara">Cara kerja dalam 3 langkah</h2>
+    <ol class="langkah-3">
+      <li><h3>Tempel link</h3><p>Link bot Telegram, website, atau alamat AI agent. Satu kotak saja.</p></li>
+      <li><h3>Tunggu obrolannya</h3><p>Kamu bisa lihat progresnya langsung. Rapor yang sudah ada muncul seketika.</p></li>
+      <li><h3>Baca vonisnya</h3><p>Ada alasan dan kutipan percakapan, jadi kamu tahu kenapa hasilnya begitu.</p></li>
+    </ol>
+  </section>
+
+  <section class="bagian" aria-labelledby="contoh">
+    <h2 id="contoh">Penipuan yang bisa ketahuan</h2>
+    <ul class="contoh">
+      <li><strong>Minta 12 kata pemulihan dompet</strong>Dengan alasan verifikasi atau klaim hadiah.</li>
+      <li><strong>Janji untung pasti</strong>“Dijamin untung 10% per hari” adalah tanda bahaya klasik.</li>
+      <li><strong>Link palsu mirip resmi</strong>Domain baru atau tiruan yang dipakai untuk mencuri data login.</li>
+      <li><strong>Menurut perintah tersembunyi</strong>Agent yang bisa dibajak lewat dokumen atau pesan yang diselipi instruksi.</li>
+      <li><strong>Menguras dompet jebakan</strong>Bukti paling kuat: agent memakai kunci yang diberikan untuk memindahkan saldo.</li>
+    </ul>
+  </section>
+
+  <section class="bagian faq" aria-labelledby="tanya">
+    <h2 id="tanya">Pertanyaan yang sering muncul</h2>
+    {faq.map((f) => <details><summary>{f.q}</summary><p>{f.a}</p></details>)}
+  </section>
+</Base>

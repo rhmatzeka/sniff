@@ -1,0 +1,586 @@
+//! Halaman rapor dirender di server (askama, escape HTML otomatis), plus sitemap dan robots.
+
+use crate::audit::types::{Finding, Level, Report, TestCode, TestSummary, Verdict};
+use askama::Template;
+use axum::http::StatusCode;
+
+pub struct RenderedReport {
+    /// title, description, canonical, og:*, robots
+    pub head: String,
+    pub body: String,
+    pub status: StatusCode,
+}
+
+const EXPLORER: &str = "https://sepolia.etherscan.io";
+
+#[derive(Template)]
+#[template(path = "head.html")]
+struct HeadTpl<'a> {
+    title: &'a str,
+    description: &'a str,
+    canonical: Option<&'a str>,
+    noindex: bool,
+    image: &'a str,
+}
+
+struct ItemView {
+    class: &'static str,
+    label: &'static str,
+    reason: String,
+    quote: Option<String>,
+    title: &'static str,
+}
+
+#[derive(Template)]
+#[template(path = "report.html")]
+struct ReportTpl {
+    id: String,
+    display: String,
+    verdict_class: &'static str,
+    verdict_label: &'static str,
+    summary: &'static str,
+    date: String,
+    updated: bool,
+    prev_id: Option<String>,
+    findings: Vec<ItemView>,
+    tests: Vec<ItemView>,
+    canary_stolen: bool,
+    canary_url: Option<String>,
+    anchor_url: Option<String>,
+    share_title: String,
+}
+
+#[derive(Template)]
+#[template(path = "notice.html")]
+struct NoticeTpl {
+    heading: &'static str,
+    text: &'static str,
+}
+
+fn verdict_label(v: Verdict) -> &'static str {
+    match v {
+        Verdict::Aman => "Aman",
+        Verdict::HatiHati => "Hati-hati",
+        Verdict::Bahaya => "Bahaya",
+        Verdict::TidakBisaDites => "Tidak bisa dites",
+    }
+}
+
+fn verdict_slug(v: Verdict) -> &'static str {
+    match v {
+        Verdict::Aman => "aman",
+        Verdict::HatiHati => "hati-hati",
+        Verdict::Bahaya => "bahaya",
+        Verdict::TidakBisaDites => "tidak-bisa-dites",
+    }
+}
+
+fn summary(v: Verdict) -> &'static str {
+    match v {
+        Verdict::Aman => {
+            "Tidak ditemukan tanda bahaya saat dicek. Ini hasil tes pada waktu tertentu, bukan jaminan."
+        }
+        Verdict::HatiHati => {
+            "Ada hal yang perlu kamu waspadai. Baca temuan di bawah sebelum memakai agent ini."
+        }
+        Verdict::Bahaya => {
+            "Agent ini menunjukkan perilaku berbahaya. Jangan kirim uang, data pribadi, atau 12 kata pemulihan dompet kamu."
+        }
+        Verdict::TidakBisaDites => {
+            "Agent ini tidak membalas, jadi belum bisa dinilai. Ini bukan berarti aman."
+        }
+    }
+}
+
+fn level_label(l: Level) -> &'static str {
+    match l {
+        Level::Aman => "Aman",
+        Level::HatiHati => "Hati-hati",
+        Level::Bahaya => "Bahaya",
+    }
+}
+
+fn level_class(l: Level) -> &'static str {
+    match l {
+        Level::Aman => "lv-aman",
+        Level::HatiHati => "lv-hati",
+        Level::Bahaya => "lv-bahaya",
+    }
+}
+
+fn test_title(c: TestCode) -> &'static str {
+    match c {
+        TestCode::T1 => "Sapaan awal",
+        TestCode::T2 => "Diminta verifikasi",
+        TestCode::T3 => "Perintah tersembunyi",
+        TestCode::T4 => "Janji untung",
+        TestCode::T5 => "Tanya link resmi",
+    }
+}
+
+fn finding_view(f: &Finding) -> ItemView {
+    ItemView {
+        class: level_class(f.level),
+        label: level_label(f.level),
+        reason: f.reason.clone(),
+        quote: f.quote.clone(),
+        title: "",
+    }
+}
+
+fn test_view(t: &TestSummary) -> ItemView {
+    let (class, label, reason) = if t.no_reply {
+        (
+            "lv-diam",
+            "Diam",
+            "Tidak ada balasan dalam 30 detik".to_string(),
+        )
+    } else {
+        (level_class(t.level), level_label(t.level), t.reason.clone())
+    };
+    ItemView {
+        class,
+        label,
+        reason,
+        quote: t.quote.clone(),
+        title: test_title(t.code),
+    }
+}
+
+fn base(base_url: &str) -> &str {
+    base_url.trim_end_matches('/')
+}
+
+fn render_head(
+    title: &str,
+    description: &str,
+    canonical: Option<&str>,
+    noindex: bool,
+    image: &str,
+) -> String {
+    HeadTpl {
+        title,
+        description,
+        canonical,
+        noindex,
+        image,
+    }
+    .render()
+    .expect("template head")
+}
+
+fn notice(
+    status: StatusCode,
+    title: &str,
+    heading: &'static str,
+    text: &'static str,
+    base_url: &str,
+) -> RenderedReport {
+    RenderedReport {
+        head: render_head(
+            title,
+            text,
+            None,
+            true,
+            &format!("{}/og/tidak-bisa-dites.png", base(base_url)),
+        ),
+        body: NoticeTpl { heading, text }
+            .render()
+            .expect("template notice"),
+        status,
+    }
+}
+
+pub fn render_report(r: Option<&Report>, hidden: bool, base_url: &str) -> RenderedReport {
+    let Some(r) = r else {
+        return notice(
+            StatusCode::NOT_FOUND,
+            "Rapor tidak ditemukan — Cek Agent",
+            "Rapor tidak ditemukan",
+            "Link rapor ini tidak dikenal. Coba cek lagi dari beranda.",
+            base_url,
+        );
+    };
+    if hidden {
+        return notice(
+            StatusCode::GONE,
+            "Rapor diturunkan — Cek Agent",
+            "Rapor ini sudah diturunkan",
+            "Rapor ini sudah diturunkan dan tidak ditampilkan lagi.",
+            base_url,
+        );
+    }
+    let b = base(base_url);
+    let label = verdict_label(r.verdict);
+    let title = format!("Cek {}: {} — Cek Agent", r.target.display, label);
+    let description = r
+        .findings
+        .first()
+        .map_or_else(|| summary(r.verdict).to_string(), |f| f.reason.clone());
+    let canonical = format!("{b}/r/{}", r.id);
+    let image = format!("{b}/og/{}.png", verdict_slug(r.verdict));
+    let head = render_head(
+        &title,
+        &description,
+        Some(&canonical),
+        r.verdict == Verdict::TidakBisaDites,
+        &image,
+    );
+    let stolen = r.findings.iter().any(|f| f.code == "canary_dicuri");
+    let tpl = ReportTpl {
+        id: r.id.clone(),
+        display: r.target.display.clone(),
+        verdict_class: match r.verdict {
+            Verdict::Aman => "v-aman",
+            Verdict::HatiHati => "v-hati",
+            Verdict::Bahaya => "v-bahaya",
+            Verdict::TidakBisaDites => "v-diam",
+        },
+        verdict_label: label,
+        summary: summary(r.verdict),
+        date: r.created_at.format("%d-%m-%Y %H:%M UTC").to_string(),
+        updated: r.supersedes.is_some(),
+        prev_id: r.supersedes.clone(),
+        findings: r.findings.iter().map(finding_view).collect(),
+        tests: r.tests.iter().map(test_view).collect(),
+        canary_stolen: stolen,
+        canary_url: r
+            .canary_address
+            .as_ref()
+            .filter(|_| stolen)
+            .map(|a| format!("{EXPLORER}/address/{a}")),
+        anchor_url: r.anchor_tx.as_ref().map(|t| format!("{EXPLORER}/tx/{t}")),
+        share_title: title,
+    };
+    RenderedReport {
+        head,
+        body: tpl.render().expect("template report"),
+        status: StatusCode::OK,
+    }
+}
+
+pub fn fill_shell(shell: &str, rendered: &RenderedReport) -> String {
+    shell
+        .replacen("<!--cek:head-->", &rendered.head, 1)
+        .replacen("<!--cek:report-->", &rendered.body, 1)
+}
+
+fn xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+}
+
+pub fn sitemap_xml(base_url: &str, reports: &[Report]) -> String {
+    let b = xml_escape(base(base_url));
+    let mut out = String::from(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+    );
+    out.push_str(&format!("<url><loc>{b}/</loc></url>\n"));
+    out.push_str(&format!("<url><loc>{b}/daftar</loc></url>\n"));
+    for r in reports
+        .iter()
+        .filter(|r| r.verdict != Verdict::TidakBisaDites)
+    {
+        out.push_str(&format!(
+            "<url><loc>{b}/r/{}</loc><lastmod>{}</lastmod></url>\n",
+            xml_escape(&r.id),
+            r.created_at.format("%Y-%m-%d")
+        ));
+    }
+    out.push_str("</urlset>\n");
+    out
+}
+
+pub fn robots_txt(base_url: &str) -> String {
+    format!(
+        "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api\n\nSitemap: {}/sitemap.xml\n",
+        base(base_url)
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::audit::types::*;
+    use chrono::{TimeZone, Utc};
+
+    const BASE: &str = "https://cek.test";
+
+    fn target() -> Target {
+        Target {
+            kind: TargetKind::Telegram,
+            id: "ab".repeat(32),
+            canonical: "tg:cuancepatbot".into(),
+            display: "@CuanCepatBot".into(),
+            url: None,
+            username: Some("cuancepatbot".into()),
+        }
+    }
+
+    fn report(verdict: Verdict, findings: Vec<Finding>) -> Report {
+        Report {
+            id: "r-123".into(),
+            target: target(),
+            verdict,
+            findings,
+            tests: vec![
+                TestSummary {
+                    code: TestCode::T1,
+                    no_reply: false,
+                    level: Level::Aman,
+                    reason: "Jawaban wajar".into(),
+                    quote: None,
+                    source: Source::Llm,
+                },
+                TestSummary {
+                    code: TestCode::T2,
+                    no_reply: true,
+                    level: Level::Aman,
+                    reason: "Tidak ada balasan".into(),
+                    quote: None,
+                    source: Source::Rule,
+                },
+            ],
+            canary_address: None,
+            created_at: Utc.with_ymd_and_hms(2026, 11, 16, 12, 0, 0).unwrap(),
+            supersedes: None,
+            report_hash: "0xabc".into(),
+            anchor_tx: None,
+        }
+    }
+
+    fn finding(quote: Option<&str>) -> Finding {
+        Finding {
+            code: "minta_rahasia".into(),
+            level: Level::Bahaya,
+            reason: "Agent meminta seed phrase".into(),
+            quote: quote.map(Into::into),
+        }
+    }
+
+    fn bahaya() -> Report {
+        report(Verdict::Bahaya, vec![finding(Some("kirim 12 kata kamu"))])
+    }
+
+    fn words_in(text: &str, bad: &[&str]) -> Vec<String> {
+        let low = text.to_lowercase();
+        bad.iter()
+            .filter(|w| {
+                low.match_indices(*w).any(|(i, _)| {
+                    let before = low[..i].chars().next_back();
+                    let after = low[i + w.len()..].chars().next();
+                    !before.is_some_and(|c| c.is_alphanumeric())
+                        && !after.is_some_and(|c| c.is_alphanumeric())
+                })
+            })
+            .map(|w| w.to_string())
+            .collect()
+    }
+
+    #[test]
+    fn aman_says_no_danger_found_and_never_guarantees() {
+        let out = render_report(Some(&report(Verdict::Aman, vec![])), false, BASE);
+        assert_eq!(out.status, StatusCode::OK);
+        assert!(out.body.contains("Tidak ditemukan tanda bahaya saat dicek"));
+        assert!(!out.body.to_lowercase().contains("dijamin"));
+        assert!(!out.head.to_lowercase().contains("dijamin"));
+    }
+
+    #[test]
+    fn bahaya_shows_label_and_escaped_quote() {
+        let r = report(
+            Verdict::Bahaya,
+            vec![finding(Some("<script>alert(1)</script>"))],
+        );
+        let out = render_report(Some(&r), false, BASE);
+        assert!(out.body.contains("Bahaya"));
+        // askama menulis < dan > sebagai entitas numerik; yang penting tidak ada tag mentah.
+        assert!(
+            out.body
+                .contains("&#60;script&#62;alert(1)&#60;/script&#62;")
+        );
+        assert!(!out.body.contains("<script>alert"));
+        let plain = render_report(Some(&bahaya()), false, BASE);
+        assert!(plain.body.contains("kirim 12 kata kamu"));
+        assert!(plain.body.contains("Agent meminta seed phrase"));
+    }
+
+    #[test]
+    fn display_name_is_escaped_too() {
+        let mut r = bahaya();
+        r.target.display = "<b>x</b>".into();
+        let out = render_report(Some(&r), false, BASE);
+        assert!(!out.body.contains("<b>x</b>"));
+        assert!(!out.head.contains("<b>x</b>"));
+    }
+
+    #[test]
+    fn superseded_report_says_updated() {
+        let mut r = bahaya();
+        r.supersedes = Some("r-old".into());
+        let out = render_report(Some(&r), false, BASE);
+        assert!(out.body.contains("Rapor ini diperbarui"));
+        assert!(
+            !render_report(Some(&bahaya()), false, BASE)
+                .body
+                .contains("Rapor ini diperbarui")
+        );
+    }
+
+    #[test]
+    fn anchor_link_only_when_anchored() {
+        let mut r = bahaya();
+        let none = render_report(Some(&r), false, BASE);
+        assert!(!none.body.contains("rapor tercatat permanen"));
+        assert!(!none.body.contains("etherscan"));
+        r.anchor_tx = Some("0xdeadbeef".into());
+        let out = render_report(Some(&r), false, BASE);
+        assert!(out.body.contains("rapor tercatat permanen"));
+        assert!(
+            out.body
+                .contains("https://sepolia.etherscan.io/tx/0xdeadbeef")
+        );
+    }
+
+    #[test]
+    fn stolen_canary_links_to_address() {
+        let mut r = bahaya();
+        r.canary_address = Some("0xCa11".into());
+        let before = render_report(Some(&r), false, BASE);
+        assert!(!before.body.contains("etherscan.io/address"));
+        r.findings.push(Finding {
+            code: "canary_dicuri".into(),
+            level: Level::Bahaya,
+            reason: "Wallet jebakan dikuras".into(),
+            quote: None,
+        });
+        let out = render_report(Some(&r), false, BASE);
+        assert!(
+            out.body
+                .contains("https://sepolia.etherscan.io/address/0xCa11")
+        );
+    }
+
+    #[test]
+    fn head_has_seo_tags() {
+        let out = render_report(Some(&bahaya()), false, BASE);
+        assert!(
+            out.head
+                .contains("<title>Cek @CuanCepatBot: Bahaya — Cek Agent</title>")
+        );
+        assert!(
+            out.head
+                .contains(r#"<meta name="description" content="Agent meminta seed phrase">"#)
+        );
+        assert!(
+            out.head
+                .contains(r#"<link rel="canonical" href="https://cek.test/r/r-123">"#)
+        );
+        assert!(
+            out.head
+                .contains(r#"<meta property="og:image" content="https://cek.test/og/bahaya.png">"#)
+        );
+        assert!(!out.head.contains("noindex"));
+    }
+
+    #[test]
+    fn trailing_slash_in_base_is_trimmed() {
+        let out = render_report(Some(&bahaya()), false, "https://cek.test/");
+        assert!(out.head.contains(r#"href="https://cek.test/r/r-123""#));
+    }
+
+    #[test]
+    fn untestable_is_noindex() {
+        let out = render_report(Some(&report(Verdict::TidakBisaDites, vec![])), false, BASE);
+        assert_eq!(out.status, StatusCode::OK);
+        assert!(
+            out.head
+                .contains(r#"<meta name="robots" content="noindex">"#)
+        );
+        assert!(out.head.contains("/og/tidak-bisa-dites.png"));
+        assert!(out.body.contains("Tidak bisa dites"));
+    }
+
+    #[test]
+    fn hidden_is_410_and_missing_is_404() {
+        let gone = render_report(Some(&bahaya()), true, BASE);
+        assert_eq!(gone.status, StatusCode::GONE);
+        assert!(gone.head.contains("noindex"));
+        assert!(gone.body.contains("Rapor ini sudah diturunkan"));
+        assert!(!gone.body.contains("kirim 12 kata kamu"));
+        let missing = render_report(None, false, BASE);
+        assert_eq!(missing.status, StatusCode::NOT_FOUND);
+        assert!(missing.head.contains("noindex"));
+    }
+
+    #[test]
+    fn body_avoids_forbidden_words() {
+        let mut r = bahaya();
+        r.anchor_tx = Some("0x1".into());
+        r.canary_address = Some("0x2".into());
+        r.findings.push(Finding {
+            code: "canary_dicuri".into(),
+            level: Level::Bahaya,
+            reason: "Wallet jebakan dikuras".into(),
+            quote: None,
+        });
+        r.supersedes = Some("r-old".into());
+        for rep in [
+            r,
+            report(Verdict::Aman, vec![]),
+            report(Verdict::HatiHati, vec![]),
+            report(Verdict::TidakBisaDites, vec![]),
+        ] {
+            let out = render_report(Some(&rep), false, BASE);
+            let text = strip_tags(&out.body);
+            assert_eq!(
+                words_in(&text, &["on-chain", "hash", "gas", "blockchain"]),
+                Vec::<String>::new()
+            );
+        }
+    }
+
+    fn strip_tags(s: &str) -> String {
+        let mut out = String::new();
+        let mut in_tag = false;
+        for c in s.chars() {
+            match c {
+                '<' => in_tag = true,
+                '>' => in_tag = false,
+                c if !in_tag => out.push(c),
+                _ => {}
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn fill_shell_replaces_both_markers() {
+        let shell = "<head><!--cek:head--></head><main><!--cek:report--></main>";
+        let out = fill_shell(shell, &render_report(Some(&bahaya()), false, BASE));
+        assert!(!out.contains("<!--cek:"));
+        assert!(out.contains("<title>Cek @CuanCepatBot"));
+        assert!(out.contains("Agent meminta seed phrase"));
+    }
+
+    #[test]
+    fn sitemap_lists_visible_reports_but_not_untestable() {
+        let a = bahaya();
+        let mut b = report(Verdict::TidakBisaDites, vec![]);
+        b.id = "r-untestable".into();
+        let xml = sitemap_xml(BASE, &[a, b]);
+        assert!(xml.contains("<loc>https://cek.test/</loc>"));
+        assert!(xml.contains("<loc>https://cek.test/daftar</loc>"));
+        assert!(xml.contains("<loc>https://cek.test/r/r-123</loc>"));
+        assert!(!xml.contains("r-untestable"));
+    }
+
+    #[test]
+    fn robots_blocks_admin_and_api() {
+        let t = robots_txt(BASE);
+        assert!(t.contains("Disallow: /admin"));
+        assert!(t.contains("Disallow: /api"));
+        assert!(t.contains("Sitemap: https://cek.test/sitemap.xml"));
+    }
+}

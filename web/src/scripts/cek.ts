@@ -1,0 +1,144 @@
+// Beranda: kirim link ke /api/check lalu ikuti progres lewat SSE.
+// Halaman rapor: tombol Bagikan dan form Laporkan. Tanpa dependensi.
+
+interface Progress {
+  status: 'antre' | 'jalan' | 'selesai' | 'gagal';
+  done: number;
+  total: number;
+  reportId?: string;
+  error?: string;
+}
+
+const ERR_UMUM = 'Ada gangguan di server. Coba lagi sebentar lagi.';
+const go = (id: string): void => {
+  location.href = `/r/${encodeURIComponent(id)}`;
+};
+
+function lacak(jobId: string, status: HTMLElement, langkah: HTMLElement, selesai: () => void): void {
+  const es = new EventSource(`/api/jobs/${encodeURIComponent(jobId)}/events`);
+  let tampil = 0;
+  es.addEventListener('progress', (ev) => {
+    const p = JSON.parse((ev as MessageEvent<string>).data) as Progress;
+    if (p.status === 'gagal') {
+      es.close();
+      status.textContent = p.error ?? ERR_UMUM;
+      status.classList.add('galat');
+      selesai();
+      return;
+    }
+    while (tampil < p.done) {
+      tampil += 1;
+      const li = document.createElement('li');
+      li.textContent = `Langkah ${tampil} selesai`;
+      langkah.append(li);
+    }
+    if (p.status === 'selesai' && p.reportId) {
+      es.close();
+      status.textContent = 'Rapor siap. Membuka…';
+      go(p.reportId);
+      return;
+    }
+    status.textContent = `Sedang ngobrol dengan agent… ${p.done}/${p.total || 6}`;
+  });
+  es.onerror = () => {
+    // EventSource menyambung ulang sendiri; hanya beri tahu kalau koneksi benar-benar putus.
+    if (es.readyState === EventSource.CLOSED) {
+      status.textContent = ERR_UMUM;
+      status.classList.add('galat');
+      selesai();
+    }
+  };
+}
+
+async function kirim(form: HTMLFormElement): Promise<void> {
+  const input = form.querySelector<HTMLInputElement>('input[name=link]');
+  const tombol = form.querySelector<HTMLButtonElement>('button[type=submit]');
+  const wadah = form.parentElement;
+  const status = wadah?.querySelector<HTMLElement>('.status');
+  const langkah = wadah?.querySelector<HTMLElement>('.langkah');
+  if (!input || !tombol || !status || !langkah) return;
+  const link = input.value.trim();
+  if (!link) {
+    status.textContent = 'Tempel dulu link yang mau dicek.';
+    status.classList.add('galat');
+    input.focus();
+    return;
+  }
+  tombol.disabled = true;
+  status.classList.remove('galat');
+  status.textContent = 'Memeriksa link…';
+  langkah.replaceChildren();
+  const buka = (): void => {
+    tombol.disabled = false;
+  };
+  try {
+    const res = await fetch('/api/check', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ link }),
+    });
+    const data = (await res.json()) as { reportId?: string; jobId?: string; error?: string };
+    if (!res.ok) {
+      status.textContent = data.error ?? ERR_UMUM;
+      status.classList.add('galat');
+      buka();
+    } else if (data.reportId) {
+      go(data.reportId);
+    } else if (data.jobId) {
+      status.textContent = 'Sedang ngobrol dengan agent… 0/6';
+      lacak(data.jobId, status, langkah, buka);
+    }
+  } catch {
+    status.textContent = ERR_UMUM;
+    status.classList.add('galat');
+    buka();
+  }
+}
+
+for (const form of document.querySelectorAll<HTMLFormElement>('.cek-form')) {
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    void kirim(form);
+  });
+}
+
+const bagikan = document.getElementById('bagikan');
+bagikan?.addEventListener('click', async () => {
+  const label = bagikan.querySelector('span');
+  const data = { title: bagikan.dataset['judul'] ?? document.title, url: location.href };
+  try {
+    if (navigator.share) {
+      await navigator.share(data);
+    } else {
+      await navigator.clipboard.writeText(data.url);
+      if (label) label.textContent = 'Link disalin';
+    }
+  } catch {
+    /* dibatalkan pengguna */
+  }
+});
+
+const lapor = document.getElementById('form-lapor') as HTMLFormElement | null;
+lapor?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const id = document.querySelector<HTMLElement>('.rapor')?.dataset['id'];
+  const alasan = lapor.querySelector<HTMLTextAreaElement>('textarea');
+  const info = document.getElementById('lapor-status');
+  if (!id || !alasan || !info) return;
+  try {
+    const res = await fetch(`/api/reports/${encodeURIComponent(id)}/flag`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ reason: alasan.value }),
+    });
+    if (res.ok) {
+      info.textContent = 'Terima kasih, laporanmu sudah masuk.';
+      alasan.value = '';
+    } else {
+      const d = (await res.json()) as { error?: string };
+      info.textContent = d.error ?? ERR_UMUM;
+    }
+  } catch {
+    info.textContent = ERR_UMUM;
+  }
+});

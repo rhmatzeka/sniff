@@ -1,3 +1,4 @@
+use crate::render::{fill_shell, render_report, robots_txt, sitemap_xml};
 use crate::service::{CheckError, CheckResult, check_error_text, create_check};
 use crate::store::{Job, JobStatus, Store};
 use axum::{
@@ -28,34 +29,104 @@ pub struct AppState {
     pub shutdown: tokio_util::sync::CancellationToken,
 }
 
-/// Seluruh aplikasi web: API, `/r/{id}`, berkas statis (kalau ada) dan kompresi di semuanya.
+#[derive(Clone)]
+struct WebState {
+    store: Store,
+    base_url: String,
+    shell: std::sync::Arc<String>,
+}
+
+fn html_response(status: StatusCode, body: String) -> Response {
+    (
+        status,
+        [
+            (header::CONTENT_TYPE, "text/html; charset=utf-8"),
+            (header::CACHE_CONTROL, "no-cache"),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+async fn report_page(State(ws): State<WebState>, Path(id): Path<String>) -> Response {
+    let found = match ws.store.get_report_any(&id).await {
+        Ok(f) => f,
+        Err(e) => return internal(e),
+    };
+    let rendered = match &found {
+        Some((r, hidden)) => render_report(Some(r), *hidden, &ws.base_url),
+        None => render_report(None, false, &ws.base_url),
+    };
+    html_response(rendered.status, fill_shell(&ws.shell, &rendered))
+}
+
+/// Cache-Control untuk aset statis kalau handler belum menetapkannya.
+async fn cache_headers(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let path = req.uri().path().to_string();
+    let mut resp = next.run(req).await;
+    if resp.headers().contains_key(header::CACHE_CONTROL) || !resp.status().is_success() {
+        return resp;
+    }
+    let is_html = resp
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("text/html"));
+    let value = if path.starts_with("/_astro/") {
+        "public, max-age=31536000, immutable"
+    } else if is_html {
+        "no-cache"
+    } else if path.starts_with("/fonts/") || path.starts_with("/og/") {
+        "public, max-age=604800"
+    } else {
+        return resp;
+    };
+    resp.headers_mut().insert(
+        header::CACHE_CONTROL,
+        header::HeaderValue::from_static(value),
+    );
+    resp
+}
+
+/// Seluruh aplikasi web: API, `/r/{id}` (dirender server), berkas statis (kalau ada) dan kompresi.
 pub fn app(state: AppState, web_dist: Option<std::path::PathBuf>) -> Router {
-    let mut router = api_router(state);
+    let mut router = api_router(state.clone());
     if let Some(dir) = web_dist {
-        let page = dir.join("r").join("index.html");
-        router = router
-            .route(
-                "/r/{id}",
+        // Cangkang rapor dibaca sekali saat start.
+        let shell = std::fs::read_to_string(dir.join("r").join("index.html")).unwrap_or_default();
+        if !(shell.contains("<!--cek:head-->") && shell.contains("<!--cek:report-->")) {
+            tracing::warn!(
+                "cangkang rapor tidak memuat penanda <!--cek:head--> dan <!--cek:report-->"
+            );
+        }
+        let ws = WebState {
+            store: state.store.clone(),
+            base_url: state.public_base_url.clone(),
+            shell: std::sync::Arc::new(shell),
+        };
+        let mut pages = Router::new().route("/r/{id}", get(report_page));
+        for name in ["daftar", "admin"] {
+            let file = dir.join(name).join("index.html");
+            pages = pages.route(
+                &format!("/{name}"),
                 get(move || {
-                    let page = page.clone();
+                    let file = file.clone();
                     async move {
-                        match tokio::fs::read(&page).await {
-                            Ok(bytes) => (
-                                [
-                                    (header::CONTENT_TYPE, "text/html; charset=utf-8"),
-                                    (header::CACHE_CONTROL, "no-cache"),
-                                ],
-                                bytes,
-                            )
-                                .into_response(),
+                        match tokio::fs::read_to_string(&file).await {
+                            Ok(body) => html_response(StatusCode::OK, body),
                             Err(_) => StatusCode::NOT_FOUND.into_response(),
                         }
                     }
                 }),
-            )
+            );
+        }
+        router = router
+            .merge(pages.with_state(ws))
             .fallback_service(tower_http::services::ServeDir::new(dir));
     }
-    router.layer(CompressionLayer::new().gzip(true).br(true))
+    router
+        .layer(axum::middleware::from_fn(cache_headers))
+        .layer(CompressionLayer::new().gzip(true).br(true))
 }
 
 pub fn api_router(state: AppState) -> Router {
@@ -67,8 +138,35 @@ pub fn api_router(state: AppState) -> Router {
         .route("/api/reports/{id}/flag", post(flag))
         .route("/api/admin/flags", get(admin_flags))
         .route("/api/admin/reports/{id}/hide", post(admin_hide))
+        .route("/sitemap.xml", get(sitemap))
+        .route("/robots.txt", get(robots))
         .layer(CompressionLayer::new().gzip(true).br(true))
         .with_state(state)
+}
+
+async fn sitemap(State(st): State<AppState>) -> Response {
+    match st.store.latest_visible_reports(5000).await {
+        Ok(reports) => (
+            [
+                (header::CONTENT_TYPE, "application/xml; charset=utf-8"),
+                (header::CACHE_CONTROL, "public, max-age=3600"),
+            ],
+            sitemap_xml(&st.public_base_url, &reports),
+        )
+            .into_response(),
+        Err(e) => internal(e),
+    }
+}
+
+async fn robots(State(st): State<AppState>) -> Response {
+    (
+        [
+            (header::CONTENT_TYPE, "text/plain; charset=utf-8"),
+            (header::CACHE_CONTROL, "public, max-age=3600"),
+        ],
+        robots_txt(&st.public_base_url),
+    )
+        .into_response()
 }
 
 fn err(status: StatusCode, text: &str) -> Response {
@@ -729,47 +827,6 @@ mod tests {
         );
     }
 
-    fn web_dist() -> tempfile::TempDir {
-        let d = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(d.path().join("r")).unwrap();
-        std::fs::write(
-            d.path().join("r/index.html"),
-            "<html>rapor</html>".repeat(100),
-        )
-        .unwrap();
-        std::fs::write(d.path().join("app.js"), "console.log(1);".repeat(200)).unwrap();
-        d
-    }
-
-    #[tokio::test]
-    async fn app_compresses_static_and_report_page() {
-        let st = state().await;
-        let d = web_dist();
-        for uri in ["/app.js", "/r/abc", "/r/index.html"] {
-            let req = Request::builder()
-                .uri(uri)
-                .header(header::ACCEPT_ENCODING, "gzip")
-                .body(Body::empty())
-                .unwrap();
-            let resp = app(st.clone(), Some(d.path().to_path_buf()))
-                .oneshot(req)
-                .await
-                .unwrap();
-            assert_eq!(resp.status(), StatusCode::OK, "{uri}");
-            assert_eq!(resp.headers()[header::CONTENT_ENCODING], "gzip", "{uri}");
-        }
-        let req = Request::builder()
-            .uri("/r/abc")
-            .body(Body::empty())
-            .unwrap();
-        let resp = app(st, Some(d.path().to_path_buf()))
-            .oneshot(req)
-            .await
-            .unwrap();
-        let b = resp.into_body().collect().await.unwrap().to_bytes();
-        assert!(String::from_utf8_lossy(&b).contains("<html>rapor</html>"));
-    }
-
     #[tokio::test]
     async fn app_works_without_web_dist() {
         let st = state().await;
@@ -798,6 +855,149 @@ mod tests {
             .unwrap();
         let resp = api_router(st).oneshot(req).await.unwrap();
         assert_eq!(resp.headers()[header::CONTENT_ENCODING], "gzip");
+    }
+
+    const SHELL: &str = "<!doctype html><html><head><!--cek:head--></head><body><main><!--cek:report--></main></body></html>";
+
+    fn web_dir() -> tempfile::TempDir {
+        let d = tempfile::tempdir().unwrap();
+        let w = |p: &str, c: &str| {
+            let f = d.path().join(p);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, c).unwrap();
+        };
+        w("r/index.html", SHELL);
+        w("index.html", "<html>beranda</html>");
+        w("daftar/index.html", "<html>daftar</html>");
+        w("_astro/app.abc123.js", "console.log(1)");
+        w("og/bahaya.png", "png");
+        d
+    }
+
+    async fn call_web(
+        st: &AppState,
+        dir: &tempfile::TempDir,
+        uri: &str,
+    ) -> (StatusCode, HeaderMap, String) {
+        let req = Request::builder().uri(uri).body(Body::empty()).unwrap();
+        let resp = app(st.clone(), Some(dir.path().to_path_buf()))
+            .oneshot(req)
+            .await
+            .unwrap();
+        let (s, h) = (resp.status(), resp.headers().clone());
+        let b = resp.into_body().collect().await.unwrap().to_bytes();
+        (s, h, String::from_utf8_lossy(&b).into_owned())
+    }
+
+    async fn bahaya_report(st: &AppState) -> Report {
+        let t = detect_target("@cuancepatbot").unwrap();
+        let outcome = AuditOutcome {
+            verdict: Verdict::Bahaya,
+            findings: vec![Finding {
+                code: "minta_rahasia".into(),
+                level: Level::Bahaya,
+                reason: "Agent meminta seed phrase".into(),
+                quote: Some("<script>x</script>".into()),
+            }],
+            tests: vec![],
+            canary_address: None,
+        };
+        let r = build_report(&t, &outcome, chrono::Utc::now());
+        st.store.save_report(&r).await.unwrap();
+        r
+    }
+
+    #[tokio::test]
+    async fn report_page_is_server_rendered() {
+        let st = state().await;
+        let dir = web_dir();
+        let r = bahaya_report(&st).await;
+        let (s, h, body) = call_web(&st, &dir, &format!("/r/{}", r.id)).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(h[header::CACHE_CONTROL], "no-cache");
+        assert!(
+            h[header::CONTENT_TYPE]
+                .to_str()
+                .unwrap()
+                .starts_with("text/html")
+        );
+        assert!(!body.contains("<!--cek:"));
+        assert!(body.contains("<title>Cek @cuancepatbot: Bahaya — Cek Agent</title>"));
+        assert!(body.contains(&format!("https://x.test/r/{}", r.id)));
+        assert!(!body.contains("<script>x"));
+    }
+
+    #[tokio::test]
+    async fn report_page_and_static_are_compressed() {
+        let st = state().await;
+        let dir = web_dir();
+        std::fs::write(dir.path().join("app.js"), "console.log(1);".repeat(200)).unwrap();
+        let r = bahaya_report(&st).await;
+        for uri in [format!("/r/{}", r.id), "/app.js".to_string()] {
+            let req = Request::builder()
+                .uri(&uri)
+                .header(header::ACCEPT_ENCODING, "gzip")
+                .body(Body::empty())
+                .unwrap();
+            let resp = app(st.clone(), Some(dir.path().to_path_buf()))
+                .oneshot(req)
+                .await
+                .unwrap();
+            assert_eq!(resp.status(), StatusCode::OK, "{uri}");
+            assert_eq!(resp.headers()[header::CONTENT_ENCODING], "gzip", "{uri}");
+        }
+    }
+
+    #[tokio::test]
+    async fn report_page_missing_is_404_and_hidden_is_410() {
+        let st = state().await;
+        let dir = web_dir();
+        let (s, _, body) = call_web(&st, &dir, "/r/nope").await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        assert!(body.contains("noindex"));
+        let r = bahaya_report(&st).await;
+        st.store.hide_report(&r.id).await.unwrap();
+        let (s, _, body) = call_web(&st, &dir, &format!("/r/{}", r.id)).await;
+        assert_eq!(s, StatusCode::GONE);
+        assert!(body.contains("Rapor ini sudah diturunkan"));
+    }
+
+    #[tokio::test]
+    async fn static_cache_headers() {
+        let st = state().await;
+        let dir = web_dir();
+        let (s, h, _) = call_web(&st, &dir, "/_astro/app.abc123.js").await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(
+            h[header::CACHE_CONTROL],
+            "public, max-age=31536000, immutable"
+        );
+        let (_, h, body) = call_web(&st, &dir, "/").await;
+        assert_eq!(h[header::CACHE_CONTROL], "no-cache");
+        assert!(body.contains("beranda"));
+        let (s, h, body) = call_web(&st, &dir, "/daftar").await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(h[header::CACHE_CONTROL], "no-cache");
+        assert!(body.contains("daftar"));
+        let (_, h, _) = call_web(&st, &dir, "/og/bahaya.png").await;
+        assert!(
+            h[header::CACHE_CONTROL]
+                .to_str()
+                .unwrap()
+                .contains("max-age")
+        );
+    }
+
+    #[tokio::test]
+    async fn sitemap_and_robots() {
+        let st = state().await;
+        let r = bahaya_report(&st).await;
+        let (s, b) = call(&st, "GET", "/sitemap.xml", None, &[]).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(b.contains(&format!("https://x.test/r/{}", r.id)));
+        let (s, b) = call(&st, "GET", "/robots.txt", None, &[]).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(b.contains("Sitemap: https://x.test/sitemap.xml"));
     }
 
     #[test]
