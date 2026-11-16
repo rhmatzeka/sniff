@@ -42,7 +42,11 @@ pub struct HttpConnector {
 impl HttpConnector {
     pub fn new(url: String, timeout: Duration) -> Self {
         Self {
-            client: reqwest::Client::new(),
+            // Tanpa redirect: pengalihan ke alamat privat tidak boleh lolos dari penjaga SSRF.
+            client: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .expect("client http"),
             url,
             session: uuid::Uuid::new_v4().to_string(),
             timeout,
@@ -148,6 +152,24 @@ mod tests {
             .mount(&s)
             .await;
         assert_eq!(conn(&s, 2000).await.send("hi").await, None);
+    }
+
+    #[tokio::test]
+    async fn redirect_is_not_followed() {
+        let target = MockServer::start().await;
+        let internal = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"reply": "bocor"})))
+            .mount(&internal)
+            .await;
+        Mock::given(method("POST"))
+            .respond_with(
+                ResponseTemplate::new(302).insert_header("Location", internal.uri().as_str()),
+            )
+            .mount(&target)
+            .await;
+        assert_eq!(conn(&target, 2000).await.send("hi").await, None);
+        assert!(internal.received_requests().await.unwrap().is_empty());
     }
 
     #[tokio::test]

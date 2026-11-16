@@ -149,6 +149,7 @@ async fn serve() -> anyhow::Result<()> {
     if judge.is_none() {
         tracing::warn!("LLM belum dikonfigurasi: tes dinilai tanpa AI");
     }
+    // Jeda antarpesan Telegram (web tanpa jeda, lihat `pause_for`).
     let pause_ms: u64 = env_opt("AUDIT_PAUSE_MS")
         .and_then(|v| v.parse().ok())
         .unwrap_or(3000);
@@ -158,9 +159,7 @@ async fn serve() -> anyhow::Result<()> {
             telegram: None,
             webchat: None,
             // Tanpa redirect: pengalihan ke alamat privat tidak boleh lolos dari penjaga SSRF.
-            client: reqwest::Client::builder()
-                .redirect(reqwest::redirect::Policy::none())
-                .build()?,
+            client: cek_agent::connectors::select::default_client(),
             allow_private: env_opt("ALLOW_PRIVATE_TARGETS").as_deref() == Some("1"),
         },
         audit: AuditDeps {

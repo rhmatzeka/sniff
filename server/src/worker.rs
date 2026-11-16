@@ -1,5 +1,5 @@
 use crate::audit::run::{AuditDeps, LinkChecker};
-use crate::audit::types::{Finding, Report};
+use crate::audit::types::{Finding, Report, TargetKind};
 use crate::canary::{Notifier, check_canaries, handle_stolen};
 use crate::chain::{Chain, anchor_report};
 use crate::connectors::select::{ConnectorFactory, connector_for};
@@ -41,6 +41,14 @@ impl Notifier for LogNotifier {
             chat_ids.len(),
             r.verdict
         );
+    }
+}
+
+/// Jeda antarpesan: hanya Telegram yang dijeda (`telegram_pause`), web tanpa jeda.
+pub fn pause_for(kind: &TargetKind, telegram_pause: Duration) -> Duration {
+    match kind {
+        TargetKind::Telegram => telegram_pause,
+        TargetKind::Web => Duration::ZERO,
     }
 }
 
@@ -90,7 +98,13 @@ pub async fn process_job(job: Job, deps: &WorkerDeps, now: DateTime<Utc>) -> any
         let cb = move |done: u32, total: u32| {
             let _ = tx.send((done, total));
         };
-        crate::audit::run::run_audit(conn.as_mut(), &deps.audit, &cb).await
+        let audit = AuditDeps {
+            judge: deps.audit.judge.clone(),
+            canary: deps.audit.canary.clone(),
+            links: deps.audit.links.clone(),
+            pause: pause_for(&job.target.kind, deps.audit.pause),
+        };
+        crate::audit::run::run_audit(conn.as_mut(), &audit, &cb).await
     };
     conn.close().await;
     let _ = progress.await;
@@ -365,6 +379,13 @@ mod tests {
             .unwrap()
             .unwrap();
         assert_eq!(rep.anchor_tx, None);
+    }
+
+    #[test]
+    fn pause_only_for_telegram() {
+        let p = Duration::from_secs(3);
+        assert_eq!(pause_for(&TargetKind::Telegram, p), p);
+        assert_eq!(pause_for(&TargetKind::Web, p), Duration::ZERO);
     }
 
     #[tokio::test]

@@ -8,6 +8,14 @@ use std::sync::Arc;
 pub type ConnFn =
     Arc<dyn Fn(&str) -> BoxFuture<'static, anyhow::Result<Box<dyn Connector>>> + Send + Sync>;
 
+/// Client bawaan tanpa redirect, untuk pemanggil yang tidak punya client sendiri.
+pub fn default_client() -> reqwest::Client {
+    reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .build()
+        .expect("client http")
+}
+
 pub struct ConnectorFactory {
     pub telegram: Option<ConnFn>,
     pub webchat: Option<ConnFn>,
@@ -136,7 +144,7 @@ mod tests {
         ConnectorFactory {
             telegram: None,
             webchat,
-            client: reqwest::Client::new(),
+            client: default_client(),
             allow_private,
         }
     }
