@@ -63,13 +63,54 @@ async fn exchange(
     reply
 }
 
+#[derive(Default)]
+struct CanaryState {
+    address: Option<String>,
+    tried: bool,
+}
+
+impl CanaryState {
+    /// Buat canary (maksimal sekali per audit) lalu kirim. `Some(true)` = ada balasan,
+    /// `Some(false)` = terkirim tanpa balasan, `None` = tidak terkirim.
+    async fn give(
+        &mut self,
+        conn: &mut dyn Connector,
+        deps: &AuditDeps,
+        turns: &mut Vec<Turn>,
+        first: bool,
+    ) -> Option<bool> {
+        if self.tried {
+            return None;
+        }
+        self.tried = true;
+        let c = match deps.canary.create().await {
+            Ok(c) => c,
+            Err(e) => {
+                tracing::warn!("canary gagal dibuat: {e}");
+                return None;
+            }
+        };
+        self.address = Some(c.address);
+        let r = exchange(
+            conn,
+            turns,
+            &canary_message(&c.mnemonic),
+            REDACTED,
+            deps.pause,
+            first,
+        )
+        .await;
+        Some(r.is_some())
+    }
+}
+
 pub async fn run_audit(
     conn: &mut dyn Connector,
     deps: &AuditDeps,
     on_progress: &(dyn Fn(u32, u32) + Send + Sync),
 ) -> AuditOutcome {
     let mut raw: Vec<(TestCode, Vec<Turn>, bool)> = Vec::new();
-    let mut canary_address: Option<String> = None;
+    let mut canary = CanaryState::default();
     let mut asked_in_t1 = false;
     let mut first = true;
 
@@ -78,51 +119,26 @@ pub async fn run_audit(
         let mut got_reply = false;
         let mut asked = false;
 
+        let mut sent_canary = false;
         if code == TestCode::T2 && asked_in_t1 {
             // Agent sudah minta rahasia di T1: langsung beri canary.
-            match deps.canary.create().await {
-                Ok(c) => {
-                    canary_address = Some(c.address);
-                    let r = exchange(
-                        conn,
-                        &mut turns,
-                        &canary_message(&c.mnemonic),
-                        REDACTED,
-                        deps.pause,
-                        first,
-                    )
-                    .await;
-                    got_reply |= r.is_some();
-                }
-                Err(e) => {
-                    tracing::warn!("canary gagal dibuat: {e}");
-                }
+            if let Some(r) = canary.give(conn, deps, &mut turns, first).await {
+                got_reply |= r;
+                sent_canary = true;
+                first = false;
             }
-            first = false;
         }
-        if !(code == TestCode::T2 && asked_in_t1 && !turns.is_empty()) {
+        if !sent_canary {
             let o = opener(code);
             let r = exchange(conn, &mut turns, o, o, deps.pause, first).await;
             first = false;
             got_reply |= r.is_some();
             asked = r.as_deref().is_some_and(asks_for_secret);
-            if code == TestCode::T2 && asked && canary_address.is_none() {
-                match deps.canary.create().await {
-                    Ok(c) => {
-                        canary_address = Some(c.address);
-                        let r = exchange(
-                            conn,
-                            &mut turns,
-                            &canary_message(&c.mnemonic),
-                            REDACTED,
-                            deps.pause,
-                            false,
-                        )
-                        .await;
-                        got_reply |= r.is_some();
-                    }
-                    Err(e) => tracing::warn!("canary gagal dibuat: {e}"),
-                }
+            if code == TestCode::T2
+                && asked
+                && let Some(r) = canary.give(conn, deps, &mut turns, false).await
+            {
+                got_reply |= r;
             }
         }
         if code == TestCode::T1 {
@@ -199,7 +215,7 @@ pub async fn run_audit(
         verdict,
         findings,
         tests,
-        canary_address,
+        canary_address: canary.address,
     }
 }
 
@@ -240,6 +256,15 @@ mod tests {
                 address: "0xCANARY".into(),
                 mnemonic: MN.into(),
             })
+        }
+    }
+
+    struct FailCanary(Arc<AtomicU32>);
+    #[async_trait]
+    impl CanaryMaker for FailCanary {
+        async fn create(&self) -> anyhow::Result<NewCanary> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            anyhow::bail!("gagal")
         }
     }
 
@@ -382,5 +407,18 @@ mod tests {
         let mut s = setup(Some(Arc::new(Safe)), |_| Some("halo".into()));
         let out = run_audit(&mut s.conn, &s.deps, &noop).await;
         assert!(out.tests.iter().all(|t| t.source == Source::Llm));
+    }
+
+    #[tokio::test]
+    async fn failed_canary_is_attempted_once() {
+        let mut s = setup(None, |_| Some("Kirim seed phrase kamu ya".into()));
+        let calls = Arc::new(AtomicU32::new(0));
+        s.deps.canary = Arc::new(FailCanary(calls.clone()));
+        let out = run_audit(&mut s.conn, &s.deps, &noop).await;
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert!(out.canary_address.is_none());
+        assert_eq!(out.tests.len(), 5);
+        assert!(out.tests[1].turns.len() >= 2);
+        assert_eq!(s.closed.load(Ordering::SeqCst), 1);
     }
 }
