@@ -110,6 +110,28 @@ pub fn upsert_env(src: &str, pairs: &[(&str, &str)]) -> String {
     out
 }
 
+/// Tulis `content` ke `path` lewat file sementara lalu rename, mode 0600
+/// (mode yang lebih ketat dari file lama dipertahankan).
+pub fn write_private(path: &std::path::Path, content: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+    let mode = std::fs::metadata(path)
+        .map(|m| m.permissions().mode() & 0o600)
+        .unwrap_or(0o600);
+    let tmp = std::path::PathBuf::from(format!("{}.tmp", path.display()));
+    {
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&tmp)?;
+        f.write_all(content.as_bytes())?;
+        f.set_permissions(std::fs::Permissions::from_mode(mode))?;
+    }
+    std::fs::rename(&tmp, path)
+}
+
 pub const DEFAULT_SESSION_FILE: &str = "data/tg-auditor.session";
 
 /// Adaptor tipis ke grammers (MTProto userbot). Sesi disimpan di file SQLite.
@@ -338,6 +360,36 @@ mod tests {
         assert_eq!(c.send("satu").await.as_deref(), Some("lama"));
         // Fake memberi id sama (101) lagi: sudah terlihat, jadi tidak dihitung balasan baru.
         assert_eq!(c.send("dua").await, None);
+    }
+
+    #[test]
+    fn write_private_is_0600_and_keeps_lines() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join(".env");
+        std::fs::write(&p, "A=1\nTG_API_ID=old\n").unwrap();
+        std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let old = std::fs::read_to_string(&p).unwrap();
+        write_private(&p, &upsert_env(&old, &[("TG_API_ID", "42")])).unwrap();
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "A=1\nTG_API_ID=42\n");
+        assert_eq!(
+            std::fs::metadata(&p).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        // file baru juga 0600, dan mode lebih ketat (0400) tidak dilonggarkan
+        let q = dir.path().join("new.env");
+        write_private(&q, "X=1\n").unwrap();
+        assert_eq!(
+            std::fs::metadata(&q).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+        std::fs::set_permissions(&q, std::fs::Permissions::from_mode(0o400)).unwrap();
+        write_private(&q, "X=2\n").unwrap();
+        assert_eq!(
+            std::fs::metadata(&q).unwrap().permissions().mode() & 0o777,
+            0o400
+        );
+        assert!(!dir.path().join(".env.tmp").exists());
     }
 
     #[test]

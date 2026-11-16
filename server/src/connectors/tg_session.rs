@@ -72,7 +72,7 @@ impl FileSession {
         if let Some(dir) = self.path.parent().filter(|p| !p.as_os_str().is_empty()) {
             std::fs::create_dir_all(dir)?;
         }
-        let tmp = self.path.with_extension("tmp");
+        let tmp = PathBuf::from(format!("{}.tmp", self.path.display()));
         {
             use std::io::Write;
             use std::os::unix::fs::OpenOptionsExt;

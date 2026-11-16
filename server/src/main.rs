@@ -37,7 +37,7 @@ async fn main() {
         )
         .init();
 
-    let _ = dotenvy::dotenv();
+    load_env();
 
     match Cli::parse().command {
         Command::Serve => {
@@ -72,6 +72,26 @@ async fn main() {
             }
         }
     }
+}
+
+static ENV_FILE: std::sync::OnceLock<std::path::PathBuf> = std::sync::OnceLock::new();
+
+/// Muat file env sekali: `ENV_FILE` kalau diisi, kalau tidak `.env` terdekat (cwd lalu induknya).
+/// `tg-login` menulis ke path yang sama dengan yang dibaca `serve`.
+fn load_env() {
+    let path = match std::env::var_os("ENV_FILE") {
+        Some(p) => {
+            let p = std::path::PathBuf::from(p);
+            let _ = dotenvy::from_path(&p);
+            p
+        }
+        None => dotenvy::dotenv().unwrap_or_else(|_| ".env".into()),
+    };
+    let _ = ENV_FILE.set(path);
+}
+
+fn env_file() -> std::path::PathBuf {
+    ENV_FILE.get().cloned().unwrap_or_else(|| ".env".into())
 }
 
 async fn run_demo() {
@@ -154,8 +174,8 @@ async fn tg_login() -> anyhow::Result<()> {
         })
         .await?;
     client.quit();
-    let env_path = std::path::Path::new(".env");
-    let old = std::fs::read_to_string(env_path).unwrap_or_default();
+    let env_path = env_file();
+    let old = std::fs::read_to_string(&env_path).unwrap_or_default();
     let new = upsert_env(
         &old,
         &[
@@ -164,8 +184,11 @@ async fn tg_login() -> anyhow::Result<()> {
             ("TG_SESSION_FILE", &session_file),
         ],
     );
-    std::fs::write(env_path, new)?;
-    eprintln!("Login berhasil. Sesi disimpan di {session_file}, nilai Telegram ditulis ke .env.");
+    cek_agent::connectors::telegram::write_private(&env_path, &new)?;
+    eprintln!(
+        "Login berhasil. Sesi disimpan di {session_file}, nilai Telegram ditulis ke {}.",
+        env_path.display()
+    );
     Ok(())
 }
 

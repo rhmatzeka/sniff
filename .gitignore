@@ -5,3 +5,8 @@ web/node_modules
 web/dist
 contracts/out
 contracts/cache
+/.env
+*.session
+*.session.tmp
+data/
+server/data/
