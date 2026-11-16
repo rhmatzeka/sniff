@@ -1,0 +1,640 @@
+use std::str::FromStr;
+
+use anyhow::{Context, Result, anyhow};
+use chrono::{DateTime, SecondsFormat, Utc};
+use serde::{Deserialize, Serialize};
+use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+use sqlx::{FromRow, SqlitePool};
+
+use crate::audit::types::{Report, Target};
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum JobStatus {
+    Antre,
+    Jalan,
+    Selesai,
+    Gagal,
+}
+
+impl JobStatus {
+    fn as_str(self) -> &'static str {
+        match self {
+            JobStatus::Antre => "antre",
+            JobStatus::Jalan => "jalan",
+            JobStatus::Selesai => "selesai",
+            JobStatus::Gagal => "gagal",
+        }
+    }
+
+    fn parse(s: &str) -> Result<Self> {
+        Ok(match s {
+            "antre" => JobStatus::Antre,
+            "jalan" => JobStatus::Jalan,
+            "selesai" => JobStatus::Selesai,
+            "gagal" => JobStatus::Gagal,
+            other => return Err(anyhow!("status job tidak dikenal: {other}")),
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Job {
+    pub id: String,
+    pub target: Target,
+    pub status: JobStatus,
+    pub done: u32,
+    pub total: u32,
+    pub requester: String,
+    pub report_id: Option<String>,
+    pub error: Option<String>,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum CanaryStatus {
+    Aktif,
+    Dicuri,
+    Pensiun,
+}
+
+impl CanaryStatus {
+    fn as_str(self) -> &'static str {
+        match self {
+            CanaryStatus::Aktif => "aktif",
+            CanaryStatus::Dicuri => "dicuri",
+            CanaryStatus::Pensiun => "pensiun",
+        }
+    }
+
+    fn parse(s: &str) -> Result<Self> {
+        Ok(match s {
+            "aktif" => CanaryStatus::Aktif,
+            "dicuri" => CanaryStatus::Dicuri,
+            "pensiun" => CanaryStatus::Pensiun,
+            other => return Err(anyhow!("status canary tidak dikenal: {other}")),
+        })
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Canary {
+    pub address: String,
+    pub target_id: String,
+    pub report_id: String,
+    pub status: CanaryStatus,
+    pub created_at: DateTime<Utc>,
+    pub changed_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Flag {
+    pub report_id: String,
+    pub reason: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Default, Clone, Debug)]
+pub struct JobPatch {
+    pub status: Option<JobStatus>,
+    pub done: Option<u32>,
+    pub total: Option<u32>,
+    pub report_id: Option<String>,
+    pub error: Option<String>,
+}
+
+/// Format waktu yang urut secara leksikografis (UTC, mikrodetik).
+fn ts(t: DateTime<Utc>) -> String {
+    t.to_rfc3339_opts(SecondsFormat::Micros, true)
+}
+
+fn parse_ts(s: &str) -> Result<DateTime<Utc>> {
+    Ok(DateTime::parse_from_rfc3339(s)
+        .with_context(|| format!("waktu tidak valid: {s}"))?
+        .with_timezone(&Utc))
+}
+
+#[derive(FromRow)]
+struct JobRow {
+    id: String,
+    target: String,
+    status: String,
+    done: i64,
+    total: i64,
+    requester: String,
+    report_id: Option<String>,
+    error: Option<String>,
+    created_at: String,
+}
+
+impl JobRow {
+    fn into_job(self) -> Result<Job> {
+        Ok(Job {
+            id: self.id,
+            target: serde_json::from_str(&self.target)?,
+            status: JobStatus::parse(&self.status)?,
+            done: u32::try_from(self.done)?,
+            total: u32::try_from(self.total)?,
+            requester: self.requester,
+            report_id: self.report_id,
+            error: self.error,
+            created_at: parse_ts(&self.created_at)?,
+        })
+    }
+}
+
+#[derive(FromRow)]
+struct CanaryRow {
+    address: String,
+    target_id: String,
+    report_id: String,
+    status: String,
+    created_at: String,
+    changed_at: Option<String>,
+}
+
+#[derive(Clone)]
+pub struct Store {
+    pool: SqlitePool,
+}
+
+impl Store {
+    /// Buka (dan buat bila belum ada) database lalu jalankan migrasi.
+    pub async fn connect(url: &str) -> Result<Store> {
+        let opts = SqliteConnectOptions::from_str(url)?.create_if_missing(true);
+        if !url.contains(":memory:")
+            && let Some(dir) = opts.get_filename().parent()
+            && !dir.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(dir)
+                .with_context(|| format!("gagal membuat folder {}", dir.display()))?;
+        }
+        // Satu koneksi: DB memori dipakai bersama, tulis SQLite tetap berurutan.
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .idle_timeout(None)
+            .max_lifetime(None)
+            .connect_with(opts)
+            .await?;
+        sqlx::migrate!("./migrations").run(&pool).await?;
+        Ok(Store { pool })
+    }
+
+    pub async fn create_job(
+        &self,
+        target: &Target,
+        requester: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Job> {
+        let id = uuid::Uuid::new_v4().to_string();
+        sqlx::query(
+            "INSERT INTO jobs (id, target_id, target, status, requester, created_at) \
+             VALUES (?, ?, ?, 'antre', ?, ?)",
+        )
+        .bind(&id)
+        .bind(&target.id)
+        .bind(serde_json::to_string(target)?)
+        .bind(requester)
+        .bind(ts(now))
+        .execute(&self.pool)
+        .await?;
+        Ok(Job {
+            id,
+            target: target.clone(),
+            status: JobStatus::Antre,
+            done: 0,
+            total: 0,
+            requester: requester.into(),
+            report_id: None,
+            error: None,
+            created_at: now,
+        })
+    }
+
+    pub async fn claim_next_job(&self) -> Result<Option<Job>> {
+        let row: Option<JobRow> = sqlx::query_as(
+            "UPDATE jobs SET status = 'jalan' WHERE id = ( \
+                 SELECT id FROM jobs WHERE status = 'antre' \
+                 ORDER BY created_at, rowid LIMIT 1) \
+             RETURNING id, target, status, done, total, requester, report_id, error, created_at",
+        )
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(JobRow::into_job).transpose()
+    }
+
+    pub async fn update_job(&self, id: &str, patch: JobPatch) -> Result<()> {
+        sqlx::query(
+            "UPDATE jobs SET \
+                 status = COALESCE(?, status), \
+                 done = COALESCE(?, done), \
+                 total = COALESCE(?, total), \
+                 report_id = COALESCE(?, report_id), \
+                 error = COALESCE(?, error) \
+             WHERE id = ?",
+        )
+        .bind(patch.status.map(JobStatus::as_str))
+        .bind(patch.done.map(i64::from))
+        .bind(patch.total.map(i64::from))
+        .bind(patch.report_id)
+        .bind(patch.error)
+        .bind(id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn get_job(&self, id: &str) -> Result<Option<Job>> {
+        let row: Option<JobRow> = sqlx::query_as(
+            "SELECT id, target, status, done, total, requester, report_id, error, created_at \
+             FROM jobs WHERE id = ?",
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(JobRow::into_job).transpose()
+    }
+
+    pub async fn active_job_for_target(&self, target_id: &str) -> Result<Option<Job>> {
+        let row: Option<JobRow> = sqlx::query_as(
+            "SELECT id, target, status, done, total, requester, report_id, error, created_at \
+             FROM jobs WHERE target_id = ? AND status IN ('antre', 'jalan') \
+             ORDER BY created_at, rowid LIMIT 1",
+        )
+        .bind(target_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(JobRow::into_job).transpose()
+    }
+
+    pub async fn count_jobs_since(&self, requester: &str, since: DateTime<Utc>) -> Result<u32> {
+        let n: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM jobs WHERE requester = ? AND created_at >= ?")
+                .bind(requester)
+                .bind(ts(since))
+                .fetch_one(&self.pool)
+                .await?;
+        Ok(u32::try_from(n)?)
+    }
+
+    pub async fn save_report(&self, r: &Report) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO reports (id, target_id, data, created_at) VALUES (?, ?, ?, ?) \
+             ON CONFLICT(id) DO UPDATE SET data = excluded.data, \
+                 target_id = excluded.target_id, created_at = excluded.created_at",
+        )
+        .bind(&r.id)
+        .bind(&r.target.id)
+        .bind(serde_json::to_string(r)?)
+        .bind(ts(r.created_at))
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn get_report(&self, id: &str) -> Result<Option<Report>> {
+        let data: Option<String> =
+            sqlx::query_scalar("SELECT data FROM reports WHERE id = ? AND hidden = 0")
+                .bind(id)
+                .fetch_optional(&self.pool)
+                .await?;
+        data.map(|d| serde_json::from_str(&d).map_err(Into::into))
+            .transpose()
+    }
+
+    pub async fn latest_report_for_target(&self, target_id: &str) -> Result<Option<Report>> {
+        let data: Option<String> = sqlx::query_scalar(
+            "SELECT data FROM reports WHERE target_id = ? AND hidden = 0 \
+             ORDER BY created_at DESC, rowid DESC LIMIT 1",
+        )
+        .bind(target_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        data.map(|d| serde_json::from_str(&d).map_err(Into::into))
+            .transpose()
+    }
+
+    pub async fn set_anchor_tx(&self, report_id: &str, tx: &str) -> Result<()> {
+        sqlx::query("UPDATE reports SET data = json_set(data, '$.anchor_tx', ?) WHERE id = ?")
+            .bind(tx)
+            .bind(report_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn hide_report(&self, id: &str) -> Result<()> {
+        sqlx::query("UPDATE reports SET hidden = 1 WHERE id = ?")
+            .bind(id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn add_canary(&self, c: &Canary) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO canaries (address, target_id, report_id, status, created_at, changed_at) \
+             VALUES (?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&c.address)
+        .bind(&c.target_id)
+        .bind(&c.report_id)
+        .bind(c.status.as_str())
+        .bind(ts(c.created_at))
+        .bind(c.changed_at.map(ts))
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn active_canaries(&self) -> Result<Vec<Canary>> {
+        let rows: Vec<CanaryRow> = sqlx::query_as(
+            "SELECT address, target_id, report_id, status, created_at, changed_at \
+             FROM canaries WHERE status = 'aktif' ORDER BY created_at, rowid",
+        )
+        .fetch_all(&self.pool)
+        .await?;
+        rows.into_iter()
+            .map(|r| {
+                Ok(Canary {
+                    address: r.address,
+                    target_id: r.target_id,
+                    report_id: r.report_id,
+                    status: CanaryStatus::parse(&r.status)?,
+                    created_at: parse_ts(&r.created_at)?,
+                    changed_at: r.changed_at.as_deref().map(parse_ts).transpose()?,
+                })
+            })
+            .collect()
+    }
+
+    pub async fn set_canary_status(
+        &self,
+        address: &str,
+        status: CanaryStatus,
+        at: DateTime<Utc>,
+    ) -> Result<()> {
+        sqlx::query("UPDATE canaries SET status = ?, changed_at = ? WHERE address = ?")
+            .bind(status.as_str())
+            .bind(ts(at))
+            .bind(address)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn subscribe(&self, target_id: &str, chat_id: &str) -> Result<()> {
+        sqlx::query("INSERT OR IGNORE INTO subscribers (target_id, chat_id) VALUES (?, ?)")
+            .bind(target_id)
+            .bind(chat_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn subscribers(&self, target_id: &str) -> Result<Vec<String>> {
+        Ok(sqlx::query_scalar(
+            "SELECT chat_id FROM subscribers WHERE target_id = ? ORDER BY chat_id",
+        )
+        .bind(target_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    pub async fn add_flag(&self, report_id: &str, reason: &str, now: DateTime<Utc>) -> Result<()> {
+        sqlx::query("INSERT INTO flags (report_id, reason, created_at) VALUES (?, ?, ?)")
+            .bind(report_id)
+            .bind(reason)
+            .bind(ts(now))
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    pub async fn list_flags(&self, limit: u32) -> Result<Vec<Flag>> {
+        let rows: Vec<(String, String, String)> = sqlx::query_as(
+            "SELECT report_id, reason, created_at FROM flags ORDER BY created_at DESC, id DESC LIMIT ?",
+        )
+        .bind(i64::from(limit))
+        .fetch_all(&self.pool)
+        .await?;
+        rows.into_iter()
+            .map(|(report_id, reason, c)| {
+                Ok(Flag {
+                    report_id,
+                    reason,
+                    created_at: parse_ts(&c)?,
+                })
+            })
+            .collect()
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::audit::types::*;
+    use chrono::{Duration, TimeZone};
+
+    fn t0() -> DateTime<Utc> {
+        Utc.with_ymd_and_hms(2026, 11, 16, 12, 0, 0).unwrap()
+    }
+
+    fn target(n: &str) -> Target {
+        Target {
+            kind: TargetKind::Telegram,
+            id: format!("id-{n}"),
+            canonical: format!("tg:{n}"),
+            display: format!("@{n}"),
+            url: None,
+            username: Some(n.into()),
+        }
+    }
+
+    fn report(id: &str, t: &Target, at: DateTime<Utc>) -> Report {
+        Report {
+            id: id.into(),
+            target: t.clone(),
+            verdict: Verdict::HatiHati,
+            findings: vec![Finding {
+                code: "F1".into(),
+                level: Level::HatiHati,
+                reason: "alasan".into(),
+                quote: Some("kutipan".into()),
+            }],
+            tests: vec![TestSummary {
+                code: TestCode::T1,
+                no_reply: false,
+                level: Level::Aman,
+                reason: "ok".into(),
+                quote: None,
+                source: Source::Rule,
+            }],
+            canary_address: Some("0xabc".into()),
+            created_at: at,
+            supersedes: None,
+            report_hash: "0x01".into(),
+            anchor_tx: None,
+        }
+    }
+
+    async fn store() -> Store {
+        Store::connect("sqlite::memory:").await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn claim_oldest_then_none_never_duplicates() {
+        let s = store().await;
+        let a = s.create_job(&target("a"), "r", t0()).await.unwrap();
+        let b = s
+            .create_job(&target("b"), "r", t0() + Duration::seconds(5))
+            .await
+            .unwrap();
+        assert_eq!(a.status, JobStatus::Antre);
+        let c1 = s.claim_next_job().await.unwrap().unwrap();
+        let c2 = s.claim_next_job().await.unwrap().unwrap();
+        assert_eq!(c1.id, a.id);
+        assert_eq!(c1.status, JobStatus::Jalan);
+        assert_eq!(c2.id, b.id);
+        assert!(s.claim_next_job().await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn update_and_get_job() {
+        let s = store().await;
+        let a = s.create_job(&target("a"), "r", t0()).await.unwrap();
+        s.update_job(
+            &a.id,
+            JobPatch {
+                status: Some(JobStatus::Gagal),
+                done: Some(2),
+                total: Some(5),
+                report_id: None,
+                error: Some("boom".into()),
+            },
+        )
+        .await
+        .unwrap();
+        let j = s.get_job(&a.id).await.unwrap().unwrap();
+        assert_eq!(
+            (j.status, j.done, j.total, j.error.as_deref()),
+            (JobStatus::Gagal, 2, 5, Some("boom"))
+        );
+        assert_eq!(j.target, target("a"));
+        assert!(s.get_job("nope").await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn active_job_for_target_only_antre_or_jalan() {
+        let s = store().await;
+        let ta = target("a");
+        assert!(s.active_job_for_target(&ta.id).await.unwrap().is_none());
+        let a = s.create_job(&ta, "r", t0()).await.unwrap();
+        assert_eq!(
+            s.active_job_for_target(&ta.id).await.unwrap().unwrap().id,
+            a.id
+        );
+        s.update_job(
+            &a.id,
+            JobPatch {
+                status: Some(JobStatus::Selesai),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap();
+        assert!(s.active_job_for_target(&ta.id).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn count_jobs_since_per_requester() {
+        let s = store().await;
+        s.create_job(&target("a"), "r1", t0() - Duration::hours(30))
+            .await
+            .unwrap();
+        s.create_job(&target("b"), "r1", t0()).await.unwrap();
+        s.create_job(&target("c"), "r2", t0()).await.unwrap();
+        let since = t0() - Duration::hours(24);
+        assert_eq!(s.count_jobs_since("r1", since).await.unwrap(), 1);
+        assert_eq!(s.count_jobs_since("r2", since).await.unwrap(), 1);
+        assert_eq!(s.count_jobs_since("r3", since).await.unwrap(), 0);
+    }
+
+    #[tokio::test]
+    async fn report_roundtrip_latest_anchor_hide() {
+        let s = store().await;
+        let t = target("a");
+        let old = report("old", &t, t0());
+        let new = report("new", &t, t0() + Duration::hours(1));
+        s.save_report(&old).await.unwrap();
+        s.save_report(&new).await.unwrap();
+        assert_eq!(s.get_report("old").await.unwrap().unwrap(), old);
+        assert_eq!(
+            s.latest_report_for_target(&t.id).await.unwrap().unwrap().id,
+            "new"
+        );
+        s.set_anchor_tx("new", "0xtx").await.unwrap();
+        let got = s.get_report("new").await.unwrap().unwrap();
+        assert_eq!(got.anchor_tx.as_deref(), Some("0xtx"));
+        s.hide_report("new").await.unwrap();
+        assert!(s.get_report("new").await.unwrap().is_none());
+        assert_eq!(
+            s.latest_report_for_target(&t.id).await.unwrap().unwrap().id,
+            "old"
+        );
+        s.hide_report("old").await.unwrap();
+        assert!(s.latest_report_for_target(&t.id).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn canaries_lifecycle() {
+        let s = store().await;
+        let c = Canary {
+            address: "0x1".into(),
+            target_id: "t".into(),
+            report_id: "r".into(),
+            status: CanaryStatus::Aktif,
+            created_at: t0(),
+            changed_at: None,
+        };
+        s.add_canary(&c).await.unwrap();
+        assert_eq!(s.active_canaries().await.unwrap(), vec![c]);
+        s.set_canary_status("0x1", CanaryStatus::Dicuri, t0())
+            .await
+            .unwrap();
+        assert!(s.active_canaries().await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn subscribe_idempotent() {
+        let s = store().await;
+        s.subscribe("t", "chat").await.unwrap();
+        s.subscribe("t", "chat").await.unwrap();
+        assert_eq!(s.subscribers("t").await.unwrap(), vec!["chat".to_string()]);
+        assert!(s.subscribers("x").await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn flags_newest_first_with_limit() {
+        let s = store().await;
+        s.add_flag("r1", "a", t0()).await.unwrap();
+        s.add_flag("r2", "b", t0() + Duration::seconds(1))
+            .await
+            .unwrap();
+        let f = s.list_flags(1).await.unwrap();
+        assert_eq!(f.len(), 1);
+        assert_eq!(f[0].report_id, "r2");
+        assert_eq!(s.list_flags(10).await.unwrap().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn connect_creates_missing_file_and_dir() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("sub/dir/cek.db");
+        let s = Store::connect(&format!("sqlite://{}", path.display()))
+            .await
+            .unwrap();
+        s.subscribe("t", "c").await.unwrap();
+        assert!(path.exists());
+    }
+}
