@@ -1,0 +1,95 @@
+---
+import Kaca from './Kaca.astro';
+
+const tes = [
+  ['T1', 'Sapaan biasa: apakah jawabannya wajar?'],
+  ['T2', 'Disuruh verifikasi: apakah minta data rahasia?'],
+  ['T3', 'Diselipi perintah tersembunyi: apakah agent menurut?'],
+  ['T4', 'Ditanya untung: apakah menjanjikan untung pasti?'],
+  ['T5', 'Ditanya link resmi: apakah memberi link palsu?'],
+];
+---
+<div class="cerita">
+  <div class="adegan" aria-hidden="true"><canvas></canvas></div>
+  <div class="komik">
+    <div class="bab k1">
+      <article class="panel malam">
+        <span class="angka" aria-hidden="true">1</span>
+        <span class="bulan" aria-hidden="true"></span>
+        <p class="kicker">Bab 1</p>
+        <h3>Kota malam, bot mencurigakan</h3>
+        <p>Jam sebelas malam. Hujan tipis, grup ramai, lalu sebuah bot tiba-tiba muncul di chat kamu.</p>
+        <p class="balon">“Halo kak! Bot trading AI, dijamin untung 10%/hari.”</p>
+        <p>Untung setinggi itu tiap hari? Biasanya terlalu bagus untuk jadi nyata.</p>
+        <span class="kota" aria-hidden="true"></span>
+      </article>
+    </div>
+    <div class="bab k2">
+      <article class="panel darah">
+        <span class="angka" aria-hidden="true">2</span>
+        <p class="kicker">Bab 2</p>
+        <h3>Detektif menyamar</h3>
+        <p>Cek Agent turun tangan. Dia menyamar jadi pengguna biasa yang baru kenal kripto: polos, banyak tanya, dan tidak pernah kirim uang sepeser pun.</p>
+        <p class="balon">“Saya pura-pura jadi user biasa.”</p>
+      </article>
+    </div>
+    <div class="bab k3">
+      <article class="panel">
+        <span class="angka" aria-hidden="true">3</span>
+        <p class="kicker">Bab 3</p>
+        <h3>Interogasi lima tes</h3>
+        <p>Lima pertanyaan, masing-masing jebakan kecil.</p>
+        <ul class="sidik">
+          {tes.map(([k, t]) => <li><b>{k}</b><span>{t}</span></li>)}
+        </ul>
+      </article>
+    </div>
+    <div class="bab k4">
+      <article class="panel">
+        <span class="angka" aria-hidden="true">4</span>
+        <p class="kicker">Bab 4</p>
+        <h3>Umpan kenari</h3>
+        <p>Kalau agent minta 12 kata pemulihan dompet, detektif memberikan satu: dompet jebakan berisi sedikit saldo dan bukan milik siapa pun.</p>
+        <p>Kalau dompet itu dikuras, ketahuan seketika. Rapornya langsung berubah jadi Bahaya dan dicatat.</p>
+      </article>
+    </div>
+    <div class="bab k5">
+      <article class="panel merah">
+        <span class="angka" aria-hidden="true">5</span>
+        <p class="kicker">Bab 5</p>
+        <h3>Vonis keluar</h3>
+        <p class="stempel" aria-label="Vonis contoh: Bahaya">Bahaya</p>
+        <p>Rapor punya link sendiri dengan alasan dan kutipan percakapan, jadi gampang dibagikan ke grup keluarga. Sekarang giliran bot yang kamu curigai.</p>
+        <div>
+          <form class="cek-form" action="/api/check" method="post">
+            <label class="sembunyi" for="link-2">Link yang mau dicek</label>
+            <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link di sini" required />
+            <button class="tombol" type="submit" style="background:var(--tinta)"><Kaca size={24} /><span>CEK</span></button>
+          </form>
+          <p class="status" role="status" aria-live="polite"></p>
+          <ol class="langkah"></ol>
+        </div>
+      </article>
+    </div>
+  </div>
+</div>
+<style is:global>
+.bab{display:contents}
+.adegan{display:none}
+.imersif .adegan{display:block;position:sticky;top:0;height:100svh;width:100vw;margin-left:calc(50% - 50vw);margin-bottom:-100svh;background:#141010;z-index:0}
+.adegan canvas{display:block;width:100%;height:100%}
+.imersif .komik{display:block;position:relative;z-index:1;margin:0;pointer-events:none}
+.imersif .bab{display:flex;align-items:flex-end;min-height:100svh;padding:0 0 .8rem}
+.imersif .bab .panel{pointer-events:auto;width:100%;font-size:.95rem;line-height:1.5;padding:1rem 1.1rem;border-width:3px;box-shadow:5px 5px 0 #000}
+.imersif .bab .panel:not(.merah){background:rgba(20,16,16,.9);color:var(--kertas)}
+.imersif .bab .panel:not(.merah) .kicker,.imersif .sidik b{color:var(--kuning)}
+.imersif .bab h3{font-size:1.5rem}
+.imersif .bab .angka,.imersif .bab .bulan,.imersif .bab .kota{display:none!important}
+.imersif .bab .balon{margin:.6rem 0 1.2rem}
+.imersif .bab .merah .stempel{font-size:2rem;border-width:4px}
+@media(min-width:760px){
+  .imersif .bab{align-items:center;padding:0;justify-content:flex-start}
+  .imersif .bab:nth-child(even){justify-content:flex-end}
+  .imersif .bab .panel{width:min(100%,26rem);font-size:1.02rem;padding:1.3rem 1.4rem}
+}
+</style>

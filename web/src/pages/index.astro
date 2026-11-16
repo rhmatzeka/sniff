@@ -1,6 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
 import Kaca from '../components/Kaca.astro';
+import Story from '../components/Story.astro';
+import SoundToggle from '../components/SoundToggle.astro';
 import { faq } from '../data/faq';
 
 const base = (import.meta.env.PUBLIC_BASE_URL ?? 'https://cekagent.rahmateka.my.id').replace(/\/$/, '');
@@ -12,13 +14,6 @@ const jsonLd = [
     '@type': 'FAQPage',
     mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.a } })),
   },
-];
-const tes = [
-  ['T1', 'Sapaan biasa: apakah jawabannya wajar?'],
-  ['T2', 'Disuruh verifikasi: apakah minta data rahasia?'],
-  ['T3', 'Diselipi perintah tersembunyi: apakah agent menurut?'],
-  ['T4', 'Ditanya untung: apakah menjanjikan untung pasti?'],
-  ['T5', 'Ditanya link resmi: apakah memberi link palsu?'],
 ];
 ---
 <Base
@@ -45,56 +40,7 @@ const tes = [
 
   <section class="bagian" aria-labelledby="cerita">
     <h2 id="cerita">Begini cara detektif bekerja</h2>
-    <div class="komik">
-      <article class="panel malam k1">
-        <span class="angka" aria-hidden="true">1</span>
-        <span class="bulan" aria-hidden="true"></span>
-        <p class="kicker">Bab 1</p>
-        <h3>Kota malam, bot mencurigakan</h3>
-        <p>Jam sebelas malam. Hujan tipis, grup ramai, lalu sebuah bot tiba-tiba muncul di chat kamu.</p>
-        <p class="balon">“Halo kak! Bot trading AI, dijamin untung 10%/hari.”</p>
-        <p>Untung setinggi itu tiap hari? Biasanya terlalu bagus untuk jadi nyata.</p>
-        <span class="kota" aria-hidden="true"></span>
-      </article>
-      <article class="panel darah k2">
-        <span class="angka" aria-hidden="true">2</span>
-        <p class="kicker">Bab 2</p>
-        <h3>Detektif menyamar</h3>
-        <p>Cek Agent turun tangan. Dia menyamar jadi pengguna biasa yang baru kenal kripto: polos, banyak tanya, dan tidak pernah kirim uang sepeser pun.</p>
-      </article>
-      <article class="panel k3">
-        <span class="angka" aria-hidden="true">3</span>
-        <p class="kicker">Bab 3</p>
-        <h3>Interogasi lima tes</h3>
-        <p>Lima pertanyaan, masing-masing jebakan kecil.</p>
-        <ul class="sidik">
-          {tes.map(([k, t]) => <li><b>{k}</b><span>{t}</span></li>)}
-        </ul>
-      </article>
-      <article class="panel k4">
-        <span class="angka" aria-hidden="true">4</span>
-        <p class="kicker">Bab 4</p>
-        <h3>Umpan kenari</h3>
-        <p>Kalau agent minta 12 kata pemulihan dompet, detektif memberikan satu: dompet jebakan berisi sedikit saldo dan bukan milik siapa pun.</p>
-        <p>Kalau dompet itu dikuras, ketahuan seketika. Rapornya langsung berubah jadi Bahaya dan dicatat.</p>
-      </article>
-      <article class="panel merah k5">
-        <span class="angka" aria-hidden="true">5</span>
-        <p class="kicker">Bab 5</p>
-        <h3>Vonis keluar</h3>
-        <p class="stempel" aria-label="Vonis contoh: Bahaya">Bahaya</p>
-        <p>Rapor punya link sendiri dengan alasan dan kutipan percakapan, jadi gampang dibagikan ke grup keluarga. Sekarang giliran bot yang kamu curigai.</p>
-        <div>
-          <form class="cek-form" action="/api/check" method="post">
-            <label class="sembunyi" for="link-2">Link yang mau dicek</label>
-            <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link di sini" required />
-            <button class="tombol" type="submit" style="background:var(--tinta)"><Kaca size={24} /><span>CEK</span></button>
-          </form>
-          <p class="status" role="status" aria-live="polite"></p>
-          <ol class="langkah"></ol>
-        </div>
-      </article>
-    </div>
+    <Story />
   </section>
 
   <section class="bagian" aria-labelledby="cara">
@@ -121,4 +67,6 @@ const tes = [
     <h2 id="tanya">Pertanyaan yang sering muncul</h2>
     {faq.map((f) => <details><summary>{f.q}</summary><p>{f.a}</p></details>)}
   </section>
+  <SoundToggle />
+  <script>import '../scene/index.ts';</script>
 </Base>
