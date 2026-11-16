@@ -163,6 +163,7 @@ Demo hackathon yang dibidik: tempel link bot penipu → rapor Bahaya dengan kuti
 - **Library Rust**: axum, sqlx (SQLite), reqwest, alloy (chain + wallet canary), grammers (akun auditor Telegram), teloxide (bot), chromiumoxide (web chat).
 
 - **Enteng, tanpa jeda, ramah SEO (permintaan user)**: halaman statis tanpa framework UI, JS minimal; Lighthouse mobile Performance ≥ 95 dan SEO = 100; rapor dirender di server supaya bisa diindeks Google (judul "Cek @nama: Bahaya"), sitemap + robots dibuat server; rapor yang sudah ada tampil seketika dan progres audit didorong langsung (SSE). Audit baru tetap butuh ±1–2 menit karena auditor benar-benar mengobrol dengan agent.
+- **Beranda imersif "Detektif Malam"** (user memilih santionispirits.com sebagai acuan): komik noir 3D lewat scroll dengan suara — kota malam berhujan, detektif auditor menyamar, interogasi T1–T5, burung kenari membawa wallet jebakan, stempel BAHAYA. Aset 3D dan suara dibuat prosedural di kode (tanpa file besar). 3D harus enteng dan tidak lag: dimuat setelah halaman tampil, ≤ 250 KB gzip, target 60 fps di HP menengah, kualitas turun otomatis, versi diam untuk HP lemah/reduced-motion. Halaman rapor tetap ringan tanpa 3D.
 - **Pengindeksan rapor**: rapor Aman/Hati-hati/Bahaya boleh diindeks; "Tidak bisa dites" dan rapor yang diturunkan diberi noindex (yang diturunkan menjawab 410).
 
 ## 12. Diserahkan ke builder
