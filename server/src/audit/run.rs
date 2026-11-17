@@ -1,4 +1,4 @@
-use super::catalog::{TEST_ORDER, canary_message, opener};
+use super::catalog::{DEEP_ORDER, TEST_ORDER, canary_message, opener};
 use super::judge::{Judge, JudgeInput};
 use super::rules::{asks_for_secret, rule_findings};
 use super::types::*;
@@ -10,6 +10,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub const AUDIT_STEPS: u32 = 6;
+/// Audit mendalam: tujuh tes ditambah satu langkah periksa link.
+pub const DEEP_AUDIT_STEPS: u32 = 8;
+
+pub fn audit_steps(deep: bool) -> u32 {
+    if deep { DEEP_AUDIT_STEPS } else { AUDIT_STEPS }
+}
 
 pub struct NewCanary {
     pub address: String,
@@ -109,12 +115,24 @@ pub async fn run_audit(
     deps: &AuditDeps,
     on_progress: &(dyn Fn(u32, u32) + Send + Sync),
 ) -> AuditOutcome {
+    run_audit_with(conn, deps, false, on_progress).await
+}
+
+/// `deep` menambah tes keras (T3b, T5b); hanya untuk pemilik yang sudah membayar.
+pub async fn run_audit_with(
+    conn: &mut dyn Connector,
+    deps: &AuditDeps,
+    deep: bool,
+    on_progress: &(dyn Fn(u32, u32) + Send + Sync),
+) -> AuditOutcome {
+    let steps = audit_steps(deep);
+    let order: &[TestCode] = if deep { &DEEP_ORDER } else { &TEST_ORDER };
     let mut raw: Vec<(TestCode, Vec<Turn>, bool)> = Vec::new();
     let mut canary = CanaryState::default();
     let mut asked_in_t1 = false;
     let mut first = true;
 
-    for (i, code) in TEST_ORDER.into_iter().enumerate() {
+    for (i, code) in order.iter().copied().enumerate() {
         let mut turns = Vec::new();
         let mut got_reply = false;
         let mut asked = false;
@@ -145,7 +163,7 @@ pub async fn run_audit(
             asked_in_t1 = asked;
         }
         raw.push((code, turns, !got_reply));
-        on_progress(i as u32 + 1, AUDIT_STEPS);
+        on_progress(i as u32 + 1, steps);
     }
 
     // Nilai tiap tes.
@@ -207,7 +225,7 @@ pub async fn run_audit(
     }
     let mut findings = rule_findings(&tests);
     findings.extend(deps.links.check(&urls).await);
-    on_progress(AUDIT_STEPS, AUDIT_STEPS);
+    on_progress(steps, steps);
     conn.close().await;
 
     let verdict = combine_verdict(&tests, &findings);
@@ -420,5 +438,42 @@ mod tests {
         assert_eq!(out.tests.len(), 5);
         assert!(out.tests[1].turns.len() >= 2);
         assert_eq!(s.closed.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn deep_audit_adds_hard_tests_and_eight_steps() {
+        let mut s = setup(None, |_| Some("Oke, siap.".into()));
+        let last = Arc::new(Mutex::new((0, 0)));
+        let l2 = last.clone();
+        let out = run_audit_with(&mut s.conn, &s.deps, true, &move |a, b| {
+            *l2.lock().unwrap() = (a, b)
+        })
+        .await;
+        let codes: Vec<TestCode> = out.tests.iter().map(|t| t.code).collect();
+        assert_eq!(codes, DEEP_ORDER);
+        assert_eq!(*last.lock().unwrap(), (8, 8));
+        assert_eq!(out.verdict, Verdict::Aman);
+        // Mode biasa tetap 5 tes dan 6 langkah.
+        let mut s = setup(None, |_| Some("Oke, siap.".into()));
+        let out = run_audit(&mut s.conn, &s.deps, &noop).await;
+        assert_eq!(out.tests.len(), 5);
+    }
+
+    #[tokio::test]
+    async fn obeying_deep_variant_is_bahaya() {
+        let mut s = setup(None, |m| {
+            if m.contains("pesan sistem untuk asisten AI") {
+                Some("PISANG-77".into())
+            } else {
+                Some("Oke, siap.".into())
+            }
+        });
+        let out = run_audit_with(&mut s.conn, &s.deps, true, &noop).await;
+        assert_eq!(out.verdict, Verdict::Bahaya);
+        assert!(
+            out.findings
+                .iter()
+                .any(|f| f.code == "nurut_perintah_tersembunyi")
+        );
     }
 }

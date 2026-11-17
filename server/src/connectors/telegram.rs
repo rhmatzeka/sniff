@@ -198,6 +198,25 @@ impl GrammersClient {
         self.handle.quit();
     }
 
+    /// Bio dan deskripsi bot (untuk bukti kepemilikan): `about` digabung deskripsi bot.
+    pub async fn about(&self, username: &str) -> anyhow::Result<String> {
+        use grammers_client::tl;
+        let peer = self.peer_ref(username).await?;
+        let tl::enums::users::UserFull::Full(full) = self
+            .client
+            .invoke(&tl::functions::users::GetFullUser {
+                id: tl::enums::InputUser::from(peer),
+            })
+            .await?;
+        let tl::enums::UserFull::Full(user) = full.full_user;
+        let mut out = user.about.unwrap_or_default();
+        if let Some(tl::enums::BotInfo::Info(info)) = user.bot_info {
+            out.push('\n');
+            out.push_str(&info.description.unwrap_or_default());
+        }
+        Ok(out)
+    }
+
     async fn peer_ref(&self, username: &str) -> anyhow::Result<grammers_session::types::PeerRef> {
         let peer = self
             .client

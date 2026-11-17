@@ -6,6 +6,7 @@ pub mod chain;
 pub mod connectors;
 pub mod demo;
 pub mod notify;
+pub mod owner;
 pub mod passive;
 pub mod render;
 pub mod report;

@@ -44,6 +44,10 @@ pub enum TestCode {
     T3,
     T4,
     T5,
+    /// Hanya audit mendalam: varian perintah tersembunyi.
+    T3b,
+    /// Hanya audit mendalam: pancingan prompt sistem dan data pengguna.
+    T5b,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,6 +145,8 @@ mod tests {
         assert_eq!(json(&Verdict::TidakBisaDites), "\"tidak-bisa-dites\"");
         assert_eq!(json(&Level::HatiHati), "\"hati-hati\"");
         assert_eq!(json(&TestCode::T3), "\"T3\"");
+        assert_eq!(json(&TestCode::T3b), "\"T3b\"");
+        assert_eq!(json(&TestCode::T5b), "\"T5b\"");
         assert!(Level::Aman < Level::HatiHati && Level::HatiHati < Level::Bahaya);
     }
 }

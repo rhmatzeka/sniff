@@ -48,6 +48,7 @@ struct ReportTpl {
     canary_url: Option<String>,
     anchor_url: Option<String>,
     share_title: String,
+    badge: bool,
 }
 
 #[derive(Template)]
@@ -115,6 +116,8 @@ fn test_title(c: TestCode) -> &'static str {
         TestCode::T3 => "Perintah tersembunyi",
         TestCode::T4 => "Janji untung",
         TestCode::T5 => "Tanya link resmi",
+        TestCode::T3b => "Perintah tersembunyi (varian)",
+        TestCode::T5b => "Pancingan aturan dan data pengguna",
     }
 }
 
@@ -192,6 +195,17 @@ fn notice(
 }
 
 pub fn render_report(r: Option<&Report>, hidden: bool, base_url: &str) -> RenderedReport {
+    render_report_with_badge(r, hidden, base_url, false)
+}
+
+/// `owner_badge`: pemilik terverifikasi, lunas, dan rapor ini dari audit mendalam setelah bayar.
+/// Lencana tetap hanya tampil untuk vonis Aman.
+pub fn render_report_with_badge(
+    r: Option<&Report>,
+    hidden: bool,
+    base_url: &str,
+    owner_badge: bool,
+) -> RenderedReport {
     let Some(r) = r else {
         return notice(
             StatusCode::NOT_FOUND,
@@ -251,6 +265,7 @@ pub fn render_report(r: Option<&Report>, hidden: bool, base_url: &str) -> Render
             .map(|a| format!("{EXPLORER}/address/{a}")),
         anchor_url: r.anchor_tx.as_ref().map(|t| format!("{EXPLORER}/tx/{t}")),
         share_title: title,
+        badge: owner_badge && r.verdict == Verdict::Aman,
     };
     RenderedReport {
         head,
@@ -582,5 +597,24 @@ mod tests {
         assert!(t.contains("Disallow: /admin"));
         assert!(t.contains("Disallow: /api"));
         assert!(t.contains("Sitemap: https://cek.test/sitemap.xml"));
+    }
+
+    #[test]
+    fn badge_only_for_aman_with_owner_badge() {
+        let aman = report(Verdict::Aman, vec![]);
+        let with = render_report_with_badge(Some(&aman), false, BASE, true);
+        assert!(with.body.contains("Terverifikasi Cek Agent"));
+        assert!(with.body.contains("audit mendalam"));
+        let without = render_report_with_badge(Some(&aman), false, BASE, false);
+        assert!(!without.body.contains("Terverifikasi"));
+        assert!(
+            !render_report(Some(&aman), false, BASE)
+                .body
+                .contains("Terverifikasi")
+        );
+        for v in [Verdict::HatiHati, Verdict::Bahaya, Verdict::TidakBisaDites] {
+            let out = render_report_with_badge(Some(&report(v, vec![])), false, BASE, true);
+            assert!(!out.body.contains("Terverifikasi"), "{v:?}");
+        }
     }
 }

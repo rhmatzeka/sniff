@@ -4,7 +4,8 @@
 <div class="stempel {{ verdict_class }}" role="img" aria-label="Vonis: {{ verdict_label }}">{{ verdict_label }}</div>
 <p class="ringkas">{{ summary }}</p>
 <p class="meta">Dicek pada {{ date }}</p>
-{% if updated %}<p class="catatan">Rapor ini diperbarui. Ada temuan baru sejak pengecekan sebelumnya{% if let Some(p) = prev_id %}, <a href="/r/{{ p }}">lihat rapor sebelumnya</a>{% endif %}.</p>
+{% if badge %}<p class="pemilik"><span class="lencana">Terverifikasi Cek Agent</span> Pemilik agent ini sudah membuktikan kepemilikan dan agent lolos audit mendalam.</p>
+{% endif %}{% if updated %}<p class="catatan">Rapor ini diperbarui. Ada temuan baru sejak pengecekan sebelumnya{% if let Some(p) = prev_id %}, <a href="/r/{{ p }}">lihat rapor sebelumnya</a>{% endif %}.</p>
 {% endif %}
 {% if !findings.is_empty() %}<section class="blok" aria-labelledby="h-temuan">
 <h2 id="h-temuan">Temuan</h2>

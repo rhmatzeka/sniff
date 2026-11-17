@@ -1,4 +1,10 @@
-use crate::render::{fill_shell, render_report, robots_txt, sitemap_xml};
+use crate::audit::target::detect_target;
+use crate::audit::types::{TargetKind, Verdict};
+use crate::owner::{
+    OwnerCfg, create_qris_transaction_at, format_idr, new_code, verify_midtrans_signature,
+    verify_ownership, well_known_url,
+};
+use crate::render::{fill_shell, render_report_with_badge, robots_txt, sitemap_xml};
 use crate::service::{CheckError, CheckResult, check_error_text, create_check};
 use crate::store::{Job, JobStatus, Store};
 use axum::{
@@ -27,6 +33,7 @@ pub struct AppState {
     pub public_base_url: String,
     /// Dibatalkan saat server berhenti; menutup stream SSE yang masih terbuka.
     pub shutdown: tokio_util::sync::CancellationToken,
+    pub owner: OwnerCfg,
 }
 
 #[derive(Clone)]
@@ -67,8 +74,13 @@ async fn report_page(State(ws): State<WebState>, Path(id): Path<String>) -> Resp
         Err(e) => return internal(e),
     };
     let rendered = match &found {
-        Some((r, hidden)) => render_report(Some(r), *hidden, &ws.base_url),
-        None => render_report(None, false, &ws.base_url),
+        Some((r, hidden)) => {
+            let badge = !*hidden
+                && r.verdict == Verdict::Aman
+                && ws.store.report_has_owner_badge(r).await.unwrap_or(false);
+            render_report_with_badge(Some(r), *hidden, &ws.base_url, badge)
+        }
+        None => render_report_with_badge(None, false, &ws.base_url, false),
     };
     html_response(rendered.status, fill_shell(shell, &rendered))
 }
@@ -152,6 +164,10 @@ pub fn api_router(state: AppState) -> Router {
         .route("/api/jobs/{id}/events", get(job_events))
         .route("/api/reports/{id}", get(report))
         .route("/api/reports/{id}/flag", post(flag))
+        .route("/api/owner/price", get(owner_price))
+        .route("/api/owner/claim", post(owner_claim))
+        .route("/api/owner/verify", post(owner_verify))
+        .route("/api/owner/midtrans", post(owner_midtrans))
         .route("/api/admin/flags", get(admin_flags))
         .route("/api/admin/reports/{id}/hide", post(admin_hide))
         .route("/sitemap.xml", get(sitemap))
@@ -411,6 +427,196 @@ async fn admin_hide(
     }
 }
 
+async fn owner_price(State(st): State<AppState>) -> Response {
+    Json(json!({
+        "price": st.owner.price_idr,
+        "label": format_idr(st.owner.price_idr),
+        "enabled": st.owner.server_key.is_some(),
+    }))
+    .into_response()
+}
+
+async fn owner_claim(State(st): State<AppState>, body: Bytes) -> Response {
+    let Ok(CheckBody { link }) = serde_json::from_slice(&body) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            check_error_text(CheckError::LinkTidakDikenal),
+        );
+    };
+    let Some(target) = detect_target(&link) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            check_error_text(CheckError::LinkTidakDikenal),
+        );
+    };
+    let owner = match st
+        .store
+        .owner_claim(&target, &new_code(), chrono::Utc::now())
+        .await
+    {
+        Ok(o) => o,
+        Err(e) => return internal(e),
+    };
+    let kind = match target.kind {
+        TargetKind::Web => "web",
+        TargetKind::Telegram => "telegram",
+    };
+    Json(json!({
+        "code": owner.code,
+        "kind": kind,
+        "display": target.display,
+        "fileUrl": well_known_url(&target).map(|u| u.to_string()),
+        "verified": owner.verified_at.is_some(),
+        "paid": owner.paid_at.is_some(),
+    }))
+    .into_response()
+}
+
+const NO_PAY: &str = "Pembayaran belum aktif";
+
+async fn owner_verify(State(st): State<AppState>, body: Bytes) -> Response {
+    let Ok(CheckBody { link }) = serde_json::from_slice(&body) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            check_error_text(CheckError::LinkTidakDikenal),
+        );
+    };
+    let Some(target) = detect_target(&link) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            check_error_text(CheckError::LinkTidakDikenal),
+        );
+    };
+    let owner = match st.store.get_owner(&target.id).await {
+        Ok(Some(o)) => o,
+        Ok(None) => {
+            return err(
+                StatusCode::NOT_FOUND,
+                "Minta kode dulu, pasang, baru verifikasi.",
+            );
+        }
+        Err(e) => return internal(e),
+    };
+    let cfg = &st.owner;
+    let tg_about = cfg.tg_about.as_deref().map(|f| f as &crate::owner::AboutFn);
+    if target.kind == TargetKind::Telegram && tg_about.is_none() {
+        return err(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "Verifikasi bot Telegram belum aktif di server ini. Coba lagi nanti.",
+        );
+    }
+    if target.kind == TargetKind::Web && !cfg.allow_private {
+        let reachable = match well_known_url(&target) {
+            Some(u) => crate::connectors::select::host_allowed(&u).await,
+            None => false,
+        };
+        if !reachable {
+            return err(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "Situs tidak bisa dijangkau.",
+            );
+        }
+    }
+    if !verify_ownership(&target, &owner.code, &cfg.client, tg_about).await {
+        return err(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "Kode belum ditemukan. Pastikan sudah terpasang, lalu coba lagi.",
+        );
+    }
+    if let Err(e) = st
+        .store
+        .set_owner_verified(&target.id, chrono::Utc::now())
+        .await
+    {
+        return internal(e);
+    }
+    if owner.paid_at.is_some() {
+        return Json(json!({ "verified": true, "paid": true })).into_response();
+    }
+    let Some(key) = cfg.server_key.as_deref() else {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({ "error": NO_PAY, "verified": true })),
+        )
+            .into_response();
+    };
+    let order_id = format!("cek-{}", uuid::Uuid::new_v4().simple());
+    if let Err(e) = st.store.set_owner_order(&target.id, &order_id).await {
+        return internal(e);
+    }
+    match create_qris_transaction_at(
+        &cfg.client,
+        &cfg.midtrans_url,
+        &order_id,
+        cfg.price_idr,
+        key,
+    )
+    .await
+    {
+        Ok(url) => Json(json!({ "verified": true, "redirectUrl": url })).into_response(),
+        Err(e) => {
+            tracing::error!("midtrans: {e:#}");
+            err(
+                StatusCode::BAD_GATEWAY,
+                "Tagihan belum bisa dibuat. Coba lagi sebentar lagi.",
+            )
+        }
+    }
+}
+
+#[derive(Deserialize, Default)]
+#[serde(default)]
+struct MidtransNotif {
+    order_id: String,
+    status_code: String,
+    gross_amount: String,
+    signature_key: String,
+    transaction_status: String,
+    fraud_status: String,
+}
+
+async fn owner_midtrans(State(st): State<AppState>, body: Bytes) -> Response {
+    let Some(key) = st.owner.server_key.as_deref() else {
+        return err(StatusCode::SERVICE_UNAVAILABLE, NO_PAY);
+    };
+    let Ok(n) = serde_json::from_slice::<MidtransNotif>(&body) else {
+        return err(StatusCode::BAD_REQUEST, "Notifikasi tidak valid.");
+    };
+    if !verify_midtrans_signature(
+        &n.order_id,
+        &n.status_code,
+        &n.gross_amount,
+        key,
+        &n.signature_key,
+    ) {
+        return err(StatusCode::FORBIDDEN, "Tanda tangan tidak valid.");
+    }
+    let paid = n.transaction_status == "settlement"
+        || (n.transaction_status == "capture" && n.fraud_status == "accept");
+    let amount_ok = n
+        .gross_amount
+        .parse::<f64>()
+        .is_ok_and(|a| (a - st.owner.price_idr as f64).abs() < 0.5);
+    if paid && amount_ok {
+        match st.store.settle_order(&n.order_id, chrono::Utc::now()).await {
+            Ok(Some(job)) => tracing::info!(
+                "audit mendalam {} dibuat untuk {}",
+                job.id,
+                job.target.display
+            ),
+            Ok(None) => {}
+            Err(e) => return internal(e),
+        }
+    } else if paid {
+        tracing::warn!(
+            "notifikasi {}: nominal {} tidak cocok",
+            n.order_id,
+            n.gross_amount
+        );
+    }
+    Json(json!({ "ok": true })).into_response()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -430,6 +636,11 @@ mod tests {
             admin_key: "rahasia".into(),
             public_base_url: "https://x.test".into(),
             shutdown: Default::default(),
+            owner: {
+                let mut o = crate::owner::OwnerCfg::new(Some("SB-kunci".into()), 149_000);
+                o.allow_private = true;
+                o
+            },
         }
     }
 
@@ -1043,5 +1254,441 @@ mod tests {
         assert_eq!(a, requester_id(Some("1.2.3.4, 5.5.5.5"), None, None, "s1"));
         assert_ne!(a, requester_id(Some("1.2.3.4"), None, None, "s2"));
         assert_eq!(a.len(), 64);
+    }
+
+    use wiremock::matchers::{method as wm_method, path as wm_path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+
+    fn sign(order: &str, status: &str, gross: &str) -> String {
+        use sha2::Sha512;
+        hex::encode(Sha512::digest(format!("{order}{status}{gross}SB-kunci")))
+    }
+
+    fn notif(order: &str, status: &str, tstatus: &str, sig: Option<String>) -> String {
+        json!({
+            "order_id": order, "status_code": status, "gross_amount": "149000.00",
+            "signature_key": sig.unwrap_or_else(|| sign(order, status, "149000.00")),
+            "transaction_status": tstatus, "fraud_status": "accept",
+        })
+        .to_string()
+    }
+
+    /// Server palsu: berkas bukti situs + Midtrans. Mengembalikan (state, link, kode).
+    async fn owner_setup(with_key: bool) -> (AppState, MockServer, String, String) {
+        let s = MockServer::start().await;
+        let mut st = state().await;
+        st.owner.midtrans_url = format!("{}/snap/v1/transactions", s.uri());
+        if !with_key {
+            st.owner.server_key = None;
+        }
+        let link = format!("{}/chat", s.uri());
+        let (code, b) = call(
+            &st,
+            "POST",
+            "/api/owner/claim",
+            Some(&json!({ "link": link }).to_string()),
+            &[],
+        )
+        .await;
+        assert_eq!(code, StatusCode::OK, "{b}");
+        let kode = json(&b)["code"].as_str().unwrap().to_string();
+        (st, s, link, kode)
+    }
+
+    async fn serve_proof(s: &MockServer, kode: &str) {
+        Mock::given(wm_method("GET"))
+            .and(wm_path("/.well-known/cek-agent.txt"))
+            .respond_with(ResponseTemplate::new(200).set_body_string(kode.to_string()))
+            .mount(s)
+            .await;
+        Mock::given(wm_method("POST"))
+            .and(wm_path("/snap/v1/transactions"))
+            .respond_with(ResponseTemplate::new(201).set_body_json(json!({
+                "token": "t", "redirect_url": "https://app.sandbox.midtrans.com/snap/v4/redirection/t"
+            })))
+            .mount(s)
+            .await;
+    }
+
+    #[tokio::test]
+    async fn price_endpoint() {
+        let st = state().await;
+        let (s, b) = call(&st, "GET", "/api/owner/price", None, &[]).await;
+        assert_eq!(s, StatusCode::OK);
+        let v = json(&b);
+        assert_eq!(v["label"], "Rp149.000");
+        assert_eq!(v["price"], 149000);
+    }
+
+    #[tokio::test]
+    async fn claim_gives_one_code_per_target() {
+        let st = state().await;
+        let body = r#"{"link":"@cuancepatbot"}"#;
+        let (s, b) = call(&st, "POST", "/api/owner/claim", Some(body), &[]).await;
+        assert_eq!(s, StatusCode::OK);
+        let v = json(&b);
+        assert_eq!(v["kind"], "telegram");
+        let code = v["code"].as_str().unwrap().to_string();
+        assert!(code.starts_with("cek-agent-verify="));
+        // Bentuk link lain, target sama, kode sama.
+        let (_, b2) = call(
+            &st,
+            "POST",
+            "/api/owner/claim",
+            Some(r#"{"link":"t.me/CuanCepatBot"}"#),
+            &[],
+        )
+        .await;
+        assert_eq!(json(&b2)["code"], code);
+        let (s, _) = call(
+            &st,
+            "POST",
+            "/api/owner/claim",
+            Some(r#"{"link":"halo dunia"}"#),
+            &[],
+        )
+        .await;
+        assert_eq!(s, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn verify_without_proof_is_422_and_does_not_verify() {
+        let (st, _s, link, _kode) = owner_setup(true).await;
+        let (s, b) = call(
+            &st,
+            "POST",
+            "/api/owner/verify",
+            Some(&json!({ "link": link }).to_string()),
+            &[],
+        )
+        .await;
+        assert_eq!(s, StatusCode::UNPROCESSABLE_ENTITY, "{b}");
+        let t = detect_target(&link).unwrap();
+        assert!(
+            st.store
+                .get_owner(&t.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .verified_at
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn verify_without_claim_is_404() {
+        let st = state().await;
+        let (s, _) = call(
+            &st,
+            "POST",
+            "/api/owner/verify",
+            Some(r#"{"link":"@cuancepatbot"}"#),
+            &[],
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn verify_telegram_without_client_is_503() {
+        let st = state().await;
+        call(
+            &st,
+            "POST",
+            "/api/owner/claim",
+            Some(r#"{"link":"@cuancepatbot"}"#),
+            &[],
+        )
+        .await;
+        let (s, b) = call(
+            &st,
+            "POST",
+            "/api/owner/verify",
+            Some(r#"{"link":"@cuancepatbot"}"#),
+            &[],
+        )
+        .await;
+        assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
+        assert!(json(&b)["error"].as_str().unwrap().contains("Telegram"));
+    }
+
+    #[tokio::test]
+    async fn verify_ok_returns_midtrans_redirect_and_stores_order() {
+        let (st, s, link, kode) = owner_setup(true).await;
+        serve_proof(&s, &kode).await;
+        let (code, b) = call(
+            &st,
+            "POST",
+            "/api/owner/verify",
+            Some(&json!({ "link": link }).to_string()),
+            &[],
+        )
+        .await;
+        assert_eq!(code, StatusCode::OK, "{b}");
+        assert!(
+            json(&b)["redirectUrl"]
+                .as_str()
+                .unwrap()
+                .contains("midtrans.com")
+        );
+        let t = detect_target(&link).unwrap();
+        let o = st.store.get_owner(&t.id).await.unwrap().unwrap();
+        assert!(o.verified_at.is_some() && o.paid_at.is_none() && o.order_id.is_some());
+    }
+
+    #[tokio::test]
+    async fn verify_without_server_key_still_verifies_but_pay_is_503() {
+        let (st, s, link, kode) = owner_setup(false).await;
+        serve_proof(&s, &kode).await;
+        let (code, b) = call(
+            &st,
+            "POST",
+            "/api/owner/verify",
+            Some(&json!({ "link": link }).to_string()),
+            &[],
+        )
+        .await;
+        assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE, "{b}");
+        assert_eq!(json(&b)["error"], "Pembayaran belum aktif");
+        assert_eq!(json(&b)["verified"], true);
+        let t = detect_target(&link).unwrap();
+        assert!(
+            st.store
+                .get_owner(&t.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .verified_at
+                .is_some()
+        );
+        let (code, _) = call(&st, "POST", "/api/owner/midtrans", Some("{}"), &[]).await;
+        assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    async fn verified_order(st: &AppState, s: &MockServer, link: &str, kode: &str) -> String {
+        serve_proof(s, kode).await;
+        let (code, b) = call(
+            st,
+            "POST",
+            "/api/owner/verify",
+            Some(&json!({ "link": link }).to_string()),
+            &[],
+        )
+        .await;
+        assert_eq!(code, StatusCode::OK, "{b}");
+        let t = detect_target(link).unwrap();
+        st.store
+            .get_owner(&t.id)
+            .await
+            .unwrap()
+            .unwrap()
+            .order_id
+            .unwrap()
+    }
+
+    #[tokio::test]
+    async fn settlement_pays_once_and_creates_one_deep_job() {
+        let (st, s, link, kode) = owner_setup(true).await;
+        let order = verified_order(&st, &s, &link, &kode).await;
+        let t = detect_target(&link).unwrap();
+        // Kerja 24 jam: ada rapor baru dan pemohon sudah mentok batas, tetap harus lolos.
+        saved_report(&st, &link).await;
+        for i in 0..6 {
+            st.store
+                .create_job(
+                    &detect_target(&format!("@botnomor{i}")).unwrap(),
+                    &format!("owner:{}", t.id),
+                    chrono::Utc::now(),
+                )
+                .await
+                .unwrap();
+        }
+        for _ in 0..2 {
+            let (code, b) = call(
+                &st,
+                "POST",
+                "/api/owner/midtrans",
+                Some(&notif(&order, "200", "settlement", None)),
+                &[],
+            )
+            .await;
+            assert_eq!(code, StatusCode::OK, "{b}");
+        }
+        let o = st.store.get_owner(&t.id).await.unwrap().unwrap();
+        assert!(o.paid_at.is_some());
+        let job = st
+            .store
+            .active_job_for_target(&t.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(job.deep);
+        assert_eq!(job.requester, format!("owner:{}", t.id));
+        let n = st
+            .store
+            .count_jobs_since(
+                &format!("owner:{}", t.id),
+                chrono::Utc::now() - chrono::Duration::hours(1),
+            )
+            .await
+            .unwrap();
+        assert_eq!(n, 7, "6 job pancingan + tepat 1 job deep");
+    }
+
+    #[tokio::test]
+    async fn capture_accept_pays_but_challenge_and_pending_do_not() {
+        let (st, s, link, kode) = owner_setup(true).await;
+        let order = verified_order(&st, &s, &link, &kode).await;
+        let t = detect_target(&link).unwrap();
+        for ts in ["pending", "expire", "deny", "cancel"] {
+            let (code, _) = call(
+                &st,
+                "POST",
+                "/api/owner/midtrans",
+                Some(&notif(&order, "201", ts, None)),
+                &[],
+            )
+            .await;
+            assert_eq!(code, StatusCode::OK);
+        }
+        let challenge = json!({
+            "order_id": order, "status_code": "200", "gross_amount": "149000.00",
+            "signature_key": sign(&order, "200", "149000.00"),
+            "transaction_status": "capture", "fraud_status": "challenge",
+        })
+        .to_string();
+        call(&st, "POST", "/api/owner/midtrans", Some(&challenge), &[]).await;
+        assert!(
+            st.store
+                .get_owner(&t.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .paid_at
+                .is_none()
+        );
+        let accept = challenge.replace("challenge", "accept");
+        call(&st, "POST", "/api/owner/midtrans", Some(&accept), &[]).await;
+        assert!(
+            st.store
+                .get_owner(&t.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .paid_at
+                .is_some()
+        );
+    }
+
+    #[tokio::test]
+    async fn bad_signature_or_wrong_amount_does_not_pay() {
+        let (st, s, link, kode) = owner_setup(true).await;
+        let order = verified_order(&st, &s, &link, &kode).await;
+        let t = detect_target(&link).unwrap();
+        let (code, _) = call(
+            &st,
+            "POST",
+            "/api/owner/midtrans",
+            Some(&notif(&order, "200", "settlement", Some("00".into()))),
+            &[],
+        )
+        .await;
+        assert_eq!(code, StatusCode::FORBIDDEN);
+        let cheap = json!({
+            "order_id": order, "status_code": "200", "gross_amount": "1000.00",
+            "signature_key": sign(&order, "200", "1000.00"),
+            "transaction_status": "settlement",
+        })
+        .to_string();
+        call(&st, "POST", "/api/owner/midtrans", Some(&cheap), &[]).await;
+        assert!(
+            st.store
+                .get_owner(&t.id)
+                .await
+                .unwrap()
+                .unwrap()
+                .paid_at
+                .is_none()
+        );
+        assert!(
+            st.store
+                .active_job_for_target(&t.id)
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn unknown_order_is_ignored_with_200() {
+        let st = state().await;
+        let (code, _) = call(
+            &st,
+            "POST",
+            "/api/owner/midtrans",
+            Some(&notif("nope", "200", "settlement", None)),
+            &[],
+        )
+        .await;
+        assert_eq!(code, StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn badge_needs_verified_paid_and_deep_job_after_payment() {
+        let (st, s, link, kode) = owner_setup(true).await;
+        let order = verified_order(&st, &s, &link, &kode).await;
+        let t = detect_target(&link).unwrap();
+        // Rapor dari job biasa sebelum bayar: tanpa lencana.
+        let normal = saved_report(&st, &link).await;
+        let j = st
+            .store
+            .create_job(&t, "u1", chrono::Utc::now())
+            .await
+            .unwrap();
+        st.store
+            .update_job(
+                &j.id,
+                JobPatch {
+                    report_id: Some(normal.id.clone()),
+                    status: Some(JobStatus::Selesai),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert!(!st.store.report_has_owner_badge(&normal).await.unwrap());
+        call(
+            &st,
+            "POST",
+            "/api/owner/midtrans",
+            Some(&notif(&order, "200", "settlement", None)),
+            &[],
+        )
+        .await;
+        assert!(
+            !st.store.report_has_owner_badge(&normal).await.unwrap(),
+            "job biasa tidak dapat lencana"
+        );
+        // Rapor dari job deep setelah bayar.
+        let deep = st
+            .store
+            .active_job_for_target(&t.id)
+            .await
+            .unwrap()
+            .unwrap();
+        let mut r = normal.clone();
+        r.id = "rapor-deep".into();
+        st.store.save_report(&r).await.unwrap();
+        st.store
+            .update_job(
+                &deep.id,
+                JobPatch {
+                    report_id: Some(r.id.clone()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        assert!(st.store.report_has_owner_badge(&r).await.unwrap());
     }
 }

@@ -201,7 +201,10 @@ async fn tg_login() -> anyhow::Result<()> {
 }
 
 /// Hubungkan akun auditor sekali saat serve mulai; gagal = factory kosong, serve tetap jalan.
-async fn telegram_factory() -> Option<cek_agent::connectors::select::ConnFn> {
+async fn telegram_factory() -> Option<(
+    cek_agent::connectors::select::ConnFn,
+    cek_agent::owner::TgAbout,
+)> {
     use cek_agent::audit::types::Connector;
     use cek_agent::connectors::select::ConnFn;
     use cek_agent::connectors::telegram::{
@@ -230,7 +233,7 @@ async fn telegram_factory() -> Option<cek_agent::connectors::select::ConnFn> {
     }
     let connect = GrammersClient::connect_authorized(api_id, &session_file);
     let client = match tokio::time::timeout(Duration::from_secs(30), connect).await {
-        Ok(Ok(c)) => Arc::new(c) as Arc<dyn TgClient>,
+        Ok(Ok(c)) => Arc::new(c),
         Ok(Err(e)) => {
             tracing::warn!("Telegram tidak aktif: {e}");
             return None;
@@ -241,8 +244,15 @@ async fn telegram_factory() -> Option<cek_agent::connectors::select::ConnFn> {
         }
     };
     tracing::info!("Telegram auditor terhubung");
-    Some(Arc::new(move |username: &str| {
-        let client = client.clone();
+    let about_client = client.clone();
+    let about: cek_agent::owner::TgAbout = Arc::new(move |username: &str| {
+        let client = about_client.clone();
+        let username = username.to_string();
+        async move { client.about(&username).await }.boxed()
+    });
+    let tg_client: Arc<dyn TgClient> = client;
+    let make = Arc::new(move |username: &str| {
+        let client = tg_client.clone();
         let username = username.to_string();
         async move {
             Ok(Box::new(TelegramConnector::new(
@@ -254,7 +264,8 @@ async fn telegram_factory() -> Option<cek_agent::connectors::select::ConnFn> {
             )) as Box<dyn Connector>)
         }
         .boxed()
-    }) as ConnFn)
+    }) as ConnFn;
+    Some((make, about))
 }
 
 /// Web chat lewat Chromium headless; browser baru diluncurkan saat audit web chat pertama.
@@ -360,10 +371,23 @@ async fn serve() -> anyhow::Result<()> {
         .and_then(|v| v.parse().ok())
         .unwrap_or(3000);
     let allow_private = env_opt("ALLOW_PRIVATE_TARGETS").as_deref() == Some("1");
+    let (tg_factory, tg_about) = match telegram_factory().await {
+        Some((f, a)) => (Some(f), Some(a)),
+        None => (None, None),
+    };
+    let mut owner = cek_agent::owner::OwnerCfg::new(
+        env_opt("MIDTRANS_SERVER_KEY"),
+        cek_agent::owner::parse_price(env_opt("AUDIT_PRICE_IDR").as_deref()),
+    );
+    owner.allow_private = allow_private;
+    owner.tg_about = tg_about;
+    if owner.server_key.is_none() {
+        tracing::warn!("MIDTRANS_SERVER_KEY belum diisi: pembayaran audit mendalam belum aktif");
+    }
     let deps = Arc::new(WorkerDeps {
         store,
         factory: ConnectorFactory {
-            telegram: telegram_factory().await,
+            telegram: tg_factory,
             webchat: Some(webchat_factory(allow_private)),
             // Tanpa redirect: pengalihan ke alamat privat tidak boleh lolos dari penjaga SSRF.
             client: cek_agent::connectors::select::default_client(),
@@ -406,6 +430,7 @@ async fn serve() -> anyhow::Result<()> {
         admin_key: env_opt("ADMIN_KEY").unwrap_or_default(),
         public_base_url: env_opt("PUBLIC_BASE_URL").unwrap_or_default(),
         shutdown: shutdown.clone(),
+        owner,
     };
     let app = app(state, web_dist.is_dir().then_some(web_dist));
     let port: u16 = env_opt("PORT").and_then(|p| p.parse().ok()).unwrap_or(8080);

@@ -104,7 +104,7 @@ pub async fn process_job(job: Job, deps: &WorkerDeps, now: DateTime<Utc>) -> any
             links: deps.audit.links.clone(),
             pause: pause_for(&job.target.kind, deps.audit.pause),
         };
-        crate::audit::run::run_audit(conn.as_mut(), &audit, &cb).await
+        crate::audit::run::run_audit_with(conn.as_mut(), &audit, job.deep, &cb).await
     };
     conn.close().await;
     let _ = progress.await;
@@ -434,5 +434,25 @@ mod tests {
             .await
             .expect("worker harus berhenti")
             .unwrap();
+    }
+
+    #[tokio::test]
+    async fn deep_job_runs_deep_audit() {
+        let d = deps(false, None).await;
+        let t = crate::audit::target::detect_target("@cuancepatbot").unwrap();
+        d.store.create_deep_job(&t, "owner:x", now()).await.unwrap();
+        let job = d.store.claim_next_job().await.unwrap().unwrap();
+        assert!(job.deep);
+        process_job(job.clone(), &d, now()).await.unwrap();
+        let j = d.store.get_job(&job.id).await.unwrap().unwrap();
+        assert_eq!(j.status, JobStatus::Selesai);
+        assert_eq!(j.total, 8);
+        let r = d
+            .store
+            .get_report(&j.report_id.unwrap())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(r.tests.len(), 7);
     }
 }

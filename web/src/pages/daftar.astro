@@ -23,10 +23,24 @@ import Base from '../layouts/Base.astro';
     </article>
     <article class="panel">
       <h2>Lencana</h2>
-      <p><span class="lencana">Lolos audit Cek Agent</span></p>
+      <p><span class="lencana">Terverifikasi Cek Agent</span></p>
       <h2>Harga</h2>
-      <p>Harga diumumkan saat pendaftaran dibuka.</p>
-      <p><button class="tombol" type="button" disabled aria-disabled="true">Segera dibuka</button></p>
-    </article>
+      <p>Sekali bayar <strong id="harga">Rp149.000</strong> lewat QRIS untuk satu audit mendalam.</p>
+        </article>
   </div>
+  <section class="panel pemilik-alur" aria-labelledby="h-mulai">
+    <h2 id="h-mulai">Mulai</h2>
+    <form id="form-klaim" class="cek-form">
+      <label class="sembunyi" for="tautan">Link bot atau website agent kamu</label>
+      <input id="tautan" name="link" type="text" inputmode="url" autocomplete="off" placeholder="@namabot atau https://situskamu.id" required />
+      <button class="tombol" type="submit">Minta kode</button>
+    </form>
+    <div id="langkah-pasang" hidden>
+      <p id="petunjuk"></p>
+      <p><code id="kode" class="kode"></code></p>
+      <button id="sudah" class="tombol" type="button">Saya sudah pasang</button>
+    </div>
+    <p id="pemilik-status" class="status" role="status"></p>
+  </section>
+  <script>import '../scripts/daftar.ts';</script>
 </Base>

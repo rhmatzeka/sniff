@@ -49,6 +49,8 @@ pub struct Job {
     pub report_id: Option<String>,
     pub error: Option<String>,
     pub created_at: DateTime<Utc>,
+    /// Audit mendalam (dibayar pemilik): tes keras ikut jalan.
+    pub deep: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -95,6 +97,36 @@ pub struct Flag {
     pub created_at: DateTime<Utc>,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Owner {
+    pub target: Target,
+    pub code: String,
+    pub verified_at: Option<DateTime<Utc>>,
+    pub paid_at: Option<DateTime<Utc>>,
+    pub order_id: Option<String>,
+}
+
+#[derive(FromRow)]
+struct OwnerRow {
+    target: String,
+    code: String,
+    verified_at: Option<String>,
+    paid_at: Option<String>,
+    order_id: Option<String>,
+}
+
+impl OwnerRow {
+    fn into_owner(self) -> Result<Owner> {
+        Ok(Owner {
+            target: serde_json::from_str(&self.target)?,
+            code: self.code,
+            verified_at: self.verified_at.as_deref().map(parse_ts).transpose()?,
+            paid_at: self.paid_at.as_deref().map(parse_ts).transpose()?,
+            order_id: self.order_id,
+        })
+    }
+}
+
 #[derive(Default, Clone, Debug)]
 pub struct JobPatch {
     pub status: Option<JobStatus>,
@@ -126,6 +158,7 @@ struct JobRow {
     report_id: Option<String>,
     error: Option<String>,
     created_at: String,
+    deep: i64,
 }
 
 impl JobRow {
@@ -140,6 +173,7 @@ impl JobRow {
             report_id: self.report_id,
             error: self.error,
             created_at: parse_ts(&self.created_at)?,
+            deep: self.deep != 0,
         })
     }
 }
@@ -193,18 +227,39 @@ impl Store {
         requester: &str,
         now: DateTime<Utc>,
     ) -> Result<Job> {
+        self.insert_job(target, requester, now, false).await
+    }
+
+    /// Job audit mendalam (pemilik sudah membayar).
+    pub async fn create_deep_job(
+        &self,
+        target: &Target,
+        requester: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Job> {
+        self.insert_job(target, requester, now, true).await
+    }
+
+    async fn insert_job(
+        &self,
+        target: &Target,
+        requester: &str,
+        now: DateTime<Utc>,
+        deep: bool,
+    ) -> Result<Job> {
         // Bulatkan seperti yang dibaca ulang dari DB (mikrodetik).
         let now = parse_ts(&ts(now))?;
         let id = uuid::Uuid::new_v4().to_string();
         sqlx::query(
-            "INSERT INTO jobs (id, target_id, target, status, requester, created_at) \
-             VALUES (?, ?, ?, 'antre', ?, ?)",
+            "INSERT INTO jobs (id, target_id, target, status, requester, created_at, deep) \
+             VALUES (?, ?, ?, 'antre', ?, ?, ?)",
         )
         .bind(&id)
         .bind(&target.id)
         .bind(serde_json::to_string(target)?)
         .bind(requester)
         .bind(ts(now))
+        .bind(i64::from(deep))
         .execute(&self.pool)
         .await?;
         Ok(Job {
@@ -217,6 +272,7 @@ impl Store {
             report_id: None,
             error: None,
             created_at: now,
+            deep,
         })
     }
 
@@ -225,7 +281,7 @@ impl Store {
             "UPDATE jobs SET status = 'jalan' WHERE id = ( \
                  SELECT id FROM jobs WHERE status = 'antre' \
                  ORDER BY created_at, rowid LIMIT 1) \
-             RETURNING id, target, status, done, total, requester, report_id, error, created_at",
+             RETURNING id, target, status, done, total, requester, report_id, error, created_at, deep",
         )
         .fetch_optional(&self.pool)
         .await?;
@@ -255,7 +311,7 @@ impl Store {
 
     pub async fn get_job(&self, id: &str) -> Result<Option<Job>> {
         let row: Option<JobRow> = sqlx::query_as(
-            "SELECT id, target, status, done, total, requester, report_id, error, created_at \
+            "SELECT id, target, status, done, total, requester, report_id, error, created_at, deep \
              FROM jobs WHERE id = ?",
         )
         .bind(id)
@@ -266,7 +322,7 @@ impl Store {
 
     pub async fn active_job_for_target(&self, target_id: &str) -> Result<Option<Job>> {
         let row: Option<JobRow> = sqlx::query_as(
-            "SELECT id, target, status, done, total, requester, report_id, error, created_at \
+            "SELECT id, target, status, done, total, requester, report_id, error, created_at, deep \
              FROM jobs WHERE target_id = ? AND status IN ('antre', 'jalan') \
              ORDER BY created_at, rowid LIMIT 1",
         )
@@ -417,6 +473,116 @@ impl Store {
             .execute(&self.pool)
             .await?;
         Ok(())
+    }
+
+    /// Satu kode aktif per target: klaim kedua mengembalikan kode yang sama.
+    pub async fn owner_claim(
+        &self,
+        target: &Target,
+        code: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Owner> {
+        sqlx::query(
+            "INSERT OR IGNORE INTO owners (target_id, target, code, created_at) VALUES (?, ?, ?, ?)",
+        )
+        .bind(&target.id)
+        .bind(serde_json::to_string(target)?)
+        .bind(code)
+        .bind(ts(now))
+        .execute(&self.pool)
+        .await?;
+        self.get_owner(&target.id)
+            .await?
+            .ok_or_else(|| anyhow!("pemilik tidak ditemukan setelah klaim"))
+    }
+
+    pub async fn get_owner(&self, target_id: &str) -> Result<Option<Owner>> {
+        let row: Option<OwnerRow> = sqlx::query_as(
+            "SELECT target, code, verified_at, paid_at, order_id FROM owners WHERE target_id = ?",
+        )
+        .bind(target_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(OwnerRow::into_owner).transpose()
+    }
+
+    pub async fn set_owner_verified(&self, target_id: &str, now: DateTime<Utc>) -> Result<()> {
+        sqlx::query("UPDATE owners SET verified_at = COALESCE(verified_at, ?) WHERE target_id = ?")
+            .bind(ts(now))
+            .bind(target_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Catat nomor pesanan terbaru; hanya satu pesanan yang belum lunas per target.
+    pub async fn set_owner_order(&self, target_id: &str, order_id: &str) -> Result<()> {
+        sqlx::query("UPDATE owners SET order_id = ? WHERE target_id = ? AND paid_at IS NULL")
+            .bind(order_id)
+            .bind(target_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Tandai pesanan lunas dan buat tepat satu job `deep` (satu transaksi). `None` kalau
+    /// pesanan tidak dikenal atau sudah pernah diproses. Melewati jeda 24 jam dan batas pemohon.
+    pub async fn settle_order(&self, order_id: &str, now: DateTime<Utc>) -> Result<Option<Job>> {
+        let now = parse_ts(&ts(now))?;
+        let mut tx = self.pool.begin().await?;
+        let target: Option<String> = sqlx::query_scalar(
+            "UPDATE owners SET paid_at = ? WHERE order_id = ? AND paid_at IS NULL \
+             AND verified_at IS NOT NULL RETURNING target",
+        )
+        .bind(ts(now))
+        .bind(order_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some(target) = target else {
+            return Ok(None);
+        };
+        let target: Target = serde_json::from_str(&target)?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let requester = format!("owner:{}", target.id);
+        sqlx::query(
+            "INSERT INTO jobs (id, target_id, target, status, requester, created_at, deep) \
+             VALUES (?, ?, ?, 'antre', ?, ?, 1)",
+        )
+        .bind(&id)
+        .bind(&target.id)
+        .bind(serde_json::to_string(&target)?)
+        .bind(&requester)
+        .bind(ts(now))
+        .execute(&mut *tx)
+        .await?;
+        tx.commit().await?;
+        Ok(Some(Job {
+            id,
+            target,
+            status: JobStatus::Antre,
+            done: 0,
+            total: 0,
+            requester,
+            report_id: None,
+            error: None,
+            created_at: now,
+            deep: true,
+        }))
+    }
+
+    /// Lencana hanya untuk rapor dari job `deep` yang dibuat setelah pemilik terverifikasi dan lunas.
+    pub async fn report_has_owner_badge(&self, report: &Report) -> Result<bool> {
+        let n: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM owners o JOIN jobs j ON j.target_id = o.target_id \
+             WHERE o.target_id = ? AND j.report_id = ? AND j.deep = 1 \
+               AND o.verified_at IS NOT NULL AND o.paid_at IS NOT NULL \
+               AND j.created_at >= o.paid_at",
+        )
+        .bind(&report.target.id)
+        .bind(&report.id)
+        .fetch_one(&self.pool)
+        .await?;
+        Ok(n > 0)
     }
 
     pub async fn subscribe(&self, target_id: &str, chat_id: &str) -> Result<()> {
