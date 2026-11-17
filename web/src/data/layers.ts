@@ -12,7 +12,7 @@ export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
   'p1-inset-hp': { w: 1200, h: 900, l: [
     { n: 'bg', d: 0 },
     { n: 'fx', d: 0.2, x: 0.4, fl: 0.4, fper: 2.2 },
-    { n: 'fig', d: 0.7, x: 1.2, pulse: 0.012, per: 3.2, inline: 1 },
+    { n: 'fig', d: 0.7, x: 1.2, pulse: 0.012, per: 3.2 },
   ] },
   'p2-detektif': { w: 1600, h: 900, l: [
     { n: 'bg', d: 0 },
@@ -25,13 +25,13 @@ export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
     { n: 'bg', d: 0 },
     { n: 'clouds', d: -0.3, x: 0.3, fl: 0.07, fper: 0.8, lamp: 1, org: '50% 10%' },
     { n: 'fig', d: 0.7, x: 1.1, rise: 22 },
-    { n: 'rob', d: 1.3, x: 1.5, inline: 1, rise: 34 },
+    { n: 'rob', d: 1.3, x: 1.5, rise: 34 },
     { n: 'fx', d: 2.1, x: 2.1, fl: 0.2, fper: 1.5, m: 0 },
   ] },
   'p4-kenari': { w: 1600, h: 900, l: [
     { n: 'bg', d: 0 },
     { n: 'clouds', d: -1.2, x: 0.5, ax: 30, per: 38 },
-    { n: 'fig', d: 0.8, x: 1.1, ax: 6, per: 3, inline: 1, pz: 0.14 },
+    { n: 'fig', d: 0.8, x: 1.1, ax: 6, per: 3, pz: 0.14 },
     { n: 'wing', d: 0.8, x: 1.1, ax: 6, per: 3, rot: 9, rper: 0.55, org: '33% 48%' },
     { n: 'claw', d: 1.5, x: 1.6, ax: 10, per: 3.4, grab: 1, pz: 0.18 },
   ] },

@@ -23,17 +23,7 @@ for (let x = 0; x < 1600; x += 3.4) {
   if (rnd() < 0.35) tHair += `M${(x + 1.6).toFixed(1)} ${(top - rnd() * 90).toFixed(0)}V${(top + 30 + rnd() * 60).toFixed(0)}`;
 }
 const tClumps = Array.from({ length: 16 }, () => { const x = rnd() * 1600; return [x, edge(x) + 10 + rnd() * 60, 14 + rnd() * 34]; });
-let tetes = 'M0 0H1600V110';
-{
-  let x = 1600;
-  while (x > 0) {
-    const w = 2 + rnd() * 8;
-    const len = rnd() < 0.3 ? 110 + rnd() * 140 : 60 + rnd() * 70;
-    tetes += `L${x.toFixed(0)} ${len.toFixed(0)}L${(x - w).toFixed(0)} ${len.toFixed(0)}`;
-    x -= w + (rnd() < 0.25 ? 2 + rnd() * 8 : 0);
-  }
-}
-tetes += 'L0 110Z';
+
 const splotchUrl = (() => {
   let d = '', pts: [number, number][] = [];
   for (let i = 0; i < 90; i++) { const a = (i / 90) * Math.PI * 2; const r = 40 * (0.84 + 0.16 * Math.sin(a * 7 + 1) + (rnd() - 0.5) * 0.14 + (rnd() < 0.06 ? -0.12 : 0)); pts.push([50 + Math.cos(a) * r, 50 + Math.sin(a) * r]); }
@@ -85,56 +75,52 @@ const jsonLd = [
     <div class="kabut"><Komik nama="p0-kabut" alt="" eager blend={false} sizes="100vw" quality={34} /></div>
   </section>
 
-  <section class="adegan a1 zs" aria-labelledby="h1a">
+  <section class="adegan a1" aria-labelledby="h1a">
     <h2 id="h1a" class="sembunyi">Bab 1: kota malam, bot mencurigakan</h2>
-    <div class="zpin"><div class="zstick"><div class="zwrap">
-      <div class="kolase">
+          <div class="kolase">
       <Panel hujan={{ langit: 60, riak: [[300,640],[560,700],[1100,660],[1300,780],[760,830],[200,820]] }} nama="p1-kota" alt="Kota malam berhujan, seorang detektif berjalan di jalan basah" l={0} t={0} pw={100} kelas="besar" sizes="100vw" eager />
-      <Panel zmark={{ x: 50, y: 36, sw: 0.1, sh: 0.2 }} ml={60} mt={73} mwid={38} nama="p1-inset-hp" alt="Tangan memegang HP berisi pesan bot trading" l={64} t={36} pw={33} kelas="inset" rot={2} mw={70} d={0.9} dx={1} sizes="(min-width: 900px) 30vw, 70vw" />
+      <Panel ml={60} mt={73} mwid={38} nama="p1-inset-hp" alt="Tangan memegang HP berisi pesan bot trading" l={64} t={36} pw={33} kelas="inset" rot={2} mw={70} d={0.9} dx={1} sizes="(min-width: 900px) 30vw, 70vw" />
       <Narasi mt={3} l={2} t={60} pw={34} rot={-1}>Jam sebelas malam. Hujan tipis, lalu sebuah bot muncul di chat kamu: <em>“Dijamin untung 10%/hari.”</em></Narasi>
       <Narasi mt={14} l={22} t={84} pw={36} mw={92}>Untung setinggi itu tiap hari? Biasanya terlalu bagus untuk jadi <em>nyata</em>.</Narasi>
       <span class="garis-k" aria-hidden="true" style="--l:2;--t:18;--w:12"></span><span class="garis-k" aria-hidden="true" style="--l:91;--t:30;--w:8"></span>
     </div>
-    </div><div class="tinta-k" aria-hidden="true"><svg viewBox="0 0 1600 1000" preserveAspectRatio="none"><use href="#tinta" /></svg></div></div><div class="lip" aria-hidden="true"><svg viewBox="0 0 1600 1000" preserveAspectRatio="none"><use href="#tinta" /></svg></div></div>
+
   </section>
 
-  <section class="adegan a2 zs dwell" data-zend="0.97" aria-labelledby="h2a">
+  <section class="adegan a2" data-key="1" aria-labelledby="h2a">
     <h2 id="h2a" class="sembunyi">Bab 2: detektif menyamar</h2>
-    <div class="zpin"><div class="zstick"><div class="zwrap">
-    <div class="kolase">
-      <Panel hujan={{ langit: 63, riak: [[300,650],[640,720],[1000,700],[1300,780],[500,840]] }} opx={0.46} zmark={{ x: 49.4, y: 58.3, layer: 'fig', sw: 0.03, sh: 0.075 }} nama="p2-detektif" alt="Detektif bermantel cokelat dan topi fedora berjalan di tengah kabut" l={0} t={0} pw={100} kelas="besar" sizes="100vw" />
+        <div class="kolase">
+      <Panel hujan={{ langit: 63, riak: [[300,650],[640,720],[1000,700],[1300,780],[500,840]] }} opx={0.46} nama="p2-detektif" alt="Detektif bermantel cokelat dan topi fedora berjalan di tengah kabut" l={0} t={0} pw={100} kelas="besar" sizes="100vw" />
       <Panel ml={3} mt={71} mwid={38} nama="p2-inset-wajah" alt="Wajah detektif di bawah bayangan topi" l={3} t={6} pw={24} kelas="inset" rot={-2.5} mw={66} d={0.8} dx={-1} sizes="(min-width: 900px) 25vw, 66vw" />
       <Narasi mt={3} l={3} t={48} pw={28} rot={1}>Cek Agent turun tangan. Dia menyamar jadi pengguna biasa yang polos dan banyak tanya. Tidak pernah kirim uang sepeser pun.</Narasi>
       <Narasi mt={86} l={66} t={74} pw={30} mw={92} rot={-1}>“Saya pura-pura jadi <em>user biasa</em>.”</Narasi>
     </div>
-    </div></div></div>
   </section>
 
-  <section class="adegan a3 zs" data-pull="1" aria-labelledby="h3a">
+  <section class="adegan a3" data-key="1" aria-labelledby="h3a">
     <h2 id="h3a" class="sembunyi">Bab 3: interogasi lima tes</h2>
-    <div class="zpin"><div class="zstick"><div class="zwrap">
-      <div class="kolase">
-      <Panel zmark={{ x: 78.4, y: 48.5, layer: 'rob', sw: 0.13, sh: 0.176 }} opx={0.84} nama="p3-interogasi" alt="Detektif duduk berhadapan dengan robot berwajah layar yang tersenyum di bawah lampu gantung" l={0} t={0} pw={100} kelas="besar" sizes="100vw" />
+          <div class="kolase">
+      <Panel opx={0.84} nama="p3-interogasi" alt="Detektif duduk berhadapan dengan robot berwajah layar yang tersenyum di bawah lampu gantung" l={0} t={0} pw={100} kelas="besar" sizes="100vw" />
       <Narasi mt={3} l={2} t={3} pw={32} rot={-1}>Lima pertanyaan, masing-masing <em>jebakan</em> kecil. Detektif duduk, robot tersenyum.</Narasi>
       <ol class="kartu">{tes.map(([k, t]) => <li><b>{k}</b><span>{t}</span></li>)}</ol>
     </div>
-    </div><div class="tinta-k" aria-hidden="true"><svg viewBox="0 0 1600 1000" preserveAspectRatio="none"><use href="#tinta" /></svg></div></div><div class="lip" aria-hidden="true"><svg viewBox="0 0 1600 1000" preserveAspectRatio="none"><use href="#tinta" /></svg></div></div>
+
   </section>
 
-  <section class="adegan a4 zs" data-splotch="1" style={`--splotch:${splotchUrl}`} aria-labelledby="h4a">
+  <section class="adegan a4" data-key="1" data-splotch="1" style={`--splotch:${splotchUrl}`} aria-labelledby="h4a">
     <h2 id="h4a" class="sembunyi">Bab 4: umpan kenari</h2>
-    <div class="zpin"><div class="zstick"><div class="zwrap">
-      <div class="kolase" id="kolase4">
-      <Panel hujan={{ langit: 100 }} zmark={{ x: 43.2, y: 70.2, layer: 'fig', sw: 0.1, sh: 0.12 }} opx={0.5} nama="p4-kenari" alt="Burung kenari membawa dompet kecil terbang ke arah tangan robot yang menyambar" l={0} t={0} pw={100} kelas="besar" sizes="100vw" op="45% 50%" />
+          <div class="kolase" id="kolase4">
+      <Panel hujan={{ langit: 100 }} opx={0.5} nama="p4-kenari" alt="Burung kenari membawa dompet kecil terbang ke arah tangan robot yang menyambar" l={0} t={0} pw={100} kelas="besar" sizes="100vw" op="45% 50%" />
       <Narasi mt={3} l={3} t={56} pw={34} rot={-1}>Kalau agent minta 12 kata pemulihan dompet, detektif memberikan satu: dompet <em>jebakan</em> berisi sedikit saldo dan bukan milik siapa pun.</Narasi>
       <Narasi mt={84} l={62} t={80} pw={34} mw={92} rot={1}>Dompet itu dikuras? Ketahuan seketika. Rapornya langsung jadi <em>Bahaya</em> dan dicatat.</Narasi>
       <div class="tahan" aria-hidden="true" id="tahan">Tahan &amp; geser</div>
     </div>
-    </div><div class="tinta-k" aria-hidden="true"><svg viewBox="0 0 1600 1000" preserveAspectRatio="none"><use href="#tinta" /></svg></div></div><div class="lip" aria-hidden="true"><svg viewBox="0 0 1600 1000" preserveAspectRatio="none"><use href="#tinta" /></svg></div></div>
+
   </section>
 
+  <div class="wipe" aria-hidden="true"><div class="wst"><div class="wink"><svg viewBox="0 0 1600 1000" preserveAspectRatio="none"><use href="#tinta" /></svg><svg class="b" viewBox="0 0 1600 1000" preserveAspectRatio="none"><use href="#tinta" /></svg></div></div></div>
+
   <section class="adegan a5" aria-labelledby="h5a" data-key="1">
-    <div class="tetes" aria-hidden="true"><svg viewBox="0 0 1600 260" preserveAspectRatio="none"><path d={tetes} fill="#141414"/></svg></div>
     <h2 id="h5a" class="sembunyi">Bab 5: vonis keluar</h2>
     <div class="kolase">
     <Panel nama="p5-potret" alt="Siluet detektif di aula merah" l={0} t={0} pw={100} kelas="besar" sizes="100vw" />

@@ -4,15 +4,14 @@ import Komik from './Komik.astro';
 import Hujan from './Hujan.astro';
 import { readFileSync } from 'node:fs';
 import { lapis } from '../data/layers';
-interface Props { ml?: number; mt?: number; mwid?: number; opx?: number; dx?: number; zmark?: { x: number; y: number; layer?: string; sw: number; sh: number }; op?: string; hujan?: { langit: number; riak?: [number, number][] }; nama: string; alt?: string; l: number; t: number; pw: number; kelas?: string; eager?: boolean; rot?: number; mw?: number; sizes?: string; d?: number }
-const { ml = 0, mt = 0, mwid = 100, opx = 0.5, dx = 0, zmark, op = '50% 50%', hujan, nama, alt = '', l, t, pw, kelas = '', eager, rot = 0, mw = 100, sizes, d = 0 } = Astro.props;
+interface Props { ml?: number; mt?: number; mwid?: number; opx?: number; dx?: number; op?: string; hujan?: { langit: number; riak?: [number, number][] }; nama: string; alt?: string; l: number; t: number; pw: number; kelas?: string; eager?: boolean; rot?: number; mw?: number; sizes?: string; d?: number }
+const { ml = 0, mt = 0, mwid = 100, opx = 0.5, dx = 0, op = '50% 50%', hujan, nama, alt = '', l, t, pw, kelas = '', eager, rot = 0, mw = 100, sizes, d = 0 } = Astro.props;
 const def = lapis[nama];
 if (!def) throw new Error(`Lapisan tidak ada: ${nama}`);
 const { w, h } = def;
 const inl = (n: string): string => readFileSync(`${process.cwd()}/src/assets/komik/svg/${n}.svg`, 'utf8').replace(/ width="\d+" height="\d+"/, ' preserveAspectRatio="xMidYMid slice" class="gbr" aria-hidden="true"');
 ---
 <div class="pos drift" data-d={d} data-dx={dx} style={`--l:${l};--t:${t};--w:${pw};--ml:${ml};--mt:${mt};--mwid:${mwid};--opx:${opx}`}>
-  {zmark && !zmark.layer && <i class="zmark" data-sw={zmark.sw} data-sh={zmark.sh} style={`left:${zmark.x}%;top:${zmark.y}%`}></i>}
   <div class={`panel-k ${kelas}`} role="img" aria-label={alt} style={`--ar:${w}/${h};--rot:${rot}deg;--op:${op}`}>
     <div class="isi"><div class="cam">
       {def.l.map((a, i) => {
@@ -20,7 +19,6 @@ const inl = (n: string): string => readFileSync(`${process.cwd()}/src/assets/kom
         return (
         <div class={`ly${a.m === 0 ? ' tanpa-hp' : ''}${ap ? ' amb' : ''}`} data-d={a.d} data-x={a.x ?? 0} data-grab={a.grab ?? 0} data-pz={a.pz ?? 0} data-lamp={a.lamp ?? 0} data-rise={a.rise ?? 0} style={`--i:${i};--k:${a.d >= 0 ? 1 : -1}${ap ? `;--ax:${a.ax ?? 0}px;--rt:${a.rot ?? 0}deg;--pu:${((a.pulse ?? 0) + (a.fl ?? 0) * 0.05).toFixed(3)};--ap:${ap}s` : ''}${a.org ? `;transform-origin:${a.org}` : ''}`}>
           {a.inline ? <Fragment set:html={inl(`${nama}-${a.n}`)} /> : <Komik nama={`${nama}-${a.n}`} eager={eager} blend={false} sizes={sizes} quality={22} />}
-          {zmark && zmark.layer === a.n && <i class="zmark" data-sw={zmark.sw} data-sh={zmark.sh} style={`left:${zmark.x}%;top:${zmark.y}%`}></i>}
         </div>
         );
       })}
