@@ -9,6 +9,7 @@ const b = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? `${
 const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: Number(process.env.DPR ?? 3), isMobile: !process.env.DESK, hasTouch: !process.env.DESK });
 const page = await ctx.newPage();
 if (process.env.INJECT) await page.addInitScript((css) => { document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = css; document.head.append(st); }); }, readFileSync(process.env.INJECT, 'utf8'));
+if (process.env.INJECTJS) await page.addInitScript(readFileSync(process.env.INJECTJS, 'utf8'));
 await page.goto((process.env.BASE ?? 'http://127.0.0.1:8080') + '/', { waitUntil: 'networkidle' });
 const cdp = await ctx.newCDPSession(page);
 await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
@@ -27,7 +28,7 @@ const acc = new Map();
 for (let r = 0; r < reps; r++) {
   await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(600);
   let y0 = 0, y1 = total;
-  if (sel) { [y0, y1] = await page.$eval(sel, (e, hh) => [Math.max(0, e.offsetTop - hh * 0.3), e.offsetTop + e.offsetHeight], h); await page.evaluate((y) => scrollTo(0, y), y0); await page.waitForTimeout(500); }
+  if (sel) { [y0, y1] = await page.$eval(sel, (e, hh) => [Math.max(0, e.offsetTop - hh * 0.3), e.offsetTop + e.offsetHeight], h); for (let y = 0; y < y0; y += 120) { await page.mouse.wheel(0, 120); await page.waitForTimeout(6); } await page.waitForTimeout(800); }
   await page.evaluate(() => { window.__f.length = 0; });
   for (let y = y0; y < y1; y += step) { await page.mouse.wheel(0, step); await page.waitForTimeout(16); }
   await page.waitForTimeout(400);

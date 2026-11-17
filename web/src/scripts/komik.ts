@@ -156,6 +156,8 @@ function frame(now: number): void {
     delta += Math.abs(zp - q.zs);
     q.zs += (zp - q.zs) * k;
     const nm = q.a.el.className.match(/a(\d)/)?.[1] ?? '0';
+    const zoom = q.zs > 0.04;
+    if (zoom !== q.a.el.classList.contains('zoom')) q.a.el.classList.toggle('zoom', zoom);
     trig('z' + nm, q.zs > 0.06, q.zs < 0.02, nm === '1' ? ['phone', 'whoosh'] : nm === '3' ? ['glitch', 'whoosh'] : ['whoosh']);
     trig('i' + nm, q.zs > 0.7, q.zs < 0.55, nm === '2' ? [] : ['whoosh']);
     const z = clamp(q.zs / q.zend);
@@ -178,7 +180,13 @@ const wake = (): void => {
 if (!reduce) {
   root.classList.add('gerak');
   ukur();
-  addEventListener('resize', ukur);
+  // resize: tunda 150 ms, abaikan perubahan tinggi saja < 120 px (bilah alamat HP naik turun)
+  let rw = innerWidth, rh = innerHeight, rt = 0;
+  addEventListener('resize', () => {
+    if (innerWidth === rw && Math.abs(innerHeight - rh) < 120) return;
+    clearTimeout(rt);
+    rt = window.setTimeout(() => { rw = innerWidth; rh = innerHeight; ukur(); wake(); }, 150);
+  });
   addEventListener('load', ukur);
   const io = new IntersectionObserver((es) => {
     for (const e of es) {
@@ -188,6 +196,15 @@ if (!reduce) {
     wake();
   }, { rootMargin: '15% 0px 15% 0px' });
   for (const a of adegan) io.observe(a.el);
+  // gambar adegan berikutnya dimuat + didekode sebelum tiba (tanpa kedip saat masuk)
+  const near = new IntersectionObserver((es) => {
+    for (const e of es) {
+      if (!e.isIntersecting) continue;
+      near.unobserve(e.target);
+      for (const im of e.target.querySelectorAll<HTMLImageElement>('img')) { im.decode().catch(() => {}); }
+    }
+  }, { rootMargin: '150% 0px 150% 0px' });
+  for (const a of adegan) near.observe(a.el);
   const hero = document.querySelector('.pembuka');
   const latar = document.querySelector<HTMLElement>('.latar');
   if (hero) new IntersectionObserver((es) => root.classList.toggle('diam', !es[0]?.isIntersecting)).observe(hero);
