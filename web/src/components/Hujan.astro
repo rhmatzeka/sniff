@@ -11,7 +11,7 @@ const bawah = 100 - langit;
   {riak.length > 0 && (
     <div class="rip">
       {riak.map(([x, y], i) => (
-        <i style={`left:${((x / w) * 100).toFixed(2)}%;top:${((y / h) * 100).toFixed(2)}%;animation-delay:${(i * 0.37).toFixed(2)}s`}></i>
+        <svg viewBox="0 0 96 30" style={`left:${((x / w) * 100).toFixed(2)}%;top:${((y / h) * 100).toFixed(2)}%;animation-delay:${(i * 0.37).toFixed(2)}s;--dl:${(i * 0.37).toFixed(2)}s`}><ellipse cx="48" cy="15" rx="46.5" ry="13.5" /></svg>
       ))}
     </div>
   )}
