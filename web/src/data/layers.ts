@@ -10,8 +10,8 @@ export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
     { n: 'fx', d: 1.8, x: 1.7, fl: 0.18, fper: 1.3, m: 0 },
   ] },
   'p1-inset-hp': { w: 1200, h: 900, l: [
-    { n: 'bg', d: 0, inline: 1 },
-    { n: 'fx', d: 0.2, x: 0.4, fl: 0.4, fper: 2.2, inline: 1 },
+    { n: 'bg', d: 0 },
+    { n: 'fx', d: 0.2, x: 0.4, fl: 0.4, fper: 2.2 },
     { n: 'fig', d: 0.7, x: 1.2, pulse: 0.012, per: 3.2, inline: 1 },
   ] },
   'p2-detektif': { w: 1600, h: 900, l: [

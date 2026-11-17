@@ -85,7 +85,7 @@ summary.tombol-pelan::-webkit-details-marker{display:none}
 .pos:has(>.inset){margin-top:.2rem;margin-right:.4rem}
 .panel-k{position:relative;width:100%}
 .cam{position:absolute;inset:0;transform-origin:50% 50%}
-.ly{position:absolute;inset:-5%;transform-origin:50% 50%;backface-visibility:hidden}
+.ly{position:absolute;inset:-3%;transform-origin:50% 50%}
 .ly .gbr-p,.ly .gbr{display:block;width:100%;height:100%}
 .ly .gbr{object-fit:cover;object-position:var(--op,50% 50%)}
 .panel-k .isi{aspect-ratio:4/5;background:var(--kertas);overflow:hidden;position:relative}
@@ -108,8 +108,10 @@ summary.tombol-pelan::-webkit-details-marker{display:none}
 .zwrap{position:relative}
 .zmark{position:absolute;width:0;height:0;pointer-events:none}
 .tinta-k{display:none}
-.tinta-k.rec{transform:translate3d(0,-140%,0)}
-.tinta-k.rec svg{transform:scaleY(-1)}
+.lip{display:none}
+.ly.amb>picture,.ly.amb>svg{animation:amb var(--ap) ease-in-out infinite alternate}
+.adegan:not(.akt) .ly.amb>*{animation-play-state:paused}
+@keyframes amb{from{transform:translate3d(calc(var(--ax) * -1),0,0) rotate(calc(var(--rt) * -1)) scale(calc(1 - var(--pu)))}to{transform:translate3d(var(--ax),0,0) rotate(var(--rt)) scale(calc(1 + var(--pu)))}}
 .adegan[data-key] .kolase{transform-origin:50% 100%}
 .a4 .panel-k.besar .isi{-webkit-mask-image:var(--splotch);mask-image:var(--splotch);-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:50% 50%;mask-position:50% 50%;-webkit-mask-size:calc(var(--ms,400) * 1%) auto;mask-size:calc(var(--ms,400) * 1%) auto}
 .kabut{transform-origin:50% 100%}
@@ -143,16 +145,19 @@ summary.tombol-pelan::-webkit-details-marker{display:none}
 @keyframes hanyut{from{transform:translateX(-3%) scale(1.06)}to{transform:translateX(3%) scale(1.06)}}
 .hujan{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:2}
 .hz{position:absolute;left:0;right:0;overflow:hidden}
-.hz .r{position:absolute;left:0;right:0;top:-640px;height:calc(100% + 640px);background-repeat:repeat;background-size:136px 640px;animation:hujan 1.6s linear infinite;will-change:transform}
+.hz .r{position:absolute;left:0;right:0;top:-640px;height:calc(100% + 640px);background-repeat:repeat;background-size:136px 640px;animation:hujan 1s linear infinite;will-change:transform}
 .hz .r2{animation-duration:.85s}
-.rl.r1{background-image:var(--hl1)}.rl.r2{background-image:var(--hl2)}.rt.r1{background-image:var(--ht1)}.rt.r2{background-image:var(--ht2)}
+.rl.r1{background-image:var(--hl1)}.rt.r1{background-image:var(--ht1)}
 .hujan svg{position:absolute;inset:0;width:100%;height:100%}
 .adegan:not(.akt) .hz .r{animation-play-state:paused;will-change:auto}
 @keyframes hujan{to{transform:translate3d(-136px,640px,0)}}
 @media(max-width:899.98px){.tanpa-hp{display:none}.tetes{display:block}}
 @media(min-width:900px){
-  .zpin{height:400svh}
-  .rec .zpin{height:230svh}
+  .zpin{height:300svh}
+  .dwell .zpin{height:230svh}
+  .zs:not(.dwell) .zpin{margin-bottom:-14svh}
+  .lip{display:block;position:absolute;left:0;right:0;top:100%;height:30svh;overflow:hidden;z-index:30;pointer-events:none;margin-top:-1px}
+  .lip svg{position:absolute;left:0;top:-77svh;width:100%;height:130svh;transform:scaleY(-1)}
   .zstick{position:sticky;top:0;height:100svh;overflow:clip;display:grid;place-items:start center}
   .zwrap{width:100%}
   .tinta-k{display:block;position:absolute;left:0;right:0;bottom:0;height:130svh;transform:translate3d(0,100%,0);pointer-events:none;z-index:20}

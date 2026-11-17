@@ -6,8 +6,8 @@ const { w, h, langit, riak = [] } = Astro.props;
 const bawah = 100 - langit;
 ---
 <div class="hujan" aria-hidden="true">
-  <div class="hz" style={`top:0;height:${langit}%`}><i class="r r1 rl"></i><i class="r r2 rl"></i></div>
-  {bawah > 0 && <div class="hz" style={`top:${langit}%;height:${bawah}%`}><i class="r r1 rt"></i><i class="r r2 rt"></i></div>}
+  <div class="hz" style={`top:0;height:${langit}%`}><i class="r r1 rl"></i></div>
+  {bawah > 0 && <div class="hz" style={`top:${langit}%;height:${bawah}%`}><i class="r r1 rt"></i></div>}
   {riak.length > 0 && (
     <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
       {riak.map(([x, y], i) => (
