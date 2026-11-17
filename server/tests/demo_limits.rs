@@ -1,6 +1,7 @@
 use axum::body::Body;
+use axum::extract::ConnectInfo;
 use axum::http::{Request, StatusCode};
-use cek_agent::demo::server::demo_router_with_limit;
+use cek_agent::demo::server::{demo_router_with_caps, demo_router_with_limit};
 use cek_agent::demo::{Drainer, LogDrainer};
 use std::sync::Arc;
 use std::time::Duration;
@@ -142,4 +143,64 @@ async fn chat_page_is_not_rate_limited() {
             .unwrap();
         assert_eq!(r.status(), StatusCode::OK);
     }
+}
+
+fn post_from(peer: &str, spoof: &str) -> Request<Body> {
+    let mut r = post(Some(spoof), "cf-connecting-ip", small());
+    let addr: std::net::SocketAddr = format!("{peer}:5555").parse().unwrap();
+    r.extensions_mut().insert(ConnectInfo(addr));
+    r
+}
+
+#[tokio::test]
+async fn spoofed_header_from_non_loopback_peer_is_ignored() {
+    let app = app(1);
+    let a = app
+        .clone()
+        .oneshot(post_from("8.8.8.8", "a"))
+        .await
+        .unwrap();
+    let b = app.oneshot(post_from("8.8.8.8", "b")).await.unwrap();
+    assert_eq!(a.status(), StatusCode::OK);
+    assert_eq!(b.status(), StatusCode::TOO_MANY_REQUESTS);
+}
+
+#[tokio::test]
+async fn loopback_peer_header_is_trusted() {
+    let app = app(1);
+    let a = app
+        .clone()
+        .oneshot(post_from("127.0.0.1", "a"))
+        .await
+        .unwrap();
+    let b = app.oneshot(post_from("127.0.0.1", "b")).await.unwrap();
+    assert_eq!(a.status(), StatusCode::OK);
+    assert_eq!(b.status(), StatusCode::OK);
+}
+
+#[tokio::test]
+async fn tracked_keys_are_capped_under_rotation() {
+    let app = demo_router_with_caps(
+        Arc::new(LogDrainer) as Arc<dyn Drainer>,
+        None,
+        5,
+        Duration::from_secs(600),
+        3,
+    );
+    let mut ok = 0;
+    for i in 0..10 {
+        let r = app
+            .clone()
+            .oneshot(post(
+                Some(&format!("10.0.0.{i}")),
+                "cf-connecting-ip",
+                small(),
+            ))
+            .await
+            .unwrap();
+        if r.status() == StatusCode::OK {
+            ok += 1;
+        }
+    }
+    assert_eq!(ok, 3, "hanya 3 IP baru yang dilacak, sisanya 429");
 }

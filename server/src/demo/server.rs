@@ -16,25 +16,58 @@ const DEFAULT_MAX: usize = 20;
 const DEFAULT_WINDOW: Duration = Duration::from_secs(600);
 /// Batas isi permintaan demo.
 const BODY_LIMIT: usize = 4096;
-/// Di atas ini, entri IP yang sudah kedaluwarsa dibersihkan supaya memori tidak membengkak.
-const SWEEP_AT: usize = 10_000;
+/// Batas keras jumlah IP yang dilacak; penuh dan tak ada yang kedaluwarsa berarti ditolak.
+const MAX_KEYS: usize = 50_000;
+/// Panjang maks kunci IP (header bisa berisi sampah).
+const KEY_LEN: usize = 64;
+/// Pembersihan entri kedaluwarsa paling sering sekali per interval ini.
+const SWEEP_EVERY: Duration = Duration::from_secs(30);
+
+struct Hits {
+    map: HashMap<String, VecDeque<Instant>>,
+    last_sweep: Instant,
+}
 
 /// Pembatas laju jendela geser per IP (di memori).
 struct RateLimiter {
     max: usize,
     window: Duration,
-    hits: Mutex<HashMap<String, VecDeque<Instant>>>,
+    max_keys: usize,
+    hits: Mutex<Hits>,
 }
 
 impl RateLimiter {
+    fn new(max: usize, window: Duration, max_keys: usize) -> Self {
+        Self {
+            max,
+            window,
+            max_keys,
+            hits: Mutex::new(Hits {
+                map: HashMap::new(),
+                last_sweep: Instant::now(),
+            }),
+        }
+    }
+
     fn allow(&self, key: &str) -> bool {
         let now = Instant::now();
-        let mut hits = self.hits.lock().unwrap_or_else(|e| e.into_inner());
-        if hits.len() > SWEEP_AT {
-            let window = self.window;
-            hits.retain(|_, q| q.back().is_some_and(|t| now.duration_since(*t) < window));
+        let mut g = self.hits.lock().unwrap_or_else(|e| e.into_inner());
+        let window = self.window;
+        let sweep = |g: &mut Hits| {
+            g.map
+                .retain(|_, q| q.back().is_some_and(|t| now.duration_since(*t) < window));
+            g.last_sweep = now;
+        };
+        if g.map.len() >= self.max_keys
+            && !g.map.contains_key(key)
+            && now.duration_since(g.last_sweep) >= SWEEP_EVERY
+        {
+            sweep(&mut g);
         }
-        let q = hits.entry(key.to_string()).or_default();
+        if g.map.len() >= self.max_keys && !g.map.contains_key(key) {
+            return false;
+        }
+        let q = g.map.entry(key.to_string()).or_default();
         while q
             .front()
             .is_some_and(|t| now.duration_since(*t) >= self.window)
@@ -49,8 +82,15 @@ impl RateLimiter {
     }
 }
 
-/// IP klien: `cf-connecting-ip`, lalu hop pertama `x-forwarded-for`, lalu alamat peer.
+/// IP klien. Header `cf-connecting-ip` / `x-forwarded-for` hanya dipercaya kalau peer TCP
+/// adalah loopback (tunnel/Caddy di host yang sama); selain itu pakai IP peer.
 fn client_key(req: &Request) -> String {
+    let peer = req
+        .extensions()
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|c| c.0.ip());
+    // Tanpa info peer (mis. tes in-process) diperlakukan seperti loopback.
+    let trusted = peer.is_none_or(|ip| ip.is_loopback());
     let h = req.headers();
     let from_header = |name: &str| {
         h.get(name)
@@ -59,14 +99,15 @@ fn client_key(req: &Request) -> String {
             .map(|v| v.trim().to_string())
             .filter(|v| !v.is_empty())
     };
-    from_header("cf-connecting-ip")
-        .or_else(|| from_header("x-forwarded-for"))
-        .or_else(|| {
-            req.extensions()
-                .get::<ConnectInfo<SocketAddr>>()
-                .map(|c| c.0.ip().to_string())
-        })
-        .unwrap_or_else(|| "unknown".into())
+    let key = if trusted {
+        from_header("cf-connecting-ip")
+            .or_else(|| from_header("x-forwarded-for"))
+            .or_else(|| peer.map(|ip| ip.to_string()))
+    } else {
+        peer.map(|ip| ip.to_string())
+    }
+    .unwrap_or_else(|| "unknown".into());
+    key.chars().take(KEY_LEN).collect()
 }
 
 async fn limit(State(rl): State<Arc<RateLimiter>>, req: Request, next: Next) -> Response {
@@ -135,11 +176,18 @@ pub fn demo_router_with_limit(
     max: usize,
     window: Duration,
 ) -> Router {
-    let rl = Arc::new(RateLimiter {
-        max,
-        window,
-        hits: Mutex::new(HashMap::new()),
-    });
+    demo_router_with_caps(penipu_drainer, llm, max, window, MAX_KEYS)
+}
+
+/// Seperti `demo_router_with_limit`, dengan batas jumlah IP yang dilacak.
+pub fn demo_router_with_caps(
+    penipu_drainer: Arc<dyn Drainer>,
+    llm: Option<Arc<dyn Llm>>,
+    max: usize,
+    window: Duration,
+    max_keys: usize,
+) -> Router {
+    let rl = Arc::new(RateLimiter::new(max, window, max_keys));
     let agents = Agents {
         jujur: Arc::new(Jujur),
         penipu: Arc::new(Penipu::new(penipu_drainer)),

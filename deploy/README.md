@@ -25,7 +25,7 @@ User, direktori, dan unit dibuat otomatis oleh `scripts/deploy-srv.sh`. Yang man
 
 ```
 ssh srv
-install -m 600 /dev/null /opt/cek-agent/.env
+install -o cekagent -g cekagent -m 600 /dev/null /opt/cek-agent/.env
 nano /opt/cek-agent/.env      # isi dari daftar di bawah
 ```
 
@@ -49,6 +49,7 @@ Isi `.env` (mulai dari `server/.env.example`). Jangan tempel nilai rahasia di ch
 | `MIDTRANS_SERVER_KEY` | Server key Midtrans sandbox (QRIS audit mendalam). |
 | `AUDIT_PRICE_IDR` | Harga audit mendalam, bawaan 149000. |
 | `CHROME_PATH` | Opsional, path Chrome kalau bukan lokasi standar. |
+| `BIND_ADDR` | Alamat bind serve dan demo, bawaan `127.0.0.1`. Biarkan. |
 | `AUDIT_PAUSE_MS`, `ALLOW_PRIVATE_TARGETS` | Opsional. Jangan set `ALLOW_PRIVATE_TARGETS=1` di produksi. |
 
 Perhatikan: unit `cek-agent` jalan sebagai `cekagent` dan Chrome dijalankan olehnya (sandbox Chrome aktif). Kalau Chrome gagal start karena user namespace tidak diizinkan di container, buat skrip pembungkus yang menambah `--no-sandbox`, arahkan `CHROME_PATH` ke sana, dan catat itu sebagai kompromi.
@@ -78,7 +79,7 @@ scripts/deploy-srv.sh             # build, kirim, restart
 scripts/deploy-srv.sh --skip-build  # pakai build terakhir
 ```
 
-Skrip ini aman dijalankan berulang: tidak pernah menimpa `/opt/cek-agent/.env` atau `data/`, dan mencetak peringatan kalau `.env` belum ada. Variabel `DEPLOY_HOST` mengganti nama host SSH (bawaan `srv`).
+Skrip ini aman dijalankan berulang: tidak pernah menimpa isi `/opt/cek-agent/.env` atau `data/`. Kalau `.env` ada, pemiliknya dipaksa `cekagent:cekagent` mode 600. Kalau belum ada, file tetap dipasang tetapi layanan tidak diaktifkan atau direstart, skrip memberi peringatan dan keluar dengan kode 1. Unit juga dibatasi 5 kali start per 5 menit, jadi token yang kosong tidak membuat loop tanpa henti. Variabel `DEPLOY_HOST` mengganti nama host SSH (bawaan `srv`).
 
 ### Cloudflare Tunnel
 
@@ -102,13 +103,17 @@ ssh srv systemctl status 'cek-agent*'
 
 ## Rollback
 
-Deploy menimpa biner `/opt/cek-agent/cek-agent`. Sebelum deploy yang berisiko, simpan salinan:
+Setiap deploy menyimpan biner sebelumnya sebagai `/opt/cek-agent/cek-agent.prev`. Kembalikan:
 
 ```
-ssh srv 'cp /opt/cek-agent/cek-agent /opt/cek-agent/cek-agent.prev'
+ssh srv 'cp /opt/cek-agent/cek-agent.prev /opt/cek-agent/cek-agent && systemctl restart cek-agent cek-agent-bot cek-agent-demo cek-agent-demo-tg'
 ```
 
-Kembalikan: `ssh srv 'cp /opt/cek-agent/cek-agent.prev /opt/cek-agent/cek-agent && systemctl restart cek-agent cek-agent-bot cek-agent-demo cek-agent-demo-tg'`. Migrasi database hanya menambah, jadi biner lama biasanya tetap bisa jalan; untuk jaga-jaga, salin juga `data/cek-agent.db` sebelum deploy yang mengubah skema.
+Migrasi database hanya menambah, jadi biner lama biasanya tetap bisa jalan; sebelum deploy yang mengubah skema, salin juga `data/cek-agent.db`.
+
+## Jaringan
+
+`serve` dan `demo` mendengar di `BIND_ADDR` (bawaan `127.0.0.1`), jadi port 8080 dan 8790 tidak terbuka ke luar; hanya tunnel atau Caddy di host yang sama yang menjangkaunya. Jangan ubah ke `0.0.0.0` dan jangan buka port 8790 di firewall atau forward Incus. Pembatas laju demo hanya mempercayai header `cf-connecting-ip` / `x-forwarded-for` kalau koneksi datang dari loopback; dari alamat lain header diabaikan dan IP peer yang dipakai.
 
 ## Daftar verifikasi live
 

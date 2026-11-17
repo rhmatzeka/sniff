@@ -2,6 +2,8 @@
 Description=Cek Agent: demo bot penipu Telegram (demo-tg)
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -14,7 +16,7 @@ Environment=TG_SESSION_FILE=/opt/cek-agent/data/tg.session
 Environment=ENV_FILE=/opt/cek-agent/.env
 ExecStart=/opt/cek-agent/cek-agent demo-tg
 Restart=on-failure
-RestartSec=5
+RestartSec=10
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/opt/cek-agent/data

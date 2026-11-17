@@ -2,6 +2,8 @@
 Description=Cek Agent: demo agent HTTP (demo)
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -15,7 +17,7 @@ Environment=ENV_FILE=/opt/cek-agent/.env
 Environment=DEMO_PORT=8790
 ExecStart=/opt/cek-agent/cek-agent demo
 Restart=on-failure
-RestartSec=5
+RestartSec=10
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/opt/cek-agent/data

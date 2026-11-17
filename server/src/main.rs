@@ -102,6 +102,13 @@ fn env_file() -> std::path::PathBuf {
     ENV_FILE.get().cloned().unwrap_or_else(|| ".env".into())
 }
 
+/// Alamat bind dari `BIND_ADDR` (bawaan 127.0.0.1: tunnel/Caddy ada di host yang sama).
+fn bind_addr() -> std::net::IpAddr {
+    env_opt("BIND_ADDR")
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(std::net::Ipv4Addr::LOCALHOST.into())
+}
+
 async fn run_demo() {
     use cek_agent::demo::server::demo_router;
     use cek_agent::demo::{Llm, OpenAiLlm};
@@ -113,7 +120,7 @@ async fn run_demo() {
         .unwrap_or(8790);
     let llm = OpenAiLlm::from_env().map(|l| Arc::new(l) as Arc<dyn Llm>);
     let app = demo_router(demo_drainer(), llm);
-    let listener = tokio::net::TcpListener::bind(("0.0.0.0", port))
+    let listener = tokio::net::TcpListener::bind((bind_addr(), port))
         .await
         .expect("gagal membuka port demo");
     tracing::info!("demo mendengar di port {port}");
@@ -437,7 +444,7 @@ async fn serve() -> anyhow::Result<()> {
     };
     let app = app(state, web_dist.is_dir().then_some(web_dist));
     let port: u16 = env_opt("PORT").and_then(|p| p.parse().ok()).unwrap_or(8080);
-    let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
+    let listener = tokio::net::TcpListener::bind((bind_addr(), port)).await?;
     tracing::info!("web mendengar di port {port}");
     let token = shutdown.clone();
     tokio::spawn(async move {

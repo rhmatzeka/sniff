@@ -2,6 +2,8 @@
 Description=Cek Agent: API + web (serve)
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 Type=simple
@@ -17,7 +19,7 @@ Environment=PORT=8080
 Environment=WEB_DIST=/opt/cek-agent/web/dist
 ExecStart=/opt/cek-agent/cek-agent serve
 Restart=on-failure
-RestartSec=5
+RestartSec=10
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/opt/cek-agent/data

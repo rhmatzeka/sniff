@@ -53,19 +53,30 @@ run rsync -az --delete web/dist/ "$HOST:$DEST/web/dist/"
 run rsync -az deploy/cek-agent.service deploy/cek-agent-bot.service \
   deploy/cek-agent-demo.service deploy/cek-agent-demo-tg.service "$HOST:/etc/systemd/system/"
 
-echo "== pasang biner, aktifkan dan restart layanan =="
-remote "chmod 755 $DEST/cek-agent.new && mv -f $DEST/cek-agent.new $DEST/cek-agent && chown -R root:root $DEST/cek-agent $DEST/web && \
-systemctl daemon-reload && systemctl enable ${UNITS[*]} && systemctl restart ${UNITS[*]}"
-
 echo "== cek .env =="
+HAS_ENV=1
 if [ "$DRY" = 1 ]; then
   echo "[dry-run] ssh $HOST test -f $DEST/.env"
-elif ssh "$HOST" "test -f $DEST/.env"; then
-  echo ".env sudah ada (tidak diubah)."
-else
-  echo "PERHATIAN: $DEST/.env belum ada di $HOST. Buat dulu (lihat deploy/README.md), lalu:" >&2
-  echo "  ssh $HOST systemctl restart ${UNITS[*]}" >&2
+elif ! ssh "$HOST" "test -f $DEST/.env"; then
+  HAS_ENV=0
 fi
+
+echo "== pasang biner (biner lama disimpan sebagai cek-agent.prev) =="
+remote "chmod 755 $DEST/cek-agent.new && { [ ! -f $DEST/cek-agent ] || cp -p $DEST/cek-agent $DEST/cek-agent.prev; } && \
+mv -f $DEST/cek-agent.new $DEST/cek-agent && chown -R root:root $DEST/cek-agent $DEST/cek-agent.prev $DEST/web 2>/dev/null; \
+systemctl daemon-reload"
+
+if [ "$HAS_ENV" = 0 ]; then
+  echo "PERHATIAN: $DEST/.env belum ada di $HOST, layanan TIDAK diaktifkan/direstart." >&2
+  echo "Buat dulu (lihat deploy/README.md, bagian setup pertama), lalu jalankan skrip ini lagi." >&2
+  exit 1
+fi
+
+echo "== izin .env (cekagent, 600) =="
+remote "chown cekagent:cekagent $DEST/.env && chmod 600 $DEST/.env"
+
+echo "== aktifkan dan restart layanan =="
+remote "systemctl enable ${UNITS[*]} && systemctl restart ${UNITS[*]}"
 
 echo "== status =="
 remote "systemctl --no-pager is-active ${UNITS[*]} || true"
