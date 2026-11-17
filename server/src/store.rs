@@ -127,6 +127,39 @@ impl OwnerRow {
     }
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct Order {
+    pub order_id: String,
+    pub target_id: String,
+    pub amount_idr: u64,
+    pub redirect_url: String,
+    pub created_at: DateTime<Utc>,
+    pub paid_at: Option<DateTime<Utc>>,
+}
+
+#[derive(FromRow)]
+struct OrderRow {
+    order_id: String,
+    target_id: String,
+    amount_idr: i64,
+    redirect_url: String,
+    created_at: String,
+    paid_at: Option<String>,
+}
+
+impl OrderRow {
+    fn into_order(self) -> Result<Order> {
+        Ok(Order {
+            order_id: self.order_id,
+            target_id: self.target_id,
+            amount_idr: u64::try_from(self.amount_idr)?,
+            redirect_url: self.redirect_url,
+            created_at: parse_ts(&self.created_at)?,
+            paid_at: self.paid_at.as_deref().map(parse_ts).transpose()?,
+        })
+    }
+}
+
 #[derive(Default, Clone, Debug)]
 pub struct JobPatch {
     pub status: Option<JobStatus>,
@@ -515,27 +548,91 @@ impl Store {
         Ok(())
     }
 
-    /// Catat nomor pesanan terbaru; hanya satu pesanan yang belum lunas per target.
-    pub async fn set_owner_order(&self, target_id: &str, order_id: &str) -> Result<()> {
-        sqlx::query("UPDATE owners SET order_id = ? WHERE target_id = ? AND paid_at IS NULL")
-            .bind(order_id)
-            .bind(target_id)
-            .execute(&self.pool)
-            .await?;
+    /// Pesanan belum lunas milik target yang masih segar (dipakai ulang supaya klik ganda
+    /// tidak membuat tagihan baru). Nominal harus sama dengan harga sekarang.
+    pub async fn reusable_order(
+        &self,
+        target_id: &str,
+        amount_idr: u64,
+        since: DateTime<Utc>,
+    ) -> Result<Option<Order>> {
+        let row: Option<OrderRow> = sqlx::query_as(
+            "SELECT order_id, target_id, amount_idr, redirect_url, created_at, paid_at FROM orders \
+             WHERE target_id = ? AND paid_at IS NULL AND amount_idr = ? AND created_at >= ? \
+             ORDER BY created_at DESC, rowid DESC LIMIT 1",
+        )
+        .bind(target_id)
+        .bind(i64::try_from(amount_idr)?)
+        .bind(ts(since))
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(OrderRow::into_order).transpose()
+    }
+
+    pub async fn save_order(
+        &self,
+        order_id: &str,
+        target_id: &str,
+        amount_idr: u64,
+        redirect_url: &str,
+        now: DateTime<Utc>,
+    ) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO orders (order_id, target_id, amount_idr, redirect_url, created_at) \
+             VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(order_id)
+        .bind(target_id)
+        .bind(i64::try_from(amount_idr)?)
+        .bind(redirect_url)
+        .bind(ts(now))
+        .execute(&self.pool)
+        .await?;
         Ok(())
     }
 
-    /// Tandai pesanan lunas dan buat tepat satu job `deep` (satu transaksi). `None` kalau
-    /// pesanan tidak dikenal atau sudah pernah diproses. Melewati jeda 24 jam dan batas pemohon.
-    pub async fn settle_order(&self, order_id: &str, now: DateTime<Utc>) -> Result<Option<Job>> {
+    /// Pesanan terbaru milik target.
+    pub async fn latest_order(&self, target_id: &str) -> Result<Option<Order>> {
+        let row: Option<OrderRow> = sqlx::query_as(
+            "SELECT order_id, target_id, amount_idr, redirect_url, created_at, paid_at FROM orders \
+             WHERE target_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+        )
+        .bind(target_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        row.map(OrderRow::into_order).transpose()
+    }
+
+    /// Tandai pesanan lunas dan buat tepat satu job `deep` (satu transaksi). Pesanan apa pun yang
+    /// pernah diterbitkan untuk target boleh dilunasi; nominal dicocokkan dengan nominal pesanan
+    /// itu sendiri. `None` kalau pesanan tidak dikenal, nominal beda, atau sudah diproses.
+    /// Melewati jeda 24 jam dan batas pemohon.
+    pub async fn settle_order(
+        &self,
+        order_id: &str,
+        amount_idr: u64,
+        now: DateTime<Utc>,
+    ) -> Result<Option<Job>> {
         let now = parse_ts(&ts(now))?;
         let mut tx = self.pool.begin().await?;
-        let target: Option<String> = sqlx::query_scalar(
-            "UPDATE owners SET paid_at = ? WHERE order_id = ? AND paid_at IS NULL \
-             AND verified_at IS NOT NULL RETURNING target",
+        let target_id: Option<String> = sqlx::query_scalar(
+            "UPDATE orders SET paid_at = ? WHERE order_id = ? AND paid_at IS NULL \
+             AND amount_idr = ? RETURNING target_id",
         )
         .bind(ts(now))
         .bind(order_id)
+        .bind(i64::try_from(amount_idr)?)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some(target_id) = target_id else {
+            return Ok(None);
+        };
+        let target: Option<String> = sqlx::query_scalar(
+            "UPDATE owners SET paid_at = COALESCE(paid_at, ?) WHERE target_id = ? \
+             AND verified_at IS NOT NULL RETURNING target",
+        )
+        .bind(ts(now))
+        .bind(&target_id)
         .fetch_optional(&mut *tx)
         .await?;
         let Some(target) = target else {
@@ -568,6 +665,39 @@ impl Store {
             created_at: now,
             deep: true,
         }))
+    }
+
+    /// Batas laju: catat satu kejadian untuk `scope` dan kembalikan `true` kalau masih di bawah
+    /// `limit` dalam `window` terakhir; kejadian yang ditolak tidak dicatat.
+    pub async fn rate_hit(
+        &self,
+        scope: &str,
+        limit: u32,
+        window: chrono::Duration,
+        now: DateTime<Utc>,
+    ) -> Result<bool> {
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("DELETE FROM rate_events WHERE created_at < ?")
+            .bind(ts(now - chrono::Duration::days(2)))
+            .execute(&mut *tx)
+            .await?;
+        let n: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*) FROM rate_events WHERE scope = ? AND created_at > ?",
+        )
+        .bind(scope)
+        .bind(ts(now - window))
+        .fetch_one(&mut *tx)
+        .await?;
+        if n >= i64::from(limit) {
+            return Ok(false);
+        }
+        sqlx::query("INSERT INTO rate_events (scope, created_at) VALUES (?, ?)")
+            .bind(scope)
+            .bind(ts(now))
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        Ok(true)
     }
 
     /// Lencana hanya untuk rapor dari job `deep` yang dibuat setelah pemilik terverifikasi dan lunas.

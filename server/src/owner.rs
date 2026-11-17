@@ -29,6 +29,8 @@ pub struct OwnerCfg {
     pub allow_private: bool,
     /// Baca bio bot Telegram; None kalau Telegram belum dikonfigurasi.
     pub tg_about: Option<TgAbout>,
+    /// Jeda minimal antar percobaan verifikasi untuk satu target.
+    pub verify_cooldown: std::time::Duration,
 }
 
 impl OwnerCfg {
@@ -40,6 +42,7 @@ impl OwnerCfg {
             client: crate::connectors::select::default_client(),
             allow_private: false,
             tg_about: None,
+            verify_cooldown: std::time::Duration::from_secs(30),
         }
     }
 }
