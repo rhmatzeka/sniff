@@ -34,7 +34,6 @@ export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
     { n: 'fig', d: 0.8, x: 1.1, ax: 6, per: 3 },
     { n: 'wing', d: 0.8, x: 1.1, ax: 6, per: 3, rot: 9, rper: 0.55, org: '33% 48%' },
     { n: 'claw', d: 1.5, x: 1.6, ax: 10, per: 3.4 },
-    { n: 'fx', d: 2, x: 2, fl: 0.15, fper: 1.4, m: 0 },
   ] },
   'p5-potret': { w: 900, h: 1200, l: [
     { n: 'bg', d: 0 },

@@ -1,6 +1,6 @@
 ---
 // Kotak narasi: bingkai tinta, teks kapital kecil. Kata di <em> jadi merah.
-interface Props { l: number; t: number; pw: number; t0: number; mw?: number; rot?: number; d?: number }
-const { l, t, pw, t0, mw = 100, rot = 0, d = 0.3 } = Astro.props;
+interface Props { l: number; t: number; pw: number; mw?: number; rot?: number; d?: number }
+const { l, t, pw, mw = 100, rot = 0, d = 0.3 } = Astro.props;
 ---
-<div class="pos drift" data-d={d} style={`--l:${l};--t:${t};--w:${pw};--mw:${mw}%`}><p class="pop narasi" data-t={t0} style={`--rot:${rot}deg`}><span><slot /></span></p></div>
+<div class="pos drift" data-d={d} style={`--l:${l};--t:${t};--w:${pw};--mw:${mw}%`}><p class="narasi" style={`--rot:${rot}deg`}><span><slot /></span></p></div>

@@ -64,16 +64,3 @@ btn?.addEventListener('click', () => set(!on));
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && on) set(false);
 });
-addEventListener('cek:stempel', () => {
-  if (!ctx || !on) return;
-  const t = ctx.currentTime + 0.02;
-  const o = ctx.createOscillator();
-  const g = ctx.createGain();
-  o.frequency.setValueAtTime(150, t);
-  o.frequency.exponentialRampToValueAtTime(36, t + 0.6);
-  g.gain.setValueAtTime(0.7, t);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-  o.connect(g).connect(master);
-  o.start(t);
-  o.stop(t + 0.65);
-});
