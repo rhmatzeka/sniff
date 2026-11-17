@@ -108,7 +108,7 @@ export function p2inset() {
   return svgv('320 372 360 270', 1200, 900, P('M300 300H760V680H300Z', '#fff') + '<!--L:fig-->' + bust('i'));
 }
 
-export function p2() {
+function p2old() {
   seed(31);
   let o = P('M0 0H900V1200H0Z', '#fff');
   o += P('M0 0H900V760H0Z', CHAR);
@@ -177,19 +177,27 @@ export function p2() {
 }
 
 export function p5() {
-  seed(7);
-  let o = '';
-  const fr = [[250, 520], [790, 520], [790, 1140], [250, 1140]];
-  o += P(shape(fr, { sharp: true, step: 60 }), '#e6e3dc');
-  o += P(shape(cloudPts(560, 600, 150, 45, 4, 8), { sharp: true }), '#f6f4ef');
-  o += P(shape(cloudPts(380, 1000, 170, 50, 2, 8), { sharp: true }), '#f6f4ef');
-  o += P(ink(fr, { w: 10, closed: true, sharp: true, step: 40, sd: 4 }), INK, ' fill-rule="evenodd"');
+  seed(9);
+  const RED2 = '#9E1B1B';
+  let o = P('M0 0H1600V900H0Z', RED2);
+  o += P('M0 0H1600V300H0Z', 'url(#hv)', ' opacity=".35"');
+  o += P('M0 600H1600V900H0Z', INK, ' opacity=".35"');
+  o += '<!--L:clouds-->';
+  // pilar hitam berarsir
+  for (const [x, w] of [[60, 120], [260, 90], [440, 70], [1090, 70], [1260, 90], [1420, 120]]) {
+    o += P(shape(box(x, 40, w, 800), { sharp: true }), INK);
+    o += P(shape(box(x + w * 0.62, 40, w * 0.38, 800), { sharp: true }), RED2, ' opacity=".5"');
+    o += P(shape(box(x - 12, 20, w + 24, 36), { sharp: true }), INK) + P(shape(box(x - 12, 826, w + 24, 40), { sharp: true }), INK);
+  }
+  o += P(shape([[0, 840], [1600, 840], [1600, 900], [0, 900]], { sharp: true }), INK);
+  o += P(shape(cloudPts(800, 700, 520, 100, 3, 9, 0.5)), 'url(#h)', ' opacity=".5"');
   o += '<!--L:fig-->';
-  o += bust('p');
+  let b = bust('p').replace(/fill="#fff"/g, 'fill="#3a0f0f"').replace(/fill="#A68A5B"/g, 'fill="#141414"').replace(/fill="url\(#h[dw]?\)"/g, 'fill="#141414"').replace(/fill="#2b2b2b"/g, 'fill="#141414"');
+  o += `<g transform="translate(470 130) scale(.8)">${b}</g>`;
   o += '<!--L:fx-->';
-  const L = [[60, 160, 150, 180], [110, 300, 200, 310], [760, 120, 840, 100], [820, 260, 880, 250], [800, 430, 860, 470], [40, 640, 120, 660], [70, 820, 150, 800], [830, 640, 880, 610], [690, 60, 720, 20], [190, 60, 230, 100], [700, 1180, 780, 1150]];
-  for (const [a, b, c, d] of L) o += speed(a, b, c, d, 3 + rnd() * 2);
-  return svg(900, 1200, o);
+  seed(5);
+  for (let i = 0; i < 14; i++) { const x = rnd() * 1600; o += speed(x, 0, x + 20, 120 + rnd() * 260, 3).replace(INK, '#2a0808'); }
+  return svg(1600, 900, o);
 }
 
 function robotHead(x, y, s = 1) {
@@ -260,11 +268,11 @@ export function p3() {
 
 export function p4() {
   seed(51);
-  let o = P('M0 0H1200V900H0Z', CHAR);
+  let o = P('M-200 0H1400V900H-200Z', CHAR);
   // sinar fokus ke dompet
   for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; o += speed(560 + Math.cos(a) * 250, 440 + Math.sin(a) * 250, 560 + Math.cos(a) * 520, 440 + Math.sin(a) * 520, 4).replace('#141414', '#fff'); }
   o += '<!--L:clouds-->';
-  o += clouds([[300, 700, 380, 110, 2, 9], [900, 780, 360, 100, 4, 9], [120, 260, 160, 55, 7, 7], [1050, 200, 200, 60, 9, 8]], '#f4f2ee', '#bdbab3');
+  o += clouds([[300, 700, 380, 110, 2, 9], [900, 780, 360, 100, 4, 9], [120, 260, 160, 55, 7, 7], [1050, 200, 200, 60, 9, 8], [-60, 520, 200, 70, 3, 8], [1320, 640, 240, 90, 6, 9], [1330, 180, 160, 50, 4, 7]], '#f4f2ee', '#bdbab3');
   o += '<!--L:fig-->';
   // kenari
   const body = [[250, 420], [330, 360], [450, 360], [540, 410], [560, 490], [500, 540], [390, 540], [300, 500]];
@@ -294,8 +302,8 @@ export function p4() {
   for (const [a, b, c, d] of [[340, 330, 290, 250], [380, 360, 340, 270], [420, 380, 390, 300]]) o += P(ink([[a, b], [c, d]], { w: 4, taper: 1 }));
   o += '<!--L:claw-->';
   // cakar robot dari kanan
-  o += solid([[1200, 400], [980, 440], [900, 470], [900, 520], [980, 520], [1200, 520]], '#fff', { w: 10, sd: 76 });
-  o += P(shape([[1100, 400], [1200, 400], [1200, 520], [1040, 520]], { sharp: true }), 'url(#h)');
+  o += solid([[1440, 400], [980, 440], [900, 470], [900, 520], [980, 520], [1440, 520]], '#fff', { w: 10, sd: 76 });
+  o += P(shape([[1100, 400], [1440, 400], [1440, 520], [1040, 520]], { sharp: true }), 'url(#h)');
   for (const x of [1030, 1080, 1130]) o += P(ink([[x, 400], [x, 520]], { w: 6, taper: 0.2 }));
   o += solid([[900, 460], [840, 420], [760, 440], [790, 470], [850, 480]], '#fff', { w: 8, sd: 77 });
   o += solid([[900, 500], [830, 560], [750, 560], [780, 520], [850, 500]], '#fff', { w: 8, sd: 78 });
@@ -303,5 +311,28 @@ export function p4() {
   o += solid([[900, 472], [840, 490], [770, 484], [800, 505], [880, 520]], '#fff', { w: 7, sd: 79 });
   o += `<circle cx="1150" cy="460" r="12" fill="${RED}"/>`;
   o += '<!--L:fx-->';
-  return svg(1200, 900, o);
+  return svgv('-200 0 1600 900', 1600, 900, o);
+}
+
+function splitLayers(svgStr) {
+  const i = svgStr.indexOf('</defs>') + 7, j = svgStr.lastIndexOf('</svg>');
+  const parts = svgStr.slice(i, j).split(/<!--L:(\w+)-->/);
+  const m = { bg: parts[0] };
+  for (let k = 1; k < parts.length; k += 2) m[parts[k]] = parts[k + 1];
+  return m;
+}
+export function p2() {
+  const old = splitLayers(p2old());
+  seed(33);
+  let o = P('M0 0H1600V900H0Z', '#fff') + P('M0 0H1600V570H0Z', CHAR) + P('M0 566H1600V576H0Z', INK);
+  const vp = [800, 580];
+  for (const x of [-300, 100, 400, 640, 760, 840, 960, 1200, 1500, 1900]) o += P(ink([vp, [(vp[0] + x) / 2, 740], [x, 900]], { w: 5, taper: 0.9, sharp: true, step: 90, wob: 0.5, sd: Math.abs(x) + 3 }));
+  o += '<!--L:clouds-->';
+  o += clouds([[300, 260, 340, 110, 3, 9], [800, 150, 280, 80, 6, 9], [1280, 300, 330, 110, 5, 9], [1560, 120, 200, 60, 7, 8], [120, 480, 220, 60, 8, 7], [1440, 500, 260, 70, 4, 8]], '#f4f2ee', '#bdbab3');
+  o += '<!--L:fig-->';
+  o += `<g transform="translate(463 0) scale(.75)">${old.fig}</g>`;
+  o += '<!--L:fx-->';
+  o += clouds([[260, 850, 300, 50, 9, 8, 0.7], [1320, 860, 320, 52, 12, 8, 0.7], [800, 880, 220, 40, 3, 8, 0.7]], '#f4f2ee', '#c4c1ba');
+  for (const [a, b, c, d] of [[60, 200, 300, 190], [100, 420, 360, 440], [1300, 220, 1540, 200], [1260, 420, 1500, 450], [80, 760, 280, 780], [1320, 760, 1540, 740]]) o += speed(a, b, c, d, 4);
+  return svg(1600, 900, o);
 }

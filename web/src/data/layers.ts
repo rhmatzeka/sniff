@@ -1,7 +1,7 @@
 // Lapisan tiap ilustrasi: d = kedalaman gulir (persen tinggi, negatif = naik), x = faktor pointer,
 // ax/per = ayun mendatar (px, detik), rot/rper = ayun putar (derajat, detik), fl/fper = kedip opasitas,
 // pulse = denyut skala, org = titik putar, m = tampil di HP.
-export interface Lapis { n: string; d: number; x?: number; ax?: number; per?: number; rot?: number; rper?: number; fl?: number; fper?: number; pulse?: number; org?: string; m?: 0 }
+export interface Lapis { n: string; d: number; x?: number; ax?: number; per?: number; rot?: number; rper?: number; fl?: number; fper?: number; pulse?: number; org?: string; m?: 0; grab?: 1 }
 export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
   'p1-kota': { w: 1600, h: 900, l: [
     { n: 'bg', d: 0 },
@@ -14,7 +14,7 @@ export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
     { n: 'fx', d: 0.2, x: 0.4, fl: 0.4, fper: 2.2 },
     { n: 'fig', d: 0.7, x: 1.2, pulse: 0.012, per: 3.2 },
   ] },
-  'p2-detektif': { w: 900, h: 1200, l: [
+  'p2-detektif': { w: 1600, h: 900, l: [
     { n: 'bg', d: 0 },
     { n: 'clouds', d: -1.2, x: 0.5, ax: 26, per: 36 },
     { n: 'fig', d: 1.0, x: 1.1, rot: 0.6, rper: 5, org: '50% 96%' },
@@ -28,12 +28,12 @@ export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
     { n: 'rob', d: 1.3, x: 1.5 },
     { n: 'fx', d: 2.1, x: 2.1, fl: 0.2, fper: 1.5, m: 0 },
   ] },
-  'p4-kenari': { w: 1200, h: 900, l: [
+  'p4-kenari': { w: 1600, h: 900, l: [
     { n: 'bg', d: 0 },
     { n: 'clouds', d: -1.2, x: 0.5, ax: 30, per: 38 },
     { n: 'fig', d: 0.8, x: 1.1, ax: 6, per: 3 },
     { n: 'wing', d: 0.8, x: 1.1, ax: 6, per: 3, rot: 9, rper: 0.55, org: '33% 48%' },
-    { n: 'claw', d: 1.5, x: 1.6, ax: 10, per: 3.4 },
+    { n: 'claw', d: 1.5, x: 1.6, ax: 10, per: 3.4, grab: 1 },
   ] },
   'p5-potret': { w: 900, h: 1200, l: [
     { n: 'bg', d: 0 },

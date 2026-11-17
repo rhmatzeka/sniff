@@ -5,6 +5,6 @@ import { readdirSync } from 'node:fs';
 const dir = new URL('../src/assets/komik/', import.meta.url).pathname;
 for (const f of readdirSync(dir + 'svg').filter((x) => x.endsWith('.svg'))) {
   const stem = f.slice(0, -4);
-  await sharp(dir + 'svg/' + f, { density: 144 }).resize({ width: 1600 }).png({ palette: true, colours: 24, compressionLevel: 9 }).toFile(`${dir}${stem}.png`);
+  await sharp(dir + 'svg/' + f, { density: 144 }).resize({ width: 1920 }).png({ palette: true, colours: 24, compressionLevel: 9 }).toFile(`${dir}${stem}.png`);
   console.log(stem);
 }
