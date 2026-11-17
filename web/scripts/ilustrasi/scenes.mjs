@@ -1,20 +1,40 @@
 import { svg, svgv, P, ink, shape, cloudPts, speed, INK, OCHRE, RED, CHAR, seed, rnd, clip, rr, box, solid, cr, lin } from './lib.mjs';
 import { bust } from './bust.mjs';
 
-const clouds = (list, fill = '#f4f2ee', shade = '#cfccc5') => list.map(([x, y, rx, ry, sd, k, fl]) => {
-  const p = cloudPts(x, y, rx, ry, sd, k ?? 9, fl ?? 0.55);
-  return P(shape(p.map(([a, b]) => [a + rx * 0.05, b + ry * 0.09]), { sharp: true, step: 20 }), shade) + P(shape(p, { sharp: true, step: 20 }), fill);
-}).join('');
+// Awan gaya tinta: siluet putih rata bertepi bercak, tetes terlepas, percikan, dan goresan kontur hitam.
+const WHITE = '#fbfaf7';
+function splash(cx, cy, rx, ry, sd, k = 9, flat = 0.55) {
+  seed(sd * 97 + 5);
+  const n = k * 14, pts = [];
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const bump = Math.pow(Math.abs(Math.sin((k * a) / 2 + sd * 1.3)), 0.7);
+    let r = 0.82 + 0.3 * bump + 0.07 * Math.sin(a * 5 + sd) + (rnd() - 0.5) * 0.1;
+    if (rnd() < 0.05) r *= 0.84;
+    let y = Math.sin(a) * ry * r;
+    if (y > 0) y *= flat;
+    pts.push([cx + Math.cos(a) * rx * r, cy + y]);
+  }
+  let o = P(shape(pts, { sharp: true, step: 6 }), WHITE);
+  const drops = 5 + Math.floor(rnd() * 6);
+  for (let i = 0; i < drops; i++) {
+    const a = -Math.PI * (0.12 + rnd() * 0.76), d = 1.12 + rnd() * 0.55, r = 4 + rnd() * rnd() * 20;
+    o += P(shape(cloudPts(cx + Math.cos(a) * rx * d, cy + Math.sin(a) * ry * d, r, r * 0.85, sd + i, 5, 0.9), { sharp: true, step: 6 }), WHITE);
+  }
+  for (let i = 0; i < 12; i++) { const x = cx + (rnd() - 0.5) * rx * 2.6, y = cy - rnd() * ry * 1.7; o += `<circle cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${(1.5 + rnd() * 2.5).toFixed(1)}" fill="${WHITE}"/>`; }
+  for (let i = 0; i < 3; i++) {
+    const x0 = cx - rx * (0.7 - i * 0.35), y0 = cy + ry * (0.05 + rnd() * 0.25);
+    o += P(ink([[x0, y0], [x0 + rx * 0.25, y0 - ry * 0.12], [x0 + rx * 0.55, y0 + ry * 0.02]], { w: 3.5, taper: 1, sd: sd + i, wob: 0.3 }));
+  }
+  return o;
+}
+const clouds = (list) => list.map(([x, y, rx, ry, sd, k, fl]) => splash(x, y, rx, ry, sd ?? 1, k ?? 9, fl ?? 0.55)).join('');
 
 export function p0() {
   seed(3);
   let o = '';
-  const L = [];
-  for (let i = 0; i < 9; i++) L.push([150 + i * 190 + (rnd() - 0.5) * 60, 560 + rnd() * 40, 150 + rnd() * 80, 95 + rnd() * 50, i + 1, 8 + (i % 3), 0.6]);
-  L.push([450, 470, 160, 80, 21, 8], [900, 430, 220, 95, 22, 9], [1360, 470, 180, 85, 23, 8]);
+  const L = [[160, 575, 190, 90, 1, 8, 0.6], [470, 560, 230, 120, 2, 9, 0.6], [820, 540, 280, 170, 3, 9, 0.6], [1180, 560, 250, 130, 4, 8, 0.6], [1540, 575, 230, 100, 5, 9, 0.6], [900, 590, 700, 60, 6, 12, 0.7]];
   o += clouds(L);
-  const drops = [[610, 330, 20], [690, 290, 16], [770, 250, 24], [880, 215, 13], [980, 305, 12], [1070, 340, 9], [840, 330, 8], [1180, 300, 8], [1260, 380, 11]];
-  drops.forEach(([x, y, r], i) => { o += P(shape(cloudPts(x, y, r, r * 0.85, i + 5, 5, 0.9), { sharp: true, step: 8 }), '#f4f2ee'); });
   return svg(1800, 600, o);
 }
 
@@ -335,4 +355,24 @@ export function p2() {
   o += clouds([[260, 850, 300, 50, 9, 8, 0.7], [1320, 860, 320, 52, 12, 8, 0.7], [800, 880, 220, 40, 3, 8, 0.7]], '#f4f2ee', '#c4c1ba');
   for (const [a, b, c, d] of [[60, 200, 300, 190], [100, 420, 360, 440], [1300, 220, 1540, 200], [1260, 420, 1500, 450], [80, 760, 280, 780], [1320, 760, 1540, 740]]) o += speed(a, b, c, d, 4);
   return svg(1600, 900, o);
+}
+
+export function p5mata() {
+  seed(77);
+  let o = P('M0 0H1200V400H0Z', WHITE) + '<!--L:fig-->';
+  // bayangan sekitar mata
+  o += P(shape([[0, 70], [1200, 70], [1200, 400], [0, 400]], { sharp: true }), 'url(#hd)', ' opacity=".18"');
+  o += P(shape([[530, 120], [670, 120], [690, 400], [510, 400]], { sharp: true }), 'url(#h)', ' opacity=".7"');
+  for (const cx of [330, 870]) {
+    const eye = [[cx - 190, 240], [cx - 90, 170], [cx + 20, 150], [cx + 130, 175], [cx + 195, 235], [cx + 100, 295], [cx - 20, 310], [cx - 120, 285]];
+    o += P(shape(eye), '#fff');
+    o += clip('e' + cx, shape(eye));
+    o += `<g clip-path="url(#e${cx})">` + `<circle cx="${cx + 15}" cy="232" r="82" fill="#8c8a80"/>` + P(shape(cloudPts(cx + 15, 232, 82, 82, 3, 8, 1)), 'url(#h)') + `<circle cx="${cx + 15}" cy="232" r="38" fill="${INK}"/><circle cx="${cx + 2}" cy="214" r="12" fill="#fff"/>` + P(shape([[cx - 200, 120], [cx + 210, 120], [cx + 210, 200], [cx - 200, 215]], { sharp: true }), 'url(#hd)', ' opacity=".9"') + `</g>`;
+    o += P(ink(eye, { w: 11, closed: true, sd: cx }), INK, ' fill-rule="evenodd"');
+    o += P(ink([[cx - 200, 232], [cx - 90, 160], [cx + 20, 138], [cx + 130, 165], [cx + 205, 232]], { w: 20, taper: 0.8, sd: cx + 1 }));
+    o += P(ink([[cx - 170, 126], [cx - 40, 92], [cx + 120, 100], [cx + 220, 150]], { w: 24, taper: 0.9, sd: cx + 2 }));
+    for (let i = 0; i < 7; i++) o += P(ink([[cx - 120 + i * 40, 320 + (i % 2) * 8], [cx - 100 + i * 40, 345 + (i % 3) * 6]], { w: 3, taper: 1 }));
+  }
+  o += P(shape([[0, 0], [1200, 0], [1200, 62], [820, 78], [380, 70], [0, 64]], { sharp: true }), INK);
+  return svg(1200, 400, o);
 }

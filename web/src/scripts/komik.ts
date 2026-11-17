@@ -8,34 +8,52 @@ const root = document.documentElement;
 const n = (v: string | undefined): number => Number(v ?? 0);
 const clamp = (v: number, lo = 0, hi = 1): number => (v < lo ? lo : v > hi ? hi : v);
 
-interface Lap { el: HTMLElement; d: number; x: number; ax: number; per: number; rot: number; rper: number; fl: number; fper: number; pulse: number; grab: boolean }
-interface Adegan { el: HTMLElement; top: number; h: number; kol: HTMLElement; lap: Lap[]; drift: { el: HTMLElement; d: number }[]; sp: number; vis: boolean }
-interface Zoom { el: HTMLElement; zt: HTMLElement; ink: HTMLElement | null; top: number; h: number; K: number; dx: number; dy: number; sp: number; vis: boolean }
+interface Lap { el: HTMLElement; d: number; x: number; ax: number; per: number; rot: number; rper: number; fl: number; fper: number; pulse: number; grab: boolean; pz: number }
+interface Adegan { el: HTMLElement; top: number; h: number; kol: HTMLElement; lap: Lap[]; drift: { el: HTMLElement; d: number; dx: number }[]; key: boolean; spl: HTMLElement | null; sp: number; vis: boolean }
 
 const adegan: Adegan[] = [...document.querySelectorAll<HTMLElement>('.adegan')].map((el) => ({
   el, top: 0, h: 0,
   kol: el.querySelector<HTMLElement>('.kolase') as HTMLElement,
-  lap: [...el.querySelectorAll<HTMLElement>('.ly')].map((l) => ({ el: l, d: n(l.dataset['d']), x: n(l.dataset['x']), ax: n(l.dataset['ax']), per: n(l.dataset['per']), rot: n(l.dataset['rot']), rper: n(l.dataset['rper']), fl: n(l.dataset['fl']), fper: n(l.dataset['fper']), pulse: n(l.dataset['pulse']), grab: l.dataset['grab'] === '1' })),
-  drift: [...el.querySelectorAll<HTMLElement>('.drift')].map((d) => ({ el: d, d: n(d.dataset['d']) })),
+  lap: [...el.querySelectorAll<HTMLElement>('.ly')].map((l) => ({ el: l, d: n(l.dataset['d']), x: n(l.dataset['x']), ax: n(l.dataset['ax']), per: n(l.dataset['per']), rot: n(l.dataset['rot']), rper: n(l.dataset['rper']), fl: n(l.dataset['fl']), fper: n(l.dataset['fper']), pulse: n(l.dataset['pulse']), grab: l.dataset['grab'] === '1', pz: n(l.dataset['pz']) })),
+  drift: [...el.querySelectorAll<HTMLElement>('.drift')].map((d) => ({ el: d, d: n(d.dataset['d']), dx: n(d.dataset['dx']) })),
+  key: el.dataset['key'] === '1',
+  spl: el.dataset['splotch'] === '1' ? el.querySelector<HTMLElement>('.panel-k.besar .isi') : null,
   sp: 0, vis: false,
 }));
-const zooms: Zoom[] = [...document.querySelectorAll<HTMLElement>('.zoom')].map((el) => ({
-  el, zt: el.querySelector<HTMLElement>('.zt') as HTMLElement, ink: el.querySelector<HTMLElement>('.tinta-k'),
-  top: 0, h: 0, K: 6, dx: 0, dy: 0, sp: 0, vis: false,
-}));
+interface Pin { a: Adegan; pin: HTMLElement; wrap: HTMLElement; ink: HTMLElement | null; mark: HTMLElement | null; hostD: number; hostLy: boolean; K: number; dx: number; dy: number; H: number; kh: number; zs: number }
+const pins: Pin[] = adegan.filter((a) => a.el.classList.contains('zs')).map((a) => {
+  const mark = a.el.querySelector<HTMLElement>('.zmark');
+  const host = mark?.parentElement ?? null;
+  const hd = host ? n(host.dataset['d']) : 0;
+  return { a, pin: a.el.querySelector<HTMLElement>('.zpin') as HTMLElement, wrap: a.el.querySelector<HTMLElement>('.zwrap') as HTMLElement, ink: a.el.querySelector<HTMLElement>('.tinta-k'), mark, hostD: hd, hostLy: !!host?.classList.contains('ly'), K: 8, dx: 0, dy: 0, H: 0, kh: 0, zs: 0 };
+});
+function offsetIn(el: HTMLElement, anc: HTMLElement): [number, number] {
+  let x = 0, y = 0, e: HTMLElement | null = el;
+  while (e && e !== anc) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent as HTMLElement | null; }
+  return [x, y];
+}
 
 function ukur(): void {
   const vw = innerWidth, vh = innerHeight;
   for (const a of adegan) { const r = a.el.getBoundingClientRect(); a.top = r.top + scrollY; a.h = r.height; }
-  for (const z of zooms) {
-    const r = z.el.getBoundingClientRect();
-    z.top = r.top + scrollY; z.h = r.height;
-    const w = z.zt.offsetWidth, h = z.zt.offsetHeight;
-    const sw = n(z.el.dataset['sw']) || 0.8, sh = n(z.el.dataset['sh']) || 0.8;
-    const oy = n(z.el.dataset['oy']) || 50, ox = n(z.el.dataset['ox']) || 50;
-    z.K = Math.max(vw / (sw * w), vh / (sh * h)) * 1.1;
-    z.dx = vw / 2 - (vw / 2 + (ox / 100 - 0.5) * w);
-    z.dy = vh / 2 - (vh / 2 + (oy / 100 - 0.5) * h);
+  for (const q of pins) {
+    q.H = q.pin.offsetHeight;
+    q.kh = q.a.kol.offsetHeight;
+    if (!q.mark || vw < 900) continue;
+    const host = q.mark.parentElement as HTMLElement;
+    const [hx, hy] = offsetIn(host, q.wrap);
+    const mx = hx + (parseFloat(q.mark.style.left) / 100) * host.offsetWidth;
+    const my = hy + (parseFloat(q.mark.style.top) / 100) * host.offsetHeight;
+    const g = 1, sSet = 0.6;
+    const dyPx = q.hostLy ? ((sSet * q.hostD * 12 * g) / 100) * host.offsetHeight : sSet * q.hostD * vh * 0.4;
+    const ox = mx, oy = my + dyPx;
+    q.wrap.style.transformOrigin = `${ox.toFixed(0)}px ${oy.toFixed(0)}px`;
+    const kw = q.a.kol.offsetWidth, kh = q.a.kol.offsetHeight;
+    const sw = n(q.mark.dataset['sw']) || 0.1, sh = n(q.mark.dataset['sh']) || 0.1;
+    q.K = Math.max(vw / (sw * kw), vh / (sh * kh)) * 1.04;
+    const [wx, wy] = offsetIn(q.wrap, q.a.el.querySelector('.zstick') as HTMLElement);
+    q.dx = vw / 2 - (wx + ox);
+    q.dy = vh / 2 - (wy + oy);
   }
 }
 
@@ -79,7 +97,8 @@ function frame(now: number): void {
   for (const a of adegan) {
     if (!a.vis) continue;
     any = true;
-    const p = (scrollY + vh - a.top) / (a.h + vh);
+    const pq = pins.find((x) => x.a === a);
+    const p = (scrollY + vh - a.top) / ((pq && desk ? pq.kh : a.h) + vh);
     a.sp += (p - a.sp) * k;
     const s = clamp(a.sp, -0.1, 1.1) - 0.5;
     const g = desk ? 1 : 0.55;
@@ -88,25 +107,35 @@ function frame(now: number): void {
       const fk = l.fl ? Math.sin((t / l.fper) * 6.2832) * Math.sin(t * 2.3 + l.d) : 0;
       const y = s * l.d * 12 * g + py * l.x * 7 * g + (l.fl && l.d > 1 ? ((t / l.fper) % 1) * 1.2 : 0);
       const r = l.rper ? Math.sin((t / l.rper) * 6.2832) * l.rot : 0;
-      const sc = 1 + (l.pulse ? Math.sin((t / (l.per || 3)) * 6.2832) * l.pulse : 0) + fk * l.fl * 0.05;
+      const sc = (1 + l.pz * (clamp(a.sp, 0, 1.1) - 0.45)) * (1 + (l.pulse ? Math.sin((t / (l.per || 3)) * 6.2832) * l.pulse : 0) + fk * l.fl * 0.05);
       l.el.style.transform = `translate3d(${x.toFixed(1)}px,${(y + (l.grab ? gy / 8 : 0)).toFixed(2)}%,0) rotate(${r.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
     }
     for (const d of a.drift) {
       const dy = s * d.d * vh * (desk ? 0.4 : 0.08);
-      d.el.style.transform = `translate3d(${(px * d.d * 5).toFixed(1)}px,${dy.toFixed(1)}px,0)`;
+      const ex = d.dx * (1 - ease(clamp(p / 0.45))) * innerWidth * 0.5;
+      d.el.style.transform = `translate3d(${(px * d.d * 5 + ex).toFixed(1)}px,${dy.toFixed(1)}px,0)`;
     }
-    if (desk) a.kol.style.transform = `perspective(1400px) rotateX(${(-py * 1.6).toFixed(2)}deg) rotateY(${(px * 1.6).toFixed(2)}deg)`;
+    if (desk) {
+      const ek = ease(clamp(p / 0.5));
+      const th = a.key ? 30 * (1 - ek) : 0;
+      const ks = a.key ? 0.9 + 0.1 * ek : 1;
+      a.kol.style.transform = `perspective(${a.key ? 900 : 1400}px) rotateX(${(th - py * 1.6).toFixed(2)}deg) rotateY(${(px * 1.6).toFixed(2)}deg) scale(${ks.toFixed(3)})`;
+    }
+    if (a.spl) a.spl.style.setProperty('--ms', (30 + 300 * ease(clamp(p / 0.55))).toFixed(1));
+    const pr = pins.find((x) => x.a === a);
+    if (pr && desk && pr.ink && pr.ink.classList.contains('rec')) pr.ink.style.transform = `translate3d(0,${(-ease(clamp((p - 0.1) / 0.6)) * 140).toFixed(2)}%,0)`;
   }
-  for (const z of zooms) {
-    if (!z.vis) continue;
-    any = true;
-    const p = clamp((scrollY - z.top) / Math.max(1, z.h - vh));
-    z.sp += (p - z.sp) * k;
-    const q = clamp(z.sp / 0.78);
-    const e = Math.pow(q, 2.2);
-    const s = 1 + (z.K - 1) * e;
-    z.zt.style.transform = `translate3d(${(z.dx * ease(q)).toFixed(1)}px,${(z.dy * ease(q)).toFixed(1)}px,0) scale(${s.toFixed(3)})`;
-    if (z.ink) z.ink.style.transform = `translate3d(0,${((1 - ease(clamp((z.sp - 0.62) / 0.36))) * 100).toFixed(2)}%,0)`;
+  if (desk) for (const q of pins) {
+    if (!q.a.vis || !q.mark) continue;
+    const start = q.kh * 0.55;
+    const zp = clamp((scrollY - q.a.top - start) / Math.max(1, q.H - vh - start));
+    q.zs += (zp - q.zs) * k;
+    const z = clamp(q.zs / 0.72);
+    const e = Math.pow(z, 2.0);
+    const sc = 1 + (q.K - 1) * e;
+    const m = ease(z);
+    q.wrap.style.transform = `translate3d(${(q.dx * m).toFixed(1)}px,${(q.dy * m).toFixed(1)}px,0) scale(${sc.toFixed(3)})`;
+    if (q.ink) q.ink.style.transform = `translate3d(0,${((1 - ease(clamp((q.zs - 0.6) / 0.38))) * 100).toFixed(2)}%,0)`;
   }
   if (any) raf = requestAnimationFrame(frame);
 }
@@ -124,15 +153,23 @@ if (!reduce) {
     for (const e of es) {
       const a = adegan.find((x) => x.el === e.target);
       if (a) { a.vis = e.isIntersecting; a.el.classList.toggle('akt', e.isIntersecting); continue; }
-      const z = zooms.find((x) => x.el === e.target);
-      if (z) z.vis = e.isIntersecting;
     }
     wake();
   }, { rootMargin: '15% 0px 15% 0px' });
   for (const a of adegan) io.observe(a.el);
-  for (const z of zooms) io.observe(z.el);
   const hero = document.querySelector('.pembuka');
+  const latar = document.querySelector<HTMLElement>('.latar');
   if (hero) new IntersectionObserver((es) => root.classList.toggle('diam', !es[0]?.isIntersecting)).observe(hero);
+  const kabutEl = document.querySelector<HTMLElement>('.kabut');
+  const intiEl = document.querySelector<HTMLElement>('.inti');
+  const geserLatar = (): void => {
+    const f = clamp(scrollY / Math.max(1, innerHeight));
+    if (latar) latar.style.transform = `scaleX(${(1 - 0.02 * f).toFixed(4)})`;
+    if (kabutEl) kabutEl.style.transform = `scale(1,${(1 + 1.0 * f).toFixed(3)})`;
+    if (intiEl) intiEl.style.transform = `translate3d(0,${(f * innerHeight * 0.4).toFixed(0)}px,0)`;
+  };
+  addEventListener('scroll', geserLatar, { passive: true });
+  geserLatar();
   addEventListener('scroll', wake, { passive: true });
   addEventListener('pointermove', wake, { passive: true });
 }
