@@ -1,0 +1,25 @@
+[Unit]
+Description=Cek Agent: demo bot penipu Telegram (demo-tg)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cekagent
+Group=cekagent
+WorkingDirectory=/opt/cek-agent
+EnvironmentFile=/opt/cek-agent/.env
+Environment=DATABASE_URL=sqlite:///opt/cek-agent/data/cek-agent.db
+Environment=TG_SESSION_FILE=/opt/cek-agent/data/tg.session
+Environment=ENV_FILE=/opt/cek-agent/.env
+ExecStart=/opt/cek-agent/cek-agent demo-tg
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/cek-agent/data
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

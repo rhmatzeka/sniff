@@ -1,0 +1,28 @@
+[Unit]
+Description=Cek Agent: API + web (serve)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=cekagent
+Group=cekagent
+WorkingDirectory=/opt/cek-agent
+EnvironmentFile=/opt/cek-agent/.env
+Environment=DATABASE_URL=sqlite:///opt/cek-agent/data/cek-agent.db
+Environment=TG_SESSION_FILE=/opt/cek-agent/data/tg.session
+Environment=ENV_FILE=/opt/cek-agent/.env
+Environment=HOME=/opt/cek-agent/data
+Environment=PORT=8080
+Environment=WEB_DIST=/opt/cek-agent/web/dist
+ExecStart=/opt/cek-agent/cek-agent serve
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/cek-agent/data
+PrivateTmp=true
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

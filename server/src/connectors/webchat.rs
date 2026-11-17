@@ -145,7 +145,8 @@ async fn launch_or_reuse() -> anyhow::Result<(Arc<Browser>, Arc<AtomicBool>)> {
         .chrome_executable(chrome)
         .user_data_dir(&profile)
         .arg("--disable-gpu")
-        .arg("--disable-dev-shm-usage");
+        .arg("--disable-dev-shm-usage")
+        .arg("--force-webrtc-ip-handling-policy=disable_non_proxied_udp");
     if running_as_root() {
         cfg = cfg.no_sandbox();
     }

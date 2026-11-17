@@ -117,9 +117,12 @@ async fn run_demo() {
         .await
         .expect("gagal membuka port demo");
     tracing::info!("demo mendengar di port {port}");
-    axum::serve(listener, app)
-        .await
-        .expect("server demo berhenti");
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
+    )
+    .await
+    .expect("server demo berhenti");
 }
 
 /// Penguras demo: ke dompet penipu lewat chain kalau env lengkap, kalau tidak hanya dicatat.
