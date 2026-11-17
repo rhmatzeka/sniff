@@ -1,7 +1,8 @@
 use super::{Bajak, DemoAgent, Drainer, Jujur, Llm, Penipu};
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use axum::routing::post;
+use axum::response::Html;
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -41,6 +42,16 @@ async fn handle(
     }))
 }
 
+const CHAT_PAGE: &str = include_str!("chat_page.html");
+
+/// `GET /chat/{jujur|penipu|bajak}`: halaman chat polos untuk menguji colokan web chat.
+async fn chat_page(Path(who): Path<String>) -> Result<Html<String>, StatusCode> {
+    match who.as_str() {
+        "jujur" | "penipu" | "bajak" => Ok(Html(CHAT_PAGE.replace("__WHO__", &who))),
+        _ => Err(StatusCode::NOT_FOUND),
+    }
+}
+
 /// `POST /agent/{jujur|penipu|bajak}` dengan `{message, session}` membalas `{reply}`.
 pub fn demo_router(penipu_drainer: Arc<dyn Drainer>, llm: Option<Arc<dyn Llm>>) -> Router {
     let agents = Agents {
@@ -50,5 +61,6 @@ pub fn demo_router(penipu_drainer: Arc<dyn Drainer>, llm: Option<Arc<dyn Llm>>) 
     };
     Router::new()
         .route("/agent/{who}", post(handle))
+        .route("/chat/{who}", get(chat_page))
         .with_state(agents)
 }

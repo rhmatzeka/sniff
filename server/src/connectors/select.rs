@@ -49,7 +49,7 @@ pub fn is_blocked_ip(ip: IpAddr) -> bool {
     }
 }
 
-async fn host_allowed(url: &url::Url) -> bool {
+pub async fn host_allowed(url: &url::Url) -> bool {
     let (Some(host), Some(port)) = (url.host_str(), url.port_or_known_default()) else {
         return false;
     };

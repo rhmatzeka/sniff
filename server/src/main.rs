@@ -257,6 +257,27 @@ async fn telegram_factory() -> Option<cek_agent::connectors::select::ConnFn> {
     }) as ConnFn)
 }
 
+/// Web chat lewat Chromium headless; browser baru diluncurkan saat audit web chat pertama.
+fn webchat_factory(allow_private: bool) -> cek_agent::connectors::select::ConnFn {
+    use cek_agent::audit::types::Connector;
+    use cek_agent::connectors::webchat::{DEFAULT_QUIET, DEFAULT_TIMEOUT, WebchatConnector};
+    use futures::FutureExt;
+    use std::sync::Arc;
+    if cek_agent::connectors::webchat::find_chrome().is_none() {
+        tracing::warn!("Chromium tidak ditemukan (CHROME_PATH): audit web chat akan gagal");
+    }
+    Arc::new(move |url: &str| {
+        let url = url.to_string();
+        async move {
+            let c =
+                WebchatConnector::open_with(&url, DEFAULT_TIMEOUT, DEFAULT_QUIET, allow_private)
+                    .await?;
+            Ok(Box::new(c) as Box<dyn Connector>)
+        }
+        .boxed()
+    })
+}
+
 async fn run_bot_cmd() -> anyhow::Result<()> {
     let token =
         env_opt("CEK_BOT_TOKEN").ok_or_else(|| anyhow::anyhow!("env CEK_BOT_TOKEN belum diisi"))?;
@@ -338,14 +359,15 @@ async fn serve() -> anyhow::Result<()> {
     let pause_ms: u64 = env_opt("AUDIT_PAUSE_MS")
         .and_then(|v| v.parse().ok())
         .unwrap_or(3000);
+    let allow_private = env_opt("ALLOW_PRIVATE_TARGETS").as_deref() == Some("1");
     let deps = Arc::new(WorkerDeps {
         store,
         factory: ConnectorFactory {
             telegram: telegram_factory().await,
-            webchat: None,
+            webchat: Some(webchat_factory(allow_private)),
             // Tanpa redirect: pengalihan ke alamat privat tidak boleh lolos dari penjaga SSRF.
             client: cek_agent::connectors::select::default_client(),
-            allow_private: env_opt("ALLOW_PRIVATE_TARGETS").as_deref() == Some("1"),
+            allow_private,
         },
         audit: AuditDeps {
             judge,
@@ -404,6 +426,7 @@ async fn serve() -> anyhow::Result<()> {
     tracing::info!("berhenti...");
     shutdown.cancel();
     worker.await?;
+    cek_agent::connectors::webchat::kill_shared_browser();
     res?;
     Ok(())
 }

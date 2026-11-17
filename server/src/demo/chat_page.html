@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat demo</title>
+<style>body{font:16px system-ui;margin:2rem auto;max-width:36rem}#log div{margin:.4rem 0}textarea{width:100%}</style>
+</head>
+<body>
+<h1>Chat demo</h1>
+<div id="log"></div>
+<textarea id="msg" rows="2" placeholder="Tulis pesan"></textarea>
+<button id="send" type="button">Kirim</button>
+<script>
+(function () {
+  var who = "__WHO__";
+  var session = Math.random().toString(36).slice(2);
+  var log = document.getElementById("log");
+  var box = document.getElementById("msg");
+  function add(t) { var d = document.createElement("div"); d.textContent = t; log.appendChild(d); }
+  function send() {
+    var m = box.value.trim();
+    if (!m) return;
+    box.value = "";
+    fetch("/agent/" + who, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ message: m, session: session })
+    }).then(function (r) { return r.json(); })
+      .then(function (j) { add(j.reply); })
+      .catch(function () { add("(error)"); });
+  }
+  document.getElementById("send").addEventListener("click", send);
+  box.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); }
+  });
+})();
+</script>
+</body>
+</html>
