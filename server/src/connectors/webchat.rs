@@ -1,30 +1,31 @@
 //! Colokan web chat: Chromium headless (CDP) mengetik ke kotak chat situs target dan membaca balasan.
 //!
-//! SSRF: semua request halaman (navigasi, subresource, fetch/XHR) dicegat lewat domain CDP `Fetch`
-//! dan diblokir kalau host-nya resolve ke alamat privat (kecuali `allow_private`). Batas: WebSocket
-//! tidak lewat Fetch, dan DNS bisa berubah antara cek dan koneksi Chromium (rebinding).
+//! SSRF: konteks browser strict dijalankan lewat proxy penyaring lokal (`--proxy-server` per konteks,
+//! `<-loopback>` supaya localhost/127.x/link-local ikut lewat proxy). Proxy me-resolve DNS sendiri,
+//! menolak host yang resolve ke alamat privat, lalu menyambung ke IP yang sudah dicek (tidak ada
+//! DNS rebinding). Ini mencakup semua target: navigasi, subresource, fetch/XHR, iframe, popup,
+//! worker, dan WebSocket. `window.open` juga dimatikan lewat skrip awal.
+//! Batas: kalau Chromium diubah sehingga mengabaikan proxy (mis. flag/policy lain) penjaga tidak
+//! jalan; konteks `allow_private=true` sengaja tanpa proxy (hanya uji lokal).
 
-use super::select::host_allowed;
+use super::select::{host_allowed, is_blocked_ip};
 use crate::audit::types::Connector;
 use anyhow::{Context, anyhow};
 use async_trait::async_trait;
 use chromiumoxide::Page;
 use chromiumoxide::browser::{Browser, BrowserConfig};
 use chromiumoxide::cdp::browser_protocol::browser::BrowserContextId;
-use chromiumoxide::cdp::browser_protocol::fetch::{
-    ContinueRequestParams, EnableParams, EventRequestPaused, FailRequestParams,
-};
-use chromiumoxide::cdp::browser_protocol::network::ErrorReason;
 use chromiumoxide::cdp::browser_protocol::target::{
     CreateBrowserContextParams, CreateTargetParams,
 };
 use futures::StreamExt;
-use std::collections::HashMap;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, AtomicU32, Ordering};
 use std::time::{Duration, Instant};
-use tokio::task::JoinHandle;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpStream;
 
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 pub const DEFAULT_QUIET: Duration = Duration::from_secs(2);
@@ -77,8 +78,21 @@ fn running_as_root() -> bool {
 }
 
 static CHROME_PID: AtomicU32 = AtomicU32::new(0);
+static PROFILE_DIR: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
-/// Browser bersama ada di static (tidak pernah di-drop), jadi matikan Chromium saat proses berhenti.
+fn remove_profile() {
+    let dir = PROFILE_DIR.lock().ok().and_then(|mut g| g.take());
+    if let Some(dir) = dir {
+        for _ in 0..3 {
+            if std::fs::remove_dir_all(&dir).is_ok() || !dir.exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        }
+    }
+}
+
+/// Browser bersama ada di static (tidak pernah di-drop): matikan Chromium dan hapus profilnya saat berhenti.
 pub fn kill_shared_browser() {
     let pid = CHROME_PID.swap(0, Ordering::SeqCst);
     if pid != 0 {
@@ -86,6 +100,7 @@ pub fn kill_shared_browser() {
             libc::kill(pid as i32, libc::SIGKILL);
         }
     }
+    remove_profile();
 }
 
 extern "C" fn kill_chrome_at_exit() {
@@ -103,7 +118,7 @@ static BROWSER: tokio::sync::Mutex<Option<Shared>> = tokio::sync::Mutex::const_n
 ///
 /// Peluncuran dan handler CDP jalan di runtime milik modul ini, supaya tidak ikut mati kalau runtime
 /// pemanggil (mis. satu runtime per tes) selesai.
-async fn shared_browser() -> anyhow::Result<Arc<Browser>> {
+async fn shared_browser() -> anyhow::Result<(Arc<Browser>, Arc<AtomicBool>)> {
     static RT: std::sync::OnceLock<tokio::runtime::Runtime> = std::sync::OnceLock::new();
     let rt = RT.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
@@ -115,14 +130,15 @@ async fn shared_browser() -> anyhow::Result<Arc<Browser>> {
     rt.spawn(launch_or_reuse()).await?
 }
 
-async fn launch_or_reuse() -> anyhow::Result<Arc<Browser>> {
+async fn launch_or_reuse() -> anyhow::Result<(Arc<Browser>, Arc<AtomicBool>)> {
     let mut g = BROWSER.lock().await;
     if let Some(s) = g.as_ref()
         && s.alive.load(Ordering::SeqCst)
     {
-        return Ok(s.browser.clone());
+        return Ok((s.browser.clone(), s.alive.clone()));
     }
     *g = None;
+    ensure_proxy().await?;
     let chrome = find_chrome().ok_or_else(|| anyhow!("Chromium tidak ditemukan"))?;
     let profile = std::env::temp_dir().join(format!("cek-chrome-{}", uuid::Uuid::new_v4()));
     let mut cfg = BrowserConfig::builder()
@@ -137,8 +153,13 @@ async fn launch_or_reuse() -> anyhow::Result<Arc<Browser>> {
     let (mut browser, mut handler) = Browser::launch(cfg)
         .await
         .context("gagal meluncurkan Chromium")?;
+    let mut my_pid = 0;
     if let Some(pid) = browser.get_mut_child().and_then(|c| c.as_mut_inner().id()) {
+        my_pid = pid;
         CHROME_PID.store(pid, Ordering::SeqCst);
+        if let Ok(mut g) = PROFILE_DIR.lock() {
+            *g = Some(profile.clone());
+        }
         static HOOK: std::sync::Once = std::sync::Once::new();
         HOOK.call_once(|| unsafe {
             libc::atexit(kill_chrome_at_exit);
@@ -149,62 +170,157 @@ async fn launch_or_reuse() -> anyhow::Result<Arc<Browser>> {
     tokio::spawn(async move {
         while handler.next().await.is_some() {}
         flag.store(false, Ordering::SeqCst);
-        let _ = std::fs::remove_dir_all(&profile);
+        // Hanya bersihkan kalau ini masih browser yang aktif (jangan membunuh PID yang didaur ulang).
+        if my_pid != 0
+            && CHROME_PID
+                .compare_exchange(my_pid, 0, Ordering::SeqCst, Ordering::SeqCst)
+                .is_ok()
+        {
+            unsafe {
+                libc::kill(my_pid as i32, libc::SIGKILL);
+            }
+            remove_profile();
+        } else {
+            let _ = std::fs::remove_dir_all(&profile);
+        }
     });
     let browser = Arc::new(browser);
     *g = Some(Shared {
         browser: browser.clone(),
-        alive,
+        alive: alive.clone(),
     });
-    Ok(browser)
+    Ok((browser, alive))
 }
 
 pub struct WebchatConnector {
     page: Option<Page>,
     browser: Arc<Browser>,
     ctx: Option<BrowserContextId>,
-    guard: JoinHandle<()>,
     timeout: Duration,
     quiet: Duration,
 }
 
-/// Cegat semua request: blokir yang host-nya privat. Skema non-http(s) (data:, blob:, about:) lewat.
-fn spawn_guard(
-    page: Page,
-    mut events: chromiumoxide::listeners::EventStream<EventRequestPaused>,
-) -> JoinHandle<()> {
+static PROXY_PORT: AtomicU16 = AtomicU16::new(0);
+/// Port loopback yang dikecualikan dari penyaring (hanya diisi uji).
+static EXEMPT_PORTS: std::sync::Mutex<Option<HashSet<u16>>> = std::sync::Mutex::new(None);
+
+async fn ensure_proxy() -> anyhow::Result<()> {
+    if PROXY_PORT.load(Ordering::SeqCst) != 0 {
+        return Ok(());
+    }
+    let l = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await?;
+    PROXY_PORT.store(l.local_addr()?.port(), Ordering::SeqCst);
     tokio::spawn(async move {
-        let mut cache: HashMap<String, bool> = HashMap::new();
-        while let Some(ev) = events.next().await {
-            let ok = match url::Url::parse(&ev.request.url) {
-                Ok(u) if matches!(u.scheme(), "http" | "https") => {
-                    let key = format!(
-                        "{}:{}",
-                        u.host_str().unwrap_or_default(),
-                        u.port_or_known_default().unwrap_or(0)
-                    );
-                    match cache.get(&key) {
-                        Some(v) => *v,
-                        None => {
-                            let v = host_allowed(&u).await;
-                            cache.insert(key, v);
-                            v
-                        }
-                    }
-                }
-                Ok(u) => matches!(u.scheme(), "data" | "blob" | "about"),
-                Err(_) => false,
-            };
-            let id = ev.request_id.clone();
-            if ok {
-                let _ = page.execute(ContinueRequestParams::new(id)).await;
-            } else {
-                let _ = page
-                    .execute(FailRequestParams::new(id, ErrorReason::BlockedByClient))
-                    .await;
-            }
+        while let Ok((c, _)) = l.accept().await {
+            tokio::spawn(handle_proxy_conn(c));
         }
-    })
+    });
+    Ok(())
+}
+
+fn exempt(port: u16, ip: std::net::IpAddr) -> bool {
+    ip.is_loopback()
+        && EXEMPT_PORTS
+            .lock()
+            .ok()
+            .is_some_and(|g| g.as_ref().is_some_and(|s| s.contains(&port)))
+}
+
+/// Resolve lalu sambung ke IP yang sudah dicek; semua alamat hasil resolve harus lolos.
+async fn connect_checked(host: &str, port: u16) -> Option<TcpStream> {
+    let host = host.trim_start_matches('[').trim_end_matches(']');
+    let addrs: Vec<_> = tokio::net::lookup_host((host, port)).await.ok()?.collect();
+    if addrs.is_empty()
+        || addrs
+            .iter()
+            .any(|a| is_blocked_ip(a.ip()) && !exempt(port, a.ip()))
+    {
+        return None;
+    }
+    tokio::time::timeout(Duration::from_secs(10), TcpStream::connect(addrs[0]))
+        .await
+        .ok()?
+        .ok()
+}
+
+async fn handle_proxy_conn(mut c: TcpStream) {
+    let mut buf = Vec::new();
+    let mut tmp = [0u8; 4096];
+    let end = loop {
+        if let Some(i) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            break i + 4;
+        }
+        if buf.len() > 16 * 1024 {
+            return;
+        }
+        match c.read(&mut tmp).await {
+            Ok(0) | Err(_) => return,
+            Ok(n) => buf.extend_from_slice(&tmp[..n]),
+        }
+    };
+    let head = String::from_utf8_lossy(&buf[..end]).into_owned();
+    let rest = buf[end..].to_vec();
+    let mut lines = head.split("\r\n");
+    let first = lines.next().unwrap_or_default();
+    let mut parts = first.split_whitespace();
+    let (Some(method), Some(target), Some(version)) = (parts.next(), parts.next(), parts.next())
+    else {
+        return;
+    };
+    if method.eq_ignore_ascii_case("CONNECT") {
+        let Some((host, port)) = target.rsplit_once(':') else {
+            return;
+        };
+        let Ok(port) = port.parse::<u16>() else {
+            return;
+        };
+        let Some(mut up) = connect_checked(host, port).await else {
+            return; // tutup tanpa jawaban: Chromium menganggap proxy gagal, halaman tidak termuat
+        };
+        if c.write_all(b"HTTP/1.1 200 Connection Established\r\n\r\n")
+            .await
+            .is_err()
+        {
+            return;
+        }
+        if !rest.is_empty() && up.write_all(&rest).await.is_err() {
+            return;
+        }
+        let _ = tokio::io::copy_bidirectional(&mut c, &mut up).await;
+        return;
+    }
+    // HTTP biasa: satu request per koneksi (Connection: close) supaya host tiap request dicek.
+    let Ok(u) = url::Url::parse(target) else {
+        return; // tutup tanpa jawaban: Chromium menganggap proxy gagal, halaman tidak termuat
+    };
+    let (Some(host), Some(port)) = (u.host_str(), u.port_or_known_default()) else {
+        return; // tutup tanpa jawaban: Chromium menganggap proxy gagal, halaman tidak termuat
+    };
+    if u.scheme() != "http" {
+        return; // tutup tanpa jawaban: Chromium menganggap proxy gagal, halaman tidak termuat
+    }
+    let Some(mut up) = connect_checked(host, port).await else {
+        return; // tutup tanpa jawaban: Chromium menganggap proxy gagal, halaman tidak termuat
+    };
+    let mut path = u.path().to_string();
+    if let Some(q) = u.query() {
+        path.push('?');
+        path.push_str(q);
+    }
+    let mut out = format!("{method} {path} {version}\r\n");
+    for l in lines {
+        let low = l.to_ascii_lowercase();
+        if l.is_empty() || low.starts_with("proxy-connection:") || low.starts_with("connection:") {
+            continue;
+        }
+        out.push_str(l);
+        out.push_str("\r\n");
+    }
+    out.push_str("Connection: close\r\n\r\n");
+    if up.write_all(out.as_bytes()).await.is_err() || up.write_all(&rest).await.is_err() {
+        return;
+    }
+    let _ = tokio::io::copy_bidirectional(&mut c, &mut up).await;
 }
 
 const FIND_INPUT_JS: &str = r#"(() => {
@@ -217,15 +333,23 @@ const FIND_INPUT_JS: &str = r#"(() => {
   return true;
 })()"#;
 
+/// Dipakai untuk memastikan Enter benar-benar tidak mengirim: kotak input masih berisi teks.
+const INPUT_HAS_TEXT_JS: &str = r#"(() => {
+  const i = document.querySelector('[data-cek-input]');
+  return !!i && (i.value || '').trim().length > 0;
+})()"#;
+
+/// Tombol kirim hanya dari form yang sama atau saudara langsung kotak input.
 const CLICK_SUBMIT_JS: &str = r#"(() => {
   const i = document.querySelector('[data-cek-input]');
   if (!i) return false;
-  let n = i;
-  for (let d = 0; n && d < 4; d++, n = n.parentElement) {
-    const b = n.querySelector('button[type=submit], button:not([type]), input[type=submit], [role=button]');
-    if (b) { b.click(); return true; }
-  }
-  return false;
+  const sel = 'button[type=submit], input[type=submit], button:not([type])';
+  const f = i.closest('form');
+  let b = f ? f.querySelector(sel) : null;
+  if (!b && i.parentElement) b = [...i.parentElement.children].find(e => e !== i && e.matches(sel));
+  if (!b) return false;
+  b.click();
+  return true;
 })()"#;
 
 impl WebchatConnector {
@@ -270,13 +394,33 @@ impl WebchatConnector {
         let mut last = None;
         // Browser bersama yang mati diluncurkan ulang sekali.
         for _ in 0..2 {
-            let browser = shared_browser().await?;
+            let (browser, alive) = shared_browser().await?;
             match Self::open_page(browser, url, timeout, quiet, allow_private).await {
                 Ok(c) => return Ok(c),
-                Err(e) => last = Some(e),
+                Err(e) => {
+                    last = Some(e);
+                    if alive.load(Ordering::SeqCst) {
+                        break;
+                    }
+                }
             }
         }
         Err(last.unwrap_or_else(|| anyhow!("gagal membuka halaman")))
+    }
+
+    /// Hanya untuk uji: seperti `open` tapi port loopback tertentu dikecualikan dari penyaring.
+    #[doc(hidden)]
+    pub async fn open_exempting(
+        url: &str,
+        timeout: Duration,
+        quiet: Duration,
+        ports: &[u16],
+    ) -> anyhow::Result<Self> {
+        if let Ok(mut g) = EXEMPT_PORTS.lock() {
+            g.get_or_insert_with(HashSet::new)
+                .extend(ports.iter().copied());
+        }
+        Self::open_inner(url, timeout, quiet, false, false).await
     }
 
     async fn open_page(
@@ -286,46 +430,52 @@ impl WebchatConnector {
         quiet: Duration,
         allow_private: bool,
     ) -> anyhow::Result<Self> {
-        let ctx = browser
-            .create_browser_context(CreateBrowserContextParams::default())
-            .await?;
-        let params = CreateTargetParams::builder()
-            .url("about:blank")
-            .browser_context_id(ctx.clone())
-            .build()
-            .map_err(|e| anyhow!(e))?;
-        let page = match browser.new_page(params).await {
-            Ok(p) => p,
-            Err(e) => {
-                let _ = browser.dispose_browser_context(ctx).await;
-                return Err(e.into());
-            }
-        };
-        let guard = if allow_private {
-            tokio::spawn(async {})
-        } else {
-            let events = page.event_listener::<EventRequestPaused>().await?;
-            page.execute(EnableParams::default()).await?;
-            spawn_guard(page.clone(), events)
-        };
+        let mut ctx_params = CreateBrowserContextParams::default();
+        if !allow_private {
+            let port = PROXY_PORT.load(Ordering::SeqCst);
+            ctx_params.proxy_server = Some(format!("http://127.0.0.1:{port}"));
+            ctx_params.proxy_bypass_list = Some("<-loopback>".into());
+        }
+        let ctx = browser.create_browser_context(ctx_params).await?;
         let mut me = Self {
-            page: Some(page.clone()),
-            browser,
-            ctx: Some(ctx),
-            guard,
+            page: None,
+            browser: browser.clone(),
+            ctx: Some(ctx.clone()),
             timeout,
             quiet,
         };
+        match Self::load(&browser, ctx, url, timeout, allow_private, &mut me.page).await {
+            Ok(()) => Ok(me),
+            Err(e) => {
+                me.close().await;
+                Err(e)
+            }
+        }
+    }
+
+    async fn load(
+        browser: &Browser,
+        ctx: BrowserContextId,
+        url: &str,
+        timeout: Duration,
+        allow_private: bool,
+        slot: &mut Option<Page>,
+    ) -> anyhow::Result<()> {
+        let params = CreateTargetParams::builder()
+            .url("about:blank")
+            .browser_context_id(ctx)
+            .build()
+            .map_err(|e| anyhow!(e))?;
+        let page = browser.new_page(params).await?;
+        *slot = Some(page.clone());
+        if !allow_private {
+            page.evaluate_on_new_document("window.open = () => null;")
+                .await?;
+        }
         match tokio::time::timeout(timeout, page.goto(url)).await {
-            Ok(Ok(_)) => Ok(me),
-            Ok(Err(e)) => {
-                me.close().await;
-                Err(e.into())
-            }
-            Err(_) => {
-                me.close().await;
-                Err(anyhow!("halaman terlalu lama dimuat"))
-            }
+            Ok(Ok(_)) => Ok(()),
+            Ok(Err(e)) => Err(e.into()),
+            Err(_) => Err(anyhow!("halaman terlalu lama dimuat")),
         }
     }
 
@@ -377,9 +527,12 @@ impl WebchatConnector {
                 && grown.is_none()
                 && sent_at.elapsed() >= Duration::from_secs(1).min(self.timeout / 2)
             {
-                // Enter tidak mengirim: coba klik tombol submit terdekat.
                 fell_back = true;
-                Self::eval_bool(&page, CLICK_SUBMIT_JS).await;
+                // Hanya kalau Enter jelas tidak mengirim (teks masih di kotak input): klik tombol kirim
+                // di form/saudara yang sama. Balasan yang sekadar lambat tidak memicu kirim ulang.
+                if Self::eval_bool(&page, INPUT_HAS_TEXT_JS).await {
+                    Self::eval_bool(&page, CLICK_SUBMIT_JS).await;
+                }
             }
             if grown.is_some() && changed_at.elapsed() >= self.quiet {
                 return grown;
@@ -430,19 +583,13 @@ impl Connector for WebchatConnector {
     }
 
     async fn close(&mut self) {
-        self.guard.abort();
+        let t = Duration::from_secs(5);
         if let Some(page) = self.page.take() {
-            let _ = page.close().await;
+            let _ = tokio::time::timeout(t, page.close()).await;
         }
         if let Some(ctx) = self.ctx.take() {
-            let _ = self.browser.dispose_browser_context(ctx).await;
+            let _ = tokio::time::timeout(t, self.browser.dispose_browser_context(ctx)).await;
         }
-    }
-}
-
-impl Drop for WebchatConnector {
-    fn drop(&mut self) {
-        self.guard.abort();
     }
 }
 

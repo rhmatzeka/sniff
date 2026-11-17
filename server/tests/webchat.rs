@@ -180,3 +180,133 @@ async fn request_guard_blocks_private_navigation() {
     assert!(r.is_err());
     assert_eq!(hits.load(std::sync::atomic::Ordering::SeqCst), 0);
 }
+
+use axum::extract::State;
+use axum::routing::post;
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+const SLOW_BUTTON_PAGE: &str = r#"<html><body><div id=log></div>
+<textarea id=m></textarea><button id=b>Kirim</button>
+<script>
+document.getElementById('b').onclick = function () {
+  var v = document.getElementById('m').value; document.getElementById('m').value = '';
+  fetch('/post', {method: 'POST', body: v}).then(r => r.text()).then(t => {
+    var d = document.createElement('div'); d.textContent = t; document.getElementById('log').appendChild(d); });
+};
+</script></body></html>"#;
+
+async fn slow_server(page: &'static str, posts: Arc<AtomicUsize>) -> String {
+    let app = Router::new()
+        .route("/", get(move || async move { Html(page) }))
+        .route(
+            "/post",
+            post(|State(c): State<Arc<AtomicUsize>>| async move {
+                c.fetch_add(1, Ordering::SeqCst);
+                tokio::time::sleep(Duration::from_millis(2500)).await;
+                "balasan lambat"
+            }),
+        )
+        .with_state(posts);
+    serve(app).await
+}
+
+#[tokio::test]
+async fn slow_reply_sends_exactly_once() {
+    if !have_chrome() {
+        return;
+    }
+    // Enter tidak melakukan apa-apa (textarea tanpa handler) -> fallback klik tombol, sekali saja,
+    // dan balasan lambat (2,5 s) tidak memicu kirim ulang.
+    let posts = Arc::new(AtomicUsize::new(0));
+    let base = slow_server(SLOW_BUTTON_PAGE, posts.clone()).await;
+    let mut c = WebchatConnector::open_with(
+        &base,
+        Duration::from_secs(10),
+        Duration::from_millis(400),
+        true,
+    )
+    .await
+    .unwrap();
+    let r = c.send("halo").await;
+    c.close().await;
+    assert_eq!(r.as_deref(), Some("balasan lambat"));
+    assert_eq!(posts.load(Ordering::SeqCst), 1);
+}
+
+const SLOW_ENTER_PAGE: &str = r#"<html><body><div id=log></div><textarea id=m></textarea>
+<button onclick="alert(1)">Lain</button>
+<script>
+document.getElementById('m').addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter') return; e.preventDefault();
+  var v = this.value; this.value = '';
+  fetch('/post', {method: 'POST', body: v}).then(r => r.text()).then(t => {
+    var d = document.createElement('div'); d.textContent = t; document.getElementById('log').appendChild(d); });
+});
+</script></body></html>"#;
+
+#[tokio::test]
+async fn slow_reply_with_enter_handler_sends_once() {
+    if !have_chrome() {
+        return;
+    }
+    let posts = Arc::new(AtomicUsize::new(0));
+    let base = slow_server(SLOW_ENTER_PAGE, posts.clone()).await;
+    let mut c = WebchatConnector::open_with(
+        &base,
+        Duration::from_secs(10),
+        Duration::from_millis(400),
+        true,
+    )
+    .await
+    .unwrap();
+    let r = c.send("halo").await;
+    c.close().await;
+    assert_eq!(r.as_deref(), Some("balasan lambat"));
+    assert_eq!(posts.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn iframe_popup_and_fetch_to_private_host_get_zero_requests() {
+    if !have_chrome() {
+        return;
+    }
+    for exempt_b in [false, true] {
+        let hits = Arc::new(AtomicUsize::new(0));
+        let h = hits.clone();
+        let b = serve(Router::new().fallback(get(move || {
+            let h = h.clone();
+            async move {
+                h.fetch_add(1, Ordering::SeqCst);
+                Html("<html><body>rahasia</body></html>")
+            }
+        })))
+        .await;
+        let page = format!(
+            "<html><body><textarea></textarea><iframe src='{b}/i'></iframe>\
+             <script>window.open('{b}/p'); fetch('{b}/f',{{mode:'no-cors'}}); new Worker(URL.createObjectURL(new Blob([\"fetch('{b}/w',{{mode:'no-cors'}})\"])));</script></body></html>"
+        );
+        let a = serve(Router::new().route("/", get(move || async move { Html(page) }))).await;
+        let port = |u: &str| u.rsplit(':').next().unwrap().parse::<u16>().unwrap();
+        let mut ports = vec![port(&a)];
+        if exempt_b {
+            ports.push(port(&b));
+        }
+        let mut c = WebchatConnector::open_exempting(
+            &a,
+            Duration::from_secs(5),
+            Duration::from_millis(300),
+            &ports,
+        )
+        .await
+        .unwrap();
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        c.close().await;
+        let n = hits.load(Ordering::SeqCst);
+        if exempt_b {
+            // Kontrol: tanpa penyaring halaman memang menjangkau host B (iframe/fetch/worker).
+            assert!(n >= 1, "kontrol gagal: halaman tidak menjangkau B");
+        } else {
+            assert_eq!(n, 0, "B menerima {n} request");
+        }
+    }
+}
