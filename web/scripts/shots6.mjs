@@ -29,7 +29,7 @@ for (const [tag, w, h] of [['d', 1440, 900], ['m', 390, 844]].filter(([t]) => !p
     const pf = paper / (raw.length / 3);
     if (y > h * 1.2 && y < batas - h * 0.2 && pf > 0.85) { gap++; console.log('GAP kertas', tag, 'y=' + y, (pf * 100).toFixed(0) + '%'); }
     run = dark ? run + 1 : 0; maxRun = Math.max(maxRun, run);
-    if (i % 4 === 0) await sharp(buf).toFile(`${out}/v7-${tag}-${String(i).padStart(3, '0')}.png`);
+    if (i % 4 === 0) await sharp(buf).toFile(`${out}/${process.env.VTAG ?? 'v7'}-${tag}-${String(i).padStart(3, '0')}.png`);
   }
   console.log(tag, 'frame kertas kosong >85%:', gap);
   if (gap) process.exitCode = 1;
@@ -37,7 +37,7 @@ for (const [tag, w, h] of [['d', 1440, 900], ['m', 390, 844]].filter(([t]) => !p
   const cols = 8, fw = Math.round(w / (tag === 'd' ? 5 : 2.6)), fh = Math.round(h / (tag === 'd' ? 5 : 2.6));
   const rows = Math.ceil(frames.length / cols);
   const tiles = await Promise.all(frames.map((f) => sharp(f).resize(fw, fh).toBuffer()));
-  await sharp({ create: { width: fw * cols, height: fh * rows, channels: 3, background: '#888' } }).composite(tiles.map((t, i) => ({ input: t, left: (i % cols) * fw, top: Math.floor(i / cols) * fh }))).png().toFile(`${out}/v7-${tag}-contact.png`);
+  await sharp({ create: { width: fw * cols, height: fh * rows, channels: 3, background: '#888' } }).composite(tiles.map((t, i) => ({ input: t, left: (i % cols) * fw, top: Math.floor(i / cols) * fh }))).png().toFile(`${out}/${process.env.VTAG ?? 'v7'}-${tag}-contact.png`);
   await page.close();
 }
 await b.close();

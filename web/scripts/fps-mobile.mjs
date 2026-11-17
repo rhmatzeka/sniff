@@ -38,6 +38,7 @@ for (let r = 0; r < reps; r++) {
     const fr = frames.filter(([, y]) => y >= top - h * 0.3 && y < top + ht - h * 0.3).map(([d]) => d).filter((d) => d < 400);
     if (fr.length < 8) continue;
     const sorted = [...fr].sort((a, b) => a - b);
+    if (process.env.DUMP) console.log(name, 'lambat di', frames.filter(([d, y]) => d > 40 && d < 400 && y >= top - h * 0.3 && y < top + ht - h * 0.3).map(([d, y]) => `${Math.round((y - top) / h * 100)}vh:${Math.round(d)}`).join(' '));
     const o = acc.get(name) ?? { fps: [], p95: [], bad: [] };
     o.fps.push(1000 / (fr.reduce((a, c) => a + c, 0) / fr.length)); o.p95.push(sorted[Math.floor(sorted.length * 0.95)]); o.bad.push(fr.filter((d) => d > 50).length);
     acc.set(name, o);
