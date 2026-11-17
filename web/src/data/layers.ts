@@ -1,8 +1,18 @@
 // Lapisan tiap ilustrasi: d = kedalaman gulir (persen tinggi, negatif = naik), x = faktor pointer,
 // ax/per = ayun mendatar (px, detik), rot/rper = ayun putar (derajat, detik), fl/fper = kedip opasitas,
 // pulse = denyut skala, org = titik putar, m = tampil di HP.
-export interface Lapis { n: string; d: number; x?: number; ax?: number; per?: number; rot?: number; rper?: number; fl?: number; fper?: number; pulse?: number; pz?: number; lamp?: 1; rise?: number; org?: string; m?: 0; grab?: 1; inline?: 1 }
+export interface Lapis { n: string; d: number; x?: number; ax?: number; per?: number; rot?: number; rper?: number; fl?: number; fper?: number; pulse?: number; pz?: number; lamp?: 1; rise?: number; org?: string; m?: 0; grab?: 1; inline?: 1; h?: 'sky' | 'bank'; k?: 'bank' | 'ground' | 'fig' | 'clouds' }
 export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
+  // panel pembuka: langit gelap bergores, awan, tumpukan kabut yang tumbuh, tanah yang naik, detektif yang muncul dari kabut
+  's1-detektif': { w: 1600, h: 900, l: [
+    { n: 'sky', h: 'sky', d: 0 },
+    { n: 'clouds', k: 'clouds', d: -1.2, x: 0.5, ax: 26, per: 36 },
+    { n: 'bank', h: 'bank', k: 'bank', d: 0.2 },
+    { n: 'ground', k: 'ground', d: 0 },
+    { n: 'fig', k: 'fig', d: 1.0, x: 1.1, rot: 0.6, rper: 5, org: '50% 96%', pz: 0.16 },
+    { n: 'fx', d: 1.9, x: 1.8, fl: 0.12, fper: 1.7, m: 0, pz: 0.26 },
+  ] },
+  'p6-portret': { w: 900, h: 1200, l: [{ n: 'fig', d: 0.8, x: 1.1, pz: 0.1 }] },
   'p1-kota': { w: 1600, h: 900, l: [
     { n: 'bg', d: 0 },
     { n: 'clouds', d: -1.6, x: 0.5, ax: 36, per: 40 },

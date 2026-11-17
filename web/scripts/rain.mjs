@@ -7,9 +7,9 @@ const b = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? `${
 const page = await b.newPage({ viewport: { width: 1440, height: 900 } });
 await page.goto((process.env.BASE ?? 'http://127.0.0.1:8080') + '/', { waitUntil: 'networkidle' });
 let bad = 0;
-for (const sel of ['.a1', '.a2', '.a4']) {
+for (const sel of ['.a1', '.a4']) {
   const top = await page.$eval(sel, (e) => e.offsetTop);
-  await page.evaluate((y) => scrollTo(0, y + 300), top);
+  await page.evaluate((y) => scrollTo(0, y), top + (sel === '.a1' ? 300 : 650));
   await page.waitForTimeout(1500);
   const box = await page.$eval(`${sel} .hujan`, (e) => { const r = e.getBoundingClientRect(); return { x: Math.max(0, r.x), y: Math.max(0, r.y), width: Math.min(r.width, 1440 - Math.max(0, r.x)), height: Math.min(r.height, 900 - Math.max(0, r.y)) }; });
   const clip = { x: Math.round(box.x), y: Math.round(box.y), width: Math.round(box.width), height: Math.round(box.height) };

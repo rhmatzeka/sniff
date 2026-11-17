@@ -376,3 +376,9 @@ export function p5mata() {
   o += P(shape([[0, 0], [1200, 0], [1200, 62], [820, 78], [380, 70], [0, 64]], { sharp: true }), INK);
   return svg(1200, 400, o);
 }
+
+// Potret detektif tampak samping besar (adegan 2), tanpa latar: tampil di depan panel pucat.
+export function p6() {
+  seed(81);
+  return svgv('0 0 900 1200', 900, 1200, '<!--L:fig-->' + bust('q'));
+}

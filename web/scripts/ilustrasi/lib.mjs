@@ -4,6 +4,8 @@ export const seed = (n) => { S = n; };
 export const rnd = () => { S = (S * 1664525 + 1013904223) >>> 0; return S / 4294967296; };
 const vn = (x, s) => { const f = (k) => { const v = Math.sin(k * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); }; const i = Math.floor(x), t = x - i, u = t * t * (3 - 2 * t); return f(i) * (1 - u) + f(i + 1) * u; };
 const R = (n) => Math.round(n);
+export let INKW = 1; // pengali tebal kontur (gaya halus)
+export const setInkW = (v) => { INKW = v; };
 export function cr(pts, closed = false, step = 11) {
   const N = pts.length, out = [];
   const g = (i) => (closed ? pts[((i % N) + N) % N] : pts[Math.max(0, Math.min(N - 1, i))]);
@@ -51,7 +53,7 @@ export function ink(pts, o = {}) {
     const t = i / Math.max(1, n - 1);
     const prof = closed ? 1 : 1 - taper + taper * Math.pow(Math.sin(Math.PI * t), 0.55);
     const side = closed ? 1 + 0.65 * (nx * L[0] + ny * L[1]) : 1;
-    const h = (w / 2) * prof * side * (1 + wob * (vn(i * 0.4, sd) - 0.5) * 2);
+    const h = ((w * INKW) / 2) * prof * side * (1 + wob * (vn(i * 0.4, sd) - 0.5) * 2);
     A.push([p[0] + nx * h, p[1] + ny * h]);
     B.push([p[0] - nx * h, p[1] - ny * h]);
   }
@@ -86,6 +88,9 @@ export const defs = (extra = '') => `<defs>
 <pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(52)"><rect width="6" height="1.3" fill="${INK}"/></pattern>
 <pattern id="hw" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="7" height="1.4" fill="#fff"/></pattern>
 <pattern id="hv" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="1.4" height="6" fill="${INK}"/></pattern>
+<pattern id="hf" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="3.4" height=".9" fill="${INK}"/></pattern>
+<pattern id="hdf" width="2.6" height="2.6" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="2.6" height="1.25" fill="${INK}"/></pattern>
+<pattern id="hxf" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(52)"><rect width="3.4" height=".8" fill="${INK}"/></pattern>
 <pattern id="dt" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="${INK}"/></pattern>
 ${extra}</defs>`;
 export const svg = (w, h, body, extra = '') => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${defs(extra)}${body}</svg>`;

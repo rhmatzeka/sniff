@@ -1,11 +1,16 @@
 // Menulis SVG per lapisan: penanda <!--L:nama--> dalam isi SVG memisahkan lapisan (urutan gambar = urutan tumpuk).
 import { writeFileSync, readdirSync, unlinkSync } from 'node:fs';
 import * as S from './scenes.mjs';
+import { setInkW } from './lib.mjs';
 const out = new URL('../../src/assets/komik/svg/', import.meta.url).pathname;
-const mods = { 'p0-kabut': 'p0', 'p1-kota': 'p1', 'p1-inset-hp': 'p1hp', 'p2-detektif': 'p2', 'p2-inset-wajah': 'p2inset', 'p3-interogasi': 'p3', 'p4-kenari': 'p4', 'p5-potret': 'p5', 'p5-inset-mata': 'p5mata' };
+const mods = { 'p0-kabut': 'p0', 'p1-kota': 'p1', 'p1-inset-hp': 'p1hp', 'p2-detektif': 'p2', 'p2-inset-wajah': 'p2inset', 'p3-interogasi': 'p3', 'p4-kenari': 'p4', 'p5-potret': 'p5', 'p5-inset-mata': 'p5mata', 'p6-portret': 'p6' };
+// gaya halus: kontur lebih tipis, arsir lebih rapat (kecuali kabut dan kota yang sudah cocok)
+const fine = new Set(['p1-inset-hp', 'p2-detektif', 'p2-inset-wajah', 'p3-interogasi', 'p4-kenari', 'p5-potret', 'p5-inset-mata', 'p6-portret']);
 for (const f of readdirSync(out)) unlinkSync(out + f);
 for (const [name, fn] of Object.entries(mods)) {
-  const s = S[fn]();
+  setInkW(fine.has(name) ? 0.62 : 1);
+  let s = S[fn]();
+  if (fine.has(name)) s = s.replace(/url\(#h\)/g, 'url(#hf)').replace(/url\(#hd\)/g, 'url(#hdf)').replace(/url\(#hx\)/g, 'url(#hxf)');
   const i = s.indexOf('</defs>') + 7, j = s.lastIndexOf('</svg>');
   const head = s.slice(0, i), body = s.slice(i, j);
   const parts = body.split(/<!--L:(\w+)-->/);

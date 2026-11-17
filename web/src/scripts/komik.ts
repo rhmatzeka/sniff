@@ -1,5 +1,5 @@
-// Adegan komik layar penuh, mengalir alami. Satu loop rAF: progres gulir yang dihaluskan (lerp) menggeser
-// tiap lapisan dengan kedalaman berbeda, menjalankan masuk keystone antar panel dan satu sapuan tinta, parallax pointer
+// Halaman komik: adegan 1 = pembuka yang menjadi panel (diskrub gulir), sisanya panel yang mengalir natural. Satu loop rAF: progres gulir yang dihaluskan (lerp) menggeser
+// tiap lapisan dengan kedalaman berbeda, menjalankan dorongan kamera halus tiap panel dan satu sapuan tinta, parallax pointer
 // (atau ayun pelan di layar sentuh), gerak ambient, dan interaksi tahan & geser di bab 4.
 // Hanya bagian yang terlihat diproses; geometri dihitung sekali (bukan tiap frame).
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -7,16 +7,18 @@ const root = document.documentElement;
 const n = (v: string | undefined): number => Number(v ?? 0);
 const clamp = (v: number, lo = 0, hi = 1): number => (v < lo ? lo : v > hi ? hi : v);
 
-interface Lap { el: HTMLElement; d: number; x: number; ax: number; per: number; rot: number; rper: number; fl: number; fper: number; pulse: number; grab: boolean; pz: number; lamp: boolean; rise: number }
-interface Adegan { el: HTMLElement; top: number; h: number; kol: HTMLElement; lap: Lap[]; drift: { el: HTMLElement; d: number; dx: number }[]; key: boolean; spl: HTMLElement | null; sp: number; vis: boolean }
+interface Lap { el: HTMLElement; d: number; x: number; ax: number; per: number; rot: number; rper: number; fl: number; fper: number; pulse: number; grab: boolean; pz: number; lamp: boolean; rise: number; k: string }
+interface Adegan { el: HTMLElement; top: number; h: number; kol: HTMLElement; lap: Lap[]; drift: { el: HTMLElement; d: number; dx: number }[]; intro: boolean; range: number; pg: HTMLElement; i: Record<string, HTMLElement>; spl: HTMLElement | null; sp: number; vis: boolean }
 
 const adegan: Adegan[] = [...document.querySelectorAll<HTMLElement>('.adegan')].map((el) => ({
   el, top: 0, h: 0,
-  kol: el.querySelector<HTMLElement>('.kolase') as HTMLElement,
-  lap: [...el.querySelectorAll<HTMLElement>('.ly')].map((l) => ({ el: l, d: n(l.dataset['d']), x: n(l.dataset['x']), ax: n(l.dataset['ax']), per: n(l.dataset['per']), rot: n(l.dataset['rot']), rper: n(l.dataset['rper']), fl: n(l.dataset['fl']), fper: n(l.dataset['fper']), pulse: n(l.dataset['pulse']), grab: l.dataset['grab'] === '1', pz: n(l.dataset['pz']), lamp: l.dataset['lamp'] === '1', rise: n(l.dataset['rise']) })),
-  drift: [...el.querySelectorAll<HTMLElement>('.drift')].map((d) => ({ el: d, d: n(d.dataset['d']), dx: n(d.dataset['dx']) })),
-  key: el.dataset['key'] === '1',
-  spl: el.dataset['splotch'] === '1' ? el.querySelector<HTMLElement>('.panel-k.besar .isi') : null,
+  kol: el.querySelector<HTMLElement>('.pg') as HTMLElement,
+  lap: [...el.querySelectorAll<HTMLElement>('.ly')].map((l) => ({ el: l, d: n(l.dataset['d']), x: n(l.dataset['x']), ax: n(l.dataset['ax']), per: n(l.dataset['per']), rot: n(l.dataset['rot']), rper: n(l.dataset['rper']), fl: n(l.dataset['fl']), fper: n(l.dataset['fper']), pulse: n(l.dataset['pulse']), grab: l.dataset['grab'] === '1', pz: n(l.dataset['pz']), lamp: l.dataset['lamp'] === '1', rise: n(l.dataset['rise']), k: l.dataset['k'] ?? '' })),
+  drift: [...el.querySelectorAll<HTMLElement>('.drift:not([data-i])')].map((d) => ({ el: d, d: n(d.dataset['d']), dx: n(d.dataset['dx']) })),
+  intro: el.classList.contains('a1'), range: 1,
+  pg: (el.querySelector<HTMLElement>('.s1cam') ?? el.querySelector<HTMLElement>('.pg')) as HTMLElement,
+  i: Object.fromEntries([...el.querySelectorAll<HTMLElement>('[data-i],.mg,.inti')].map((e) => [e.dataset['i'] ?? (e.classList.contains('inti') ? 'T' : e.className.replace('mg ', '')), e])),
+  spl: el.dataset['splotch'] === '1' ? el.querySelector<HTMLElement>('.panel-k.fr .isi') : null,
   sp: 0, vis: false,
 }));
 const wipe = document.querySelector<HTMLElement>('.wipe');
@@ -26,7 +28,7 @@ let wTop = 0, wPin = 1, wq = 0, wvis = false, wOn = false;
 let VW = innerWidth, VH = innerHeight;
 function ukur(): void {
   VW = innerWidth; VH = innerHeight;
-  for (const a of adegan) { const r = a.el.getBoundingClientRect(); a.top = r.top + scrollY; a.h = r.height; }
+  for (const a of adegan) { const r = a.el.getBoundingClientRect(); a.top = r.top + scrollY; a.h = r.height; if (a.intro) a.range = Math.max(1, (a.el.querySelector<HTMLElement>('.s1pin')?.offsetHeight ?? VH * 3) - VH); }
   if (wipe) { const r = wipe.getBoundingClientRect(); wTop = r.top + scrollY; wPin = Math.max(1, wipe.offsetHeight - ((wipe.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0)); }
 }
 
@@ -82,29 +84,49 @@ function frame(now: number): void {
   for (const a of adegan) {
     if (!a.vis) continue;
     any = true;
-    const p = (sy + vh - a.top) / (a.h + vh);
+    const p = a.intro ? (sy - a.top) / a.range : (sy + vh - a.top) / (a.h + vh);
     delta += Math.abs(p - a.sp);
     a.sp += (p - a.sp) * k;
     const s = clamp(a.sp, -0.1, 1.1) - 0.5;
     const g = desk ? 1 : 0.55;
+    const us = clamp(a.sp);
     for (const l of a.lap) {
       const x = px * l.x * 14 * g + (l.grab ? gx : 0);
-      const y = s * l.d * 12 * g + py * l.x * 7 * g + (l.grab ? gy / 8 : 0) + 0;
-      const sc = 1 + l.pz * 0.45 * (clamp(a.sp, 0, 1.1) - 0.45);
-      l.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(2)}%,0) scale(${sc.toFixed(3)})`;
+      let y = s * l.d * 12 * g + py * l.x * 7 * g + (l.grab ? gy / 8 : 0);
+      let sc = 1 + l.pz * 0.45 * (clamp(a.sp, 0, 1.1) - 0.45);
+      let sy2 = 1;
+      if (a.intro && l.k) {
+        if (l.k === 'bank') { sy2 = 0.1 + 0.9 * ease(clamp((us - 0.03) / 0.26)); y = 0; sc = 1; }
+        else if (l.k === 'clouds') y += (1 - ease(clamp((us - 0.04) / 0.3))) * 100 + 26;
+        else if (l.k === 'ground') y = (1 - ease(clamp((us - 0.28) / 0.22))) * 100;
+        else if (l.k === 'fig') y += (1 - ease(clamp((us - 0.22) / 0.3))) * 92;
+      }
+      l.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(2)}%,0) scale(${sc.toFixed(3)},${(sc * sy2).toFixed(3)})`;
     }
     for (const d of a.drift) {
       const dy = s * d.d * vh * (desk ? 0.4 : 0.08);
       const ex = d.dx * (1 - ease(clamp(p / 0.45))) * VW * 0.5;
       d.el.style.transform = `translate3d(${(px * d.d * 5 + ex).toFixed(1)}px,${dy.toFixed(1)}px,0)`;
     }
-    {
-      const ek = ease(clamp(p / 0.5));
-      const th = a.key ? 28 * (1 - ek) : 0;
-      const ks = a.key ? 0.94 + 0.06 * ek : 1;
-      a.kol.style.transform = `perspective(${a.key ? 900 : 1400}px) rotateX(${(th - (desk ? py * 1.6 : 0)).toFixed(2)}deg) rotateY(${(desk ? px * 1.6 : 0).toFixed(2)}deg) scale(${ks.toFixed(3)})`;
+    if (a.intro) {
+      const I = a.i;
+      const T = I['T'], L = I['L'], R = I['R'], CL = I['CL'], CR = I['CR'];
+      if (T) T.style.transform = `translate3d(0,${(-ease(clamp(us / 0.26)) * vh * 0.95).toFixed(0)}px,0)`;
+      const em = ease(clamp((us - 0.3) / 0.16));
+      const ml = I['mg-l'], mr = I['mg-r'], mb = I['mg-b'];
+      if (ml) ml.style.transform = `translate3d(${(-(1 - em) * 100).toFixed(1)}%,0,0)`;
+      if (mr) mr.style.transform = `translate3d(${((1 - em) * 100).toFixed(1)}%,0,0)`;
+      if (mb) mb.style.transform = `translate3d(0,${((1 - em) * 100).toFixed(1)}%,0)`;
+      const ei = ease(clamp((us - 0.45) / 0.4)), ec = ease(clamp((us - 0.7) / 0.22));
+      if (L) L.style.transform = `translate3d(${(-0.1 * VW * (1 - ei)).toFixed(0)}px,${(1.02 * vh * (1 - ei)).toFixed(0)}px,0)`;
+      if (R) R.style.transform = `translate3d(${(0.12 * VW * (1 - ei)).toFixed(0)}px,${(1.05 * vh * (1 - ei)).toFixed(0)}px,0)`;
+      if (CL) CL.style.transform = `translate3d(${(-1.0 * VW * (1 - ec)).toFixed(0)}px,0,0)`;
+      if (CR) CR.style.transform = `translate3d(${(1.0 * VW * (1 - ec)).toFixed(0)}px,0,0)`;
+      a.pg.style.transform = `scale(${(1 + 0.12 * ease(clamp((us - 0.58) / 0.4))).toFixed(3)})`;
+    } else {
+      a.pg.style.transform = `scale(${(1 + 0.08 * ease(clamp((p - 0.25) / 0.5))).toFixed(3)})`;
     }
-    if (a.el.classList.contains('a1')) trig('ph', p > 0.3, p < 0.1, ['phone']);
+    if (a.el.classList.contains('a1')) trig('ph', p > 0.55, p < 0.3, ['phone']);
     if (a.el.classList.contains('a3')) trig('gl', p > 0.3, p < 0.1, ['glitch']);
     if (a.el.classList.contains('a4')) trig('ch', p > 0.3, p < 0.1, ['chirp']);
     if (a.el.classList.contains('a5')) trig('st', p > 0.45, p < 0.2, ['thud']);
@@ -158,20 +180,7 @@ if (!reduce) {
     }
   }, { rootMargin: '150% 0px 150% 0px' });
   for (const a of adegan) near.observe(a.el);
-  const hero = document.querySelector('.pembuka');
-  const latar = document.querySelector<HTMLElement>('.latar');
-  if (hero) new IntersectionObserver((es) => root.classList.toggle('diam', !es[0]?.isIntersecting)).observe(hero);
-  const kabutEl = document.querySelector<HTMLElement>('.kabut');
-  const intiEl = document.querySelector<HTMLElement>('.inti');
-  const geserLatar = (): void => {
-    const f = clamp(scrollY / Math.max(1, VH));
-    if (latar) latar.style.transform = `scaleX(${(1 - 0.02 * f).toFixed(4)})`;
-    if (kabutEl) kabutEl.style.transform = `scale(1,${(1 + 1.0 * f).toFixed(3)})`;
-    if (intiEl) intiEl.style.transform = `translate3d(0,${(f * VH * 0.4).toFixed(0)}px,0)`;
-  };
   addEventListener('scroll', scenePos, { passive: true });
-  addEventListener('scroll', geserLatar, { passive: true });
-  geserLatar();
   addEventListener('scroll', wake, { passive: true });
   addEventListener('pointermove', wake, { passive: true });
 }
