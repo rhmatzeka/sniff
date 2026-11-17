@@ -1,4 +1,4 @@
-// Tes render offline musik (OfflineAudioContext): tidak senyap, tidak clipping (puncak <= 0.95), jumlah suara <= 24.
+// Tes render offline efek suara (OfflineAudioContext): tidak senyap, tidak clipping (puncak <= 0.95), jumlah suara <= 24. Musik rekaman diuji di musik-jaringan.mjs.
 import { createRequire } from 'node:module';
 import { readdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
@@ -17,8 +17,6 @@ const res = await page.evaluate(async (url) => {
     const sr = 44100, secs = 8;
     const ctx = new OfflineAudioContext(2, sr * secs, sr);
     const eng = m.createEngine(ctx);
-    eng.setScene(scene);
-    eng.schedule(0, secs);
     for (const [n, t] of [['whoosh', 1], ['phone', 2], ['glitch', 3], ['chirp', 4], ['thud', 5]]) eng.sfx(n, t);
     const buf = await ctx.startRendering();
     let peak = 0, sum = 0, n = 0;

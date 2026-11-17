@@ -255,3 +255,5 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 .masuk p{margin:0 0 .5rem;font-size:.82rem;font-weight:700;line-height:1.35}
 .masuk div{display:flex;gap:.4rem;flex-wrap:wrap}
 .masuk .tombol{min-height:2.4rem;padding:.4rem .7rem;font-size:.68rem;box-shadow:2px 2px 0 var(--tinta)}
+
+.kredit{margin:.8rem 0 0;font-size:.7rem;opacity:.8}.kredit a{color:inherit}
