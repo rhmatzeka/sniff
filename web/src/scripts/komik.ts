@@ -33,8 +33,10 @@ function offsetIn(el: HTMLElement, anc: HTMLElement): [number, number] {
   return [x, y];
 }
 
+let VW = innerWidth, VH = innerHeight;
 function ukur(): void {
-  const vw = innerWidth, vh = innerHeight;
+  VW = innerWidth; VH = innerHeight;
+  const vw = VW, vh = VH;
   for (const a of adegan) { const r = a.el.getBoundingClientRect(); a.top = r.top + scrollY; a.h = r.height; }
   for (const q of pins) {
     q.H = q.pin.offsetHeight;
@@ -97,7 +99,7 @@ function trig(key: string, now: boolean, off: boolean, name: string[]): void {
 let curScene = 0;
 function scenePos(): void {
   let c = 1;
-  adegan.forEach((a, i) => { if (a.top <= scrollY + innerHeight * 0.55) c = i + 1; });
+  adegan.forEach((a, i) => { if (a.top <= scrollY + VH * 0.55) c = i + 1; });
   if (c !== curScene) { curScene = c; dispatchEvent(new CustomEvent('cek:scene', { detail: c })); }
 }
 const ease = (q: number): number => q * q * (3 - 2 * q);
@@ -108,8 +110,8 @@ function frame(now: number): void {
   last = now;
   let delta = 0;
   const k = 1 - Math.exp(-dt * 7.5);
-  const vh = innerHeight;
-  const desk = innerWidth >= 900;
+  const sy = scrollY, vh = VH; // baca sekali sebelum menulis style (hindari recalc paksa)
+  const desk = VW >= 900;
   delta += Math.abs(tx - px) + Math.abs(ty - py) + Math.abs(gtx - gx) + Math.abs(gty - gy);
   px += (tx - px) * k;
   py += (ty - py) * k;
@@ -120,7 +122,7 @@ function frame(now: number): void {
     if (!a.vis) continue;
     any = true;
     const pq = pins.find((x) => x.a === a);
-    const p = (scrollY + vh - a.top) / ((pq ? (pq.mark ? pq.kh : pq.H - vh) : a.h) + vh);
+    const p = (sy + vh - a.top) / ((pq ? (pq.mark ? pq.kh : pq.H - vh) : a.h) + vh);
     delta += Math.abs(p - a.sp);
     a.sp += (p - a.sp) * k;
     const s = clamp(a.sp, -0.1, 1.1) - 0.5;
@@ -134,7 +136,7 @@ function frame(now: number): void {
     }
     for (const d of a.drift) {
       const dy = s * d.d * vh * (desk ? 0.4 : 0.08);
-      const ex = d.dx * (1 - ease(clamp(p / 0.45))) * innerWidth * 0.5;
+      const ex = d.dx * (1 - ease(clamp(p / 0.45))) * VW * 0.5;
       d.el.style.transform = `translate3d(${(px * d.d * 5 + ex).toFixed(1)}px,${dy.toFixed(1)}px,0)`;
     }
     {
@@ -150,7 +152,7 @@ function frame(now: number): void {
   for (const q of pins) {
     if (!q.a.vis || !q.mark) continue;
     const start = q.kh * 0.55;
-    const zp = clamp((scrollY - q.a.top - start) / Math.max(1, q.H - vh - start));
+    const zp = clamp((sy - q.a.top - start) / Math.max(1, q.H - vh - start));
     delta += Math.abs(zp - q.zs);
     q.zs += (zp - q.zs) * k;
     const nm = q.a.el.className.match(/a(\d)/)?.[1] ?? '0';
@@ -192,14 +194,14 @@ if (!reduce) {
   const kabutEl = document.querySelector<HTMLElement>('.kabut');
   const intiEl = document.querySelector<HTMLElement>('.inti');
   const geserLatar = (): void => {
-    const f = clamp(scrollY / Math.max(1, innerHeight));
+    const f = clamp(scrollY / Math.max(1, VH));
     if (latar) latar.style.transform = `scaleX(${(1 - 0.02 * f).toFixed(4)})`;
     if (kabutEl) kabutEl.style.transform = `scale(1,${(1 + 1.0 * f).toFixed(3)})`;
-    if (intiEl) intiEl.style.transform = `translate3d(0,${(f * innerHeight * 0.4).toFixed(0)}px,0)`;
+    if (intiEl) intiEl.style.transform = `translate3d(0,${(f * VH * 0.4).toFixed(0)}px,0)`;
   };
+  addEventListener('scroll', scenePos, { passive: true });
   addEventListener('scroll', geserLatar, { passive: true });
   geserLatar();
   addEventListener('scroll', wake, { passive: true });
-  addEventListener('scroll', scenePos, { passive: true });
   addEventListener('pointermove', wake, { passive: true });
 }

@@ -1,6 +1,6 @@
 ---
 // Hujan bergerak: dua kedalaman per area (langit gelap = guratan kertas, tanah terang = guratan tinta),
-// ubin mulus yang digeser translate3d, plus riak di jalan (SMIL). Dipotong oleh bingkai panel.
+// ubin mulus yang digeser translate3d, plus riak di jalan (ubin elips yang diskalakan lewat CSS, jalan di compositor). Dipotong oleh bingkai panel.
 interface Props { w: number; h: number; langit: number; riak?: [number, number][] }
 const { w, h, langit, riak = [] } = Astro.props;
 const bawah = 100 - langit;
@@ -9,14 +9,10 @@ const bawah = 100 - langit;
   <div class="hz" style={`top:0;height:${langit}%`}><i class="r r1 rl"></i></div>
   {bawah > 0 && <div class="hz" style={`top:${langit}%;height:${bawah}%`}><i class="r r1 rt"></i></div>}
   {riak.length > 0 && (
-    <svg viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
+    <div class="rip">
       {riak.map(([x, y], i) => (
-        <ellipse cx={x} cy={y} rx="4" ry="1.5" fill="none" stroke="#141414" stroke-width="3">
-          <animate attributeName="rx" values="4;48" dur="1.8s" begin={`${(i * 0.37).toFixed(2)}s`} repeatCount="indefinite" />
-          <animate attributeName="ry" values="1.5;15" dur="1.8s" begin={`${(i * 0.37).toFixed(2)}s`} repeatCount="indefinite" />
-          <animate attributeName="stroke-opacity" values="0.8;0" dur="1.8s" begin={`${(i * 0.37).toFixed(2)}s`} repeatCount="indefinite" />
-        </ellipse>
+        <i style={`left:${((x / w) * 100).toFixed(2)}%;top:${((y / h) * 100).toFixed(2)}%;animation-delay:${(i * 0.37).toFixed(2)}s`}></i>
       ))}
-    </svg>
+    </div>
   )}
 </div>
