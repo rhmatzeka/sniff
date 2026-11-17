@@ -122,14 +122,17 @@ pub async fn check_links(urls: &[String], deps: &dyn LinkDeps, now: DateTime<Utc
             });
         }
     }
-    if let Ok(bad) = deps.unsafe_urls(urls).await {
-        for url in bad {
-            findings.push(Finding {
+    match deps.unsafe_urls(urls).await {
+        Err(e) => tracing::warn!("cek Safe Browsing gagal: {e}"),
+        Ok(bad) => {
+            for url in bad {
+                findings.push(Finding {
                 code: "link_phishing".into(),
                 level: Level::Bahaya,
                 reason: "Link ini tercatat sebagai situs penipuan atau berbahaya oleh Google Safe Browsing.".into(),
                 quote: Some(url),
             });
+            }
         }
     }
     findings
@@ -183,7 +186,8 @@ impl LinkDeps for HttpLinkDeps {
             .client
             .get(format!("{}/domain/{domain}", self.rdap_base))
             .send()
-            .await?;
+            .await
+            .map_err(reqwest::Error::without_url)?;
         if !resp.status().is_success() {
             return Ok(None);
         }
@@ -212,10 +216,13 @@ impl LinkDeps for HttpLinkDeps {
             .query(&[("key", key.as_str())])
             .json(&body)
             .send()
-            .await?
-            .error_for_status()?
+            .await
+            .map_err(reqwest::Error::without_url)?
+            .error_for_status()
+            .map_err(reqwest::Error::without_url)?
             .json()
-            .await?;
+            .await
+            .map_err(reqwest::Error::without_url)?;
         let mut out: Vec<String> = Vec::new();
         for m in v["matches"].as_array().into_iter().flatten() {
             if let Some(u) = m["threat"]["url"].as_str()
@@ -291,6 +298,21 @@ mod tests {
             "2020-05-04T10:00:00+00:00"
         );
         assert!(parse_registration(&serde_json::json!({})).is_none());
+    }
+
+    #[tokio::test]
+    async fn safe_browsing_error_does_not_leak_key() {
+        use wiremock::matchers::method;
+        use wiremock::{Mock, MockServer, ResponseTemplate};
+        let srv = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(500))
+            .mount(&srv)
+            .await;
+        let d = HttpLinkDeps::with_bases(Some("SECRETKEY123".into()), &srv.uri(), &srv.uri());
+        let e = d.unsafe_urls(&u("https://x.test")).await.unwrap_err();
+        let text = format!("{e} {e:?}");
+        assert!(!text.contains("SECRETKEY123"), "bocor: {text}");
     }
 
     #[tokio::test]

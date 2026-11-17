@@ -11,9 +11,23 @@ use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// Batas default demo publik: 20 permintaan per 10 menit per IP.
-const DEFAULT_MAX: usize = 20;
-const DEFAULT_WINDOW: Duration = Duration::from_secs(600);
+/// Batas default demo publik: 120 permintaan per 10 menit per IP (semua auditor dari srv
+/// datang lewat satu IP tunnel). Ubah lewat `DEMO_RATE_MAX` dan `DEMO_RATE_WINDOW_SECS`.
+pub const DEFAULT_MAX: usize = 120;
+pub const DEFAULT_WINDOW: Duration = Duration::from_secs(600);
+
+/// Baca batas dari nilai env mentah; kosong, nol, atau bukan angka = bawaan.
+pub fn rate_from_env(max: Option<&str>, window_secs: Option<&str>) -> (usize, Duration) {
+    let max = max
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .filter(|&n| n > 0)
+        .unwrap_or(DEFAULT_MAX);
+    let secs = window_secs
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .filter(|&n| n > 0)
+        .map_or(DEFAULT_WINDOW, Duration::from_secs);
+    (max, secs)
+}
 /// Batas isi permintaan demo.
 const BODY_LIMIT: usize = 4096;
 /// Batas keras jumlah IP yang dilacak; penuh dan tak ada yang kedaluwarsa berarti ditolak.

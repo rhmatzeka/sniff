@@ -8,6 +8,8 @@ use sqlx::{FromRow, SqlitePool};
 
 use crate::audit::types::{Report, Target};
 
+pub const STALE_JOB_ERROR: &str = "Pengecekan terhenti karena server dimulai ulang. Coba cek lagi.";
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum JobStatus {
@@ -309,6 +311,11 @@ impl Store {
         })
     }
 
+    #[cfg(test)]
+    pub(crate) fn raw_pool(&self) -> &SqlitePool {
+        &self.pool
+    }
+
     pub async fn claim_next_job(&self) -> Result<Option<Job>> {
         let row: Option<JobRow> = sqlx::query_as(
             "UPDATE jobs SET status = 'jalan' WHERE id = ( \
@@ -319,6 +326,15 @@ impl Store {
         .fetch_optional(&self.pool)
         .await?;
         row.map(JobRow::into_job).transpose()
+    }
+
+    /// Job yang tertinggal `jalan` karena server mati: tandai gagal supaya tidak menggantung selamanya.
+    pub async fn fail_stale_running_jobs(&self) -> Result<u64> {
+        let r = sqlx::query("UPDATE jobs SET status = 'gagal', error = ? WHERE status = 'jalan'")
+            .bind(STALE_JOB_ERROR)
+            .execute(&self.pool)
+            .await?;
+        Ok(r.rows_affected())
     }
 
     pub async fn update_job(&self, id: &str, patch: JobPatch) -> Result<()> {
@@ -874,6 +890,28 @@ mod tests {
         assert_eq!(c1.status, JobStatus::Jalan);
         assert_eq!(c2.id, b.id);
         assert!(s.claim_next_job().await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn stale_running_jobs_fail_on_restart() {
+        let s = store().await;
+        let a = s.create_job(&target("a"), "r", t0()).await.unwrap();
+        let b = s.create_job(&target("b"), "r", t0()).await.unwrap();
+        s.claim_next_job().await.unwrap().unwrap();
+        assert_eq!(s.fail_stale_running_jobs().await.unwrap(), 1);
+        let a = s.get_job(&a.id).await.unwrap().unwrap();
+        assert_eq!(a.status, JobStatus::Gagal);
+        assert_eq!(a.error.as_deref(), Some(STALE_JOB_ERROR));
+        assert!(
+            s.active_job_for_target(&a.target.id)
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(
+            s.get_job(&b.id).await.unwrap().unwrap().status,
+            JobStatus::Antre
+        );
     }
 
     #[tokio::test]

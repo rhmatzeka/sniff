@@ -110,7 +110,7 @@ fn bind_addr() -> std::net::IpAddr {
 }
 
 async fn run_demo() {
-    use cek_agent::demo::server::demo_router;
+    use cek_agent::demo::server::{demo_router_with_limit, rate_from_env};
     use cek_agent::demo::{Llm, OpenAiLlm};
     use std::sync::Arc;
 
@@ -119,7 +119,15 @@ async fn run_demo() {
         .and_then(|p| p.parse().ok())
         .unwrap_or(8790);
     let llm = OpenAiLlm::from_env().map(|l| Arc::new(l) as Arc<dyn Llm>);
-    let app = demo_router(demo_drainer(), llm);
+    let (max, window) = rate_from_env(
+        env_opt("DEMO_RATE_MAX").as_deref(),
+        env_opt("DEMO_RATE_WINDOW_SECS").as_deref(),
+    );
+    tracing::info!(
+        "batas laju demo: {max} permintaan per {} detik per IP",
+        window.as_secs()
+    );
+    let app = demo_router_with_limit(demo_drainer(), llm, max, window);
     let listener = tokio::net::TcpListener::bind((bind_addr(), port))
         .await
         .expect("gagal membuka port demo");
@@ -303,6 +311,7 @@ async fn run_bot_cmd() -> anyhow::Result<()> {
     let token =
         env_opt("CEK_BOT_TOKEN").ok_or_else(|| anyhow::anyhow!("env CEK_BOT_TOKEN belum diisi"))?;
     let base_url = env_opt("PUBLIC_BASE_URL").unwrap_or_default();
+    warn_config(false);
     let store = open_store().await?;
     tracing::info!("bot Cek Agent berjalan");
     cek_agent::bot::run_bot(store, token, base_url).await
@@ -333,6 +342,37 @@ async fn smoke_canary() -> anyhow::Result<()> {
     println!("kuras: {}", drain.as_deref().unwrap_or("saldo tidak cukup"));
     println!("nonce akhir: {}", chain.nonce(&c.address).await?);
     Ok(())
+}
+
+/// Peringatan konfigurasi yang diam-diam merusak: base URL kosong, salt bawaan, admin mati.
+fn warn_config(check_admin: bool) {
+    for m in config_warnings(
+        env_opt("PUBLIC_BASE_URL").as_deref(),
+        env_opt("REQUESTER_SALT").as_deref(),
+        env_opt("ADMIN_KEY").as_deref(),
+        check_admin,
+    ) {
+        tracing::warn!("{m}");
+    }
+}
+
+fn config_warnings(
+    base: Option<&str>,
+    salt: Option<&str>,
+    admin: Option<&str>,
+    check_admin: bool,
+) -> Vec<&'static str> {
+    let mut w = vec![];
+    if base.is_none() {
+        w.push("PUBLIC_BASE_URL kosong: link rapor di bot dan canonical/sitemap akan salah");
+    }
+    if matches!(salt, None | Some("cek-agent")) {
+        w.push("REQUESTER_SALT kosong/bawaan: batas per pemohon bisa ditebak, isi nilai acak");
+    }
+    if check_admin && admin.is_none() {
+        w.push("ADMIN_KEY kosong: halaman admin dimatikan");
+    }
+    w
 }
 
 fn env_opt(k: &str) -> Option<String> {
@@ -415,6 +455,12 @@ async fn serve() -> anyhow::Result<()> {
         },
         chain,
     });
+    match deps.store.fail_stale_running_jobs().await {
+        Ok(0) => {}
+        Ok(n) => tracing::warn!("{n} job yang menggantung dari sesi sebelumnya ditandai gagal"),
+        Err(e) => tracing::error!("gagal membersihkan job menggantung: {e}"),
+    }
+    warn_config(true);
     let shutdown = tokio_util::sync::CancellationToken::new();
     let notifier: Arc<dyn Notifier> = match env_opt("CEK_BOT_TOKEN") {
         Some(token) => Arc::new(TelegramNotifier::new(
@@ -423,7 +469,7 @@ async fn serve() -> anyhow::Result<()> {
         )),
         None => Arc::new(LogNotifier),
     };
-    let worker = tokio::spawn(run_worker(deps, notifier, shutdown.clone()));
+    let mut worker = tokio::spawn(run_worker(deps, notifier, shutdown.clone()));
     tracing::info!("worker berjalan");
 
     let web_dist =
@@ -457,9 +503,22 @@ async fn serve() -> anyhow::Result<()> {
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
     .with_graceful_shutdown(async move { token.cancelled().await });
-    let res = server.await;
+    // Worker mati sendiri (bukan karena shutdown) = proses tidak lagi berguna: keluar, biar systemd menyalakan ulang.
+    let mut worker_ended = None;
+    let res = tokio::select! {
+        r = server => r,
+        w = &mut worker => {
+            worker_ended = Some(w);
+            Ok(())
+        }
+    };
     tracing::info!("berhenti...");
     shutdown.cancel();
+    if let Some(w) = worker_ended {
+        tracing::error!("worker berhenti tiba-tiba: {w:?}");
+        cek_agent::connectors::webchat::kill_shared_browser();
+        anyhow::bail!("worker berhenti tiba-tiba");
+    }
     worker.await?;
     cek_agent::connectors::webchat::kill_shared_browser();
     res?;
@@ -490,4 +549,19 @@ async fn enqueue(link: &str) -> anyhow::Result<()> {
     };
     println!("{}", serde_json::to_string_pretty(&v)?);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::config_warnings;
+
+    #[test]
+    fn warns_on_empty_or_default_config() {
+        assert_eq!(config_warnings(None, None, None, true).len(), 3);
+        assert_eq!(
+            config_warnings(None, Some("cek-agent"), None, false).len(),
+            2
+        );
+        assert!(config_warnings(Some("https://x"), Some("acak123"), Some("k"), true).is_empty());
+    }
 }

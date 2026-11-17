@@ -204,3 +204,16 @@ async fn tracked_keys_are_capped_under_rotation() {
     }
     assert_eq!(ok, 3, "hanya 3 IP baru yang dilacak, sisanya 429");
 }
+
+#[test]
+fn rate_env_parsing_defaults_and_overrides() {
+    use cek_agent::demo::server::{DEFAULT_MAX, DEFAULT_WINDOW, rate_from_env};
+    use std::time::Duration;
+    assert_eq!(DEFAULT_MAX, 120);
+    assert_eq!(rate_from_env(None, None), (120, DEFAULT_WINDOW));
+    assert_eq!(rate_from_env(Some("abc"), Some("0")), (120, DEFAULT_WINDOW));
+    assert_eq!(
+        rate_from_env(Some("5"), Some("30")),
+        (5, Duration::from_secs(30))
+    );
+}

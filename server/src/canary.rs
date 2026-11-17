@@ -50,7 +50,7 @@ pub async fn check_canaries(
     store: &Store,
     chain: &dyn Chain,
     now: DateTime<Utc>,
-    on_stolen: &(dyn Fn(Canary) -> BoxFuture<'static, ()> + Send + Sync),
+    on_stolen: &(dyn Fn(Canary) -> BoxFuture<'static, bool> + Send + Sync),
 ) -> anyhow::Result<()> {
     for c in store.active_canaries().await? {
         let nonce = match chain.nonce(&c.address).await {
@@ -61,15 +61,18 @@ pub async fn check_canaries(
             }
         };
         if nonce >= 1 {
-            store
-                .set_canary_status(&c.address, CanaryStatus::Dicuri, now)
-                .await?;
-            on_stolen(Canary {
+            // Dicuri hanya setelah rapor pengganti tersimpan; gagal = tetap aktif, dicoba lagi.
+            let handled = on_stolen(Canary {
                 status: CanaryStatus::Dicuri,
                 changed_at: Some(now),
-                ..c
+                ..c.clone()
             })
             .await;
+            if handled {
+                store
+                    .set_canary_status(&c.address, CanaryStatus::Dicuri, now)
+                    .await?;
+            }
         } else if now - c.created_at > Duration::days(RETIRE_AFTER_DAYS) {
             store
                 .set_canary_status(&c.address, CanaryStatus::Pensiun, now)
@@ -106,14 +109,18 @@ pub async fn handle_stolen(
     store.save_report(&r).await?;
     if let Some(chain) = chain {
         match anchor_report(&r, chain).await {
-            Ok(tx) => {
-                store.set_anchor_tx(&r.id, &tx).await?;
-                r.anchor_tx = Some(tx);
-            }
+            Ok(tx) => match store.set_anchor_tx(&r.id, &tx).await {
+                Ok(()) => r.anchor_tx = Some(tx),
+                Err(e) => tracing::warn!("rapor {}: anchor_tx gagal disimpan: {e}", r.id),
+            },
             Err(e) => tracing::warn!("rapor {} gagal dicatat permanen: {e}", r.id),
         }
     }
-    let subs = store.subscribers(&r.target.id).await?;
+    // Rapor sudah tersimpan: kegagalan sesudah ini tidak boleh membatalkan penanganan.
+    let subs = store.subscribers(&r.target.id).await.unwrap_or_else(|e| {
+        tracing::error!("rapor {}: daftar pelanggan gagal dibaca: {e}", r.id);
+        vec![]
+    });
     notifier.notify(&subs, &r).await;
     Ok(r)
 }
@@ -285,13 +292,16 @@ mod tests {
     type Stolen = Arc<Mutex<Vec<String>>>;
     fn collector() -> (
         Stolen,
-        impl Fn(Canary) -> BoxFuture<'static, ()> + Send + Sync,
+        impl Fn(Canary) -> BoxFuture<'static, bool> + Send + Sync,
     ) {
         let seen: Stolen = Arc::default();
         let s = seen.clone();
         (seen, move |c: Canary| {
             let s = s.clone();
-            Box::pin(async move { s.lock().unwrap().push(c.address) })
+            Box::pin(async move {
+                s.lock().unwrap().push(c.address);
+                true
+            })
         })
     }
 
@@ -421,6 +431,63 @@ mod tests {
             .unwrap();
         assert!(r.anchor_tx.is_none());
         assert_eq!(n.0.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn set_anchor_tx_failure_is_not_fatal_and_canary_marked_dicuri() {
+        let now = Utc::now() + Duration::seconds(5);
+        let st = store().await;
+        st.save_report(&report()).await.unwrap();
+        st.add_canary(&canary("0xb", 1, now)).await.unwrap();
+        sqlx::query(
+            "CREATE TRIGGER no_anchor BEFORE UPDATE OF data ON reports \
+             BEGIN SELECT RAISE(ABORT, 'anchor mati'); END",
+        )
+        .execute(st.raw_pool())
+        .await
+        .unwrap();
+        let mut fake = Fake::default();
+        fake.nonces.insert("0xb".into(), Ok(1));
+        let fake = Arc::new(fake);
+        let n = Arc::new(Notif::default());
+        let (st2, n2, f2) = (st.clone(), n.clone(), fake.clone());
+        let cb = move |c: Canary| {
+            let (st, n, f) = (st2.clone(), n2.clone(), f2.clone());
+            Box::pin(async move {
+                handle_stolen(&c, &st, Some(f.as_ref() as &dyn Chain), n.as_ref(), now)
+                    .await
+                    .is_ok()
+            }) as BoxFuture<'static, bool>
+        };
+        check_canaries(&st, fake.as_ref(), now, &cb).await.unwrap();
+        assert_eq!(n.0.lock().unwrap().len(), 1, "notify tetap dipanggil");
+        let saved = st
+            .latest_report_for_target(&report().target.id)
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(saved.supersedes.is_some());
+        assert!(saved.anchor_tx.is_none());
+        assert!(st.active_canaries().await.unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn failed_handling_keeps_canary_active() {
+        let now = Utc::now();
+        let st = store().await; // tanpa rapor: handle_stolen gagal
+        st.add_canary(&canary("0xb", 1, now)).await.unwrap();
+        let mut fake = Fake::default();
+        fake.nonces.insert("0xb".into(), Ok(1));
+        let st2 = st.clone();
+        let cb = move |c: Canary| {
+            let st = st2.clone();
+            Box::pin(async move {
+                let n = Notif::default();
+                handle_stolen(&c, &st, None, &n, now).await.is_ok()
+            }) as BoxFuture<'static, bool>
+        };
+        check_canaries(&st, &fake, now, &cb).await.unwrap();
+        assert_eq!(st.active_canaries().await.unwrap().len(), 1);
     }
 
     #[tokio::test]

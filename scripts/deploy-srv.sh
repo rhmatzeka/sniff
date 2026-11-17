@@ -26,7 +26,8 @@ run() {
   if [ "$DRY" = 1 ]; then printf '[dry-run] %s\n' "$*"; else "$@"; fi
 }
 remote() {
-  if [ "$DRY" = 1 ]; then printf '[dry-run] ssh %s %s\n' "$HOST" "$1"; else ssh "$HOST" "$1"; fi
+  # `set -e` di sisi remote: rantai perintah berhenti di kegagalan pertama, tidak ada yang tertelan.
+  if [ "$DRY" = 1 ]; then printf '[dry-run] ssh %s set -e; %s\n' "$HOST" "$1"; else ssh "$HOST" "set -e; $1"; fi
 }
 
 if [ "$SKIP_BUILD" = 0 ]; then
@@ -43,8 +44,10 @@ if [ "$DRY" = 0 ]; then
 fi
 
 echo "== siapkan user dan direktori di $HOST =="
-remote "id cekagent >/dev/null 2>&1 || useradd --system --home-dir $DEST --shell /usr/sbin/nologin cekagent; \
-mkdir -p $DEST/web $DEST/data && chown cekagent:cekagent $DEST/data && chmod 750 $DEST/data"
+remote "id cekagent >/dev/null 2>&1 || useradd --system --home-dir $DEST --shell /usr/sbin/nologin cekagent
+mkdir -p $DEST/web $DEST/data
+chown cekagent:cekagent $DEST/data
+chmod 750 $DEST/data"
 
 echo "== kirim file (tidak menyentuh $DEST/.env maupun $DEST/data) =="
 # Migrasi database sudah tertanam di biner (sqlx::migrate!), jadi tidak perlu dikirim.
@@ -62,8 +65,11 @@ elif ! ssh "$HOST" "test -f $DEST/.env"; then
 fi
 
 echo "== pasang biner (biner lama disimpan sebagai cek-agent.prev) =="
-remote "chmod 755 $DEST/cek-agent.new && { [ ! -f $DEST/cek-agent ] || cp -p $DEST/cek-agent $DEST/cek-agent.prev; } && \
-mv -f $DEST/cek-agent.new $DEST/cek-agent && chown -R root:root $DEST/cek-agent $DEST/cek-agent.prev $DEST/web 2>/dev/null; \
+remote "chmod 755 $DEST/cek-agent.new
+if [ -f $DEST/cek-agent ]; then cp -p $DEST/cek-agent $DEST/cek-agent.prev; fi
+mv -f $DEST/cek-agent.new $DEST/cek-agent
+chown -R root:root $DEST/cek-agent $DEST/web
+if [ -f $DEST/cek-agent.prev ]; then chown root:root $DEST/cek-agent.prev; fi
 systemctl daemon-reload"
 
 if [ "$HAS_ENV" = 0 ]; then

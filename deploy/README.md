@@ -8,7 +8,7 @@ Empat layanan systemd, semuanya jalan sebagai user `cekagent` dari `/opt/cek-age
 |---|---|---|---|
 | `cek-agent` | `serve` | 8080 | API, worker audit, pemantau canary, situs statis (`web/dist`) |
 | `cek-agent-bot` | `bot` | - | bot Telegram Cek Agent (butuh `CEK_BOT_TOKEN`) |
-| `cek-agent-demo` | `demo` | 8790 | agent demo HTTP: jujur, penipu, bajak (publik, dibatasi 20 req / 10 menit per IP, isi maks 4 KB) |
+| `cek-agent-demo` | `demo` | 8790 | agent demo HTTP: jujur, penipu, bajak (publik, dibatasi 120 req / 10 menit per IP secara bawaan, isi maks 4 KB) |
 | `cek-agent-demo-tg` | `demo-tg` | - | bot Telegram "penipu" untuk demo (butuh `DEMO_SCAM_BOT_TOKEN`) |
 
 Database SQLite ada di `/opt/cek-agent/data/cek-agent.db`; migrasi tertanam di biner jadi tidak perlu dikirim.
@@ -49,6 +49,7 @@ Isi `.env` (mulai dari `server/.env.example`). Jangan tempel nilai rahasia di ch
 | `MIDTRANS_SERVER_KEY` | Server key Midtrans sandbox (QRIS audit mendalam). |
 | `AUDIT_PRICE_IDR` | Harga audit mendalam, bawaan 149000. |
 | `CHROME_PATH` | Opsional, path Chrome kalau bukan lokasi standar. |
+| `DEMO_RATE_MAX`, `DEMO_RATE_WINDOW_SECS` | Batas laju demo per IP, bawaan 120 permintaan per 600 detik. Semua auditor dari srv datang lewat satu IP tunnel, jadi jangan diturunkan terlalu kecil. |
 | `BIND_ADDR` | Alamat bind serve dan demo, bawaan `127.0.0.1`. Biarkan. |
 | `AUDIT_PAUSE_MS`, `ALLOW_PRIVATE_TARGETS` | Opsional. Jangan set `ALLOW_PRIVATE_TARGETS=1` di produksi. |
 
@@ -122,6 +123,7 @@ Hal yang tidak bisa diuji otomatis dan harus dicek langsung dengan layanan sungg
 - [x] Kontrak `ReportRegistry` dideploy di Sepolia, alamat ada di `.env`.
 - [ ] `./cek-agent smoke-canary` di srv: mencetak dua tx hash (isi dan kuras) dan nonce akhir; buka keduanya di etherscan Sepolia.
 - [ ] `tg-login` selesai, `data/tg.session` milik `cekagent` dengan mode 600; audit bot Telegram sungguhan berjalan.
+- [ ] `PUBLIC_BASE_URL` terisi dengan URL publik (tanpa ini link rapor di bot dan sitemap salah), `REQUESTER_SALT` terisi nilai acak (bukan bawaan), dan `ADMIN_KEY` terisi (kosong = halaman admin mati). `serve` dan `bot` mencatat peringatan di log kalau salah satunya kosong.
 - [ ] Token bot terisi dan kedua bot menjawab: `CEK_BOT_TOKEN` (kirim `/start` dan sebuah link) dan `DEMO_SCAM_BOT_TOKEN` (bot penipu minta seed phrase).
 - [ ] Kunci Midtrans sandbox terisi dan QRIS audit mendalam bisa dibuat dan dibayar di simulator sandbox.
 - [ ] Tunnel Cloudflare aktif: kedua `curl` di atas berhasil.

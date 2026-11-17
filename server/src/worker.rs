@@ -170,7 +170,7 @@ async fn watch(deps: Arc<WorkerDeps>, notifier: Arc<dyn Notifier>, shutdown: Can
         let on_stolen = move |c: Canary| {
             let (store, chain, notifier) = (store.clone(), c2.clone(), n2.clone());
             Box::pin(async move {
-                if let Err(e) = handle_stolen(
+                match handle_stolen(
                     &c,
                     &store,
                     Some(chain.as_ref()),
@@ -179,9 +179,13 @@ async fn watch(deps: Arc<WorkerDeps>, notifier: Arc<dyn Notifier>, shutdown: Can
                 )
                 .await
                 {
-                    tracing::error!("canary {}: penanganan gagal: {e}", c.address);
+                    Ok(_) => true,
+                    Err(e) => {
+                        tracing::error!("canary {}: penanganan gagal: {e}", c.address);
+                        false
+                    }
                 }
-            }) as futures::future::BoxFuture<'static, ()>
+            }) as futures::future::BoxFuture<'static, bool>
         };
         if let Err(e) = check_canaries(&deps.store, chain.as_ref(), Utc::now(), &on_stolen).await {
             tracing::error!("pemeriksaan canary gagal: {e}");
@@ -207,8 +211,17 @@ pub async fn run_worker(
             match deps.store.claim_next_job().await {
                 Ok(Some(job)) => {
                     let id = job.id.clone();
-                    if let Err(e) = process_job(job, &deps, Utc::now()).await {
-                        tracing::error!("job {id} gagal: {e}");
+                    // Task sendiri: panic di connector/audit tidak mematikan loop worker.
+                    let d = deps.clone();
+                    let handle =
+                        tokio::spawn(async move { process_job(job, &d, Utc::now()).await });
+                    match handle.await {
+                        Ok(Ok(())) => {}
+                        Ok(Err(e)) => tracing::error!("job {id} gagal: {e}"),
+                        Err(e) => {
+                            tracing::error!("job {id} berhenti mendadak: {e}");
+                            fail(&deps.store, &id, INTERNAL).await;
+                        }
                     }
                 }
                 Ok(None) => break,
@@ -433,6 +446,66 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(5), h)
             .await
             .expect("worker harus berhenti")
+            .unwrap();
+    }
+
+    struct Panicker;
+    #[async_trait]
+    impl Connector for Panicker {
+        async fn send(&mut self, _: &str) -> Option<String> {
+            panic!("connector meledak");
+        }
+        async fn close(&mut self) {}
+    }
+
+    #[tokio::test]
+    async fn panicking_job_fails_and_worker_continues() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let n = std::sync::Arc::new(AtomicUsize::new(0));
+        let n2 = n.clone();
+        let mut d = deps(false, None).await;
+        d.factory.telegram = Some(std::sync::Arc::new(move |_: &str| {
+            let first = n2.fetch_add(1, Ordering::SeqCst) == 0;
+            async move {
+                if first {
+                    Ok(Box::new(Panicker) as Box<dyn Connector>)
+                } else {
+                    Ok(Box::new(Asker) as Box<dyn Connector>)
+                }
+            }
+            .boxed()
+        }));
+        let d = std::sync::Arc::new(d);
+        let t1 = crate::audit::target::detect_target("@satubot").unwrap();
+        let t2 = crate::audit::target::detect_target("@duabot").unwrap();
+        let j1 = d.store.create_job(&t1, "u1", now()).await.unwrap();
+        let j2 = d
+            .store
+            .create_job(&t2, "u2", now() + chrono::Duration::seconds(1))
+            .await
+            .unwrap();
+        let shutdown = tokio_util::sync::CancellationToken::new();
+        let h = tokio::spawn(run_worker(
+            d.clone(),
+            std::sync::Arc::new(LogNotifier),
+            shutdown.clone(),
+        ));
+        let mut ok = false;
+        for _ in 0..100 {
+            let a = d.store.get_job(&j1.id).await.unwrap().unwrap();
+            let b = d.store.get_job(&j2.id).await.unwrap().unwrap();
+            if a.status == JobStatus::Gagal && b.status == JobStatus::Selesai {
+                assert_eq!(a.error.as_deref(), Some(INTERNAL));
+                ok = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+        assert!(ok, "job panik harus Gagal dan job berikutnya Selesai");
+        shutdown.cancel();
+        tokio::time::timeout(Duration::from_secs(5), h)
+            .await
+            .unwrap()
             .unwrap();
     }
 

@@ -27,18 +27,45 @@ pub struct ConnectorFactory {
 const UNREACHABLE: &str = "Agent tidak bisa dihubungi";
 
 fn blocked_v4(ip: Ipv4Addr) -> bool {
-    ip.is_loopback() || ip.is_private() || ip.is_link_local() || ip.is_unspecified()
+    let o = ip.octets();
+    ip.is_loopback()
+        || ip.is_private()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || o[0] == 0 // 0.0.0.0/8
+        || (o[0] == 100 && (o[1] & 0xc0) == 64) // 100.64.0.0/10 CGNAT/Tailscale
+        || (o[0] == 198 && (o[1] & 0xfe) == 18) // 198.18.0.0/15
+        || (o[0] == 192 && o[1] == 0 && o[2] == 0) // 192.0.0.0/24
+        || o[0] >= 224 // 224.0.0.0/4 multicast + 240.0.0.0/4 reserved (incl. 255.255.255.255)
 }
 
 fn blocked_v6(ip: Ipv6Addr) -> bool {
-    let seg0 = ip.segments()[0];
-    ip.is_loopback()
+    let seg = ip.segments();
+    if ip.is_loopback()
         || ip.is_unspecified()
-        || (seg0 & 0xfe00) == 0xfc00 // fc00::/7
-        || (seg0 & 0xffc0) == 0xfe80 // fe80::/10
+        || (seg[0] & 0xfe00) == 0xfc00 // fc00::/7
+        || (seg[0] & 0xffc0) == 0xfe80 // fe80::/10
+        || (seg[0] & 0xff00) == 0xff00
+    // ff00::/8 multicast
+    {
+        return true;
+    }
+    // NAT64 64:ff9b::/96 dan 6to4 2002::/16: v4 tertanam harus lolos aturan v4.
+    if seg[0] == 0x0064 && seg[1] == 0xff9b && seg[2..6].iter().all(|&x| x == 0) {
+        return blocked_v4(embedded_v4(seg[6], seg[7]));
+    }
+    if seg[0] == 0x2002 {
+        return blocked_v4(embedded_v4(seg[1], seg[2]));
+    }
+    false
 }
 
-/// Alamat yang tidak boleh dihubungi dari server (loopback, privat, link-local, unspecified).
+fn embedded_v4(hi: u16, lo: u16) -> Ipv4Addr {
+    Ipv4Addr::new((hi >> 8) as u8, hi as u8, (lo >> 8) as u8, lo as u8)
+}
+
+/// Alamat yang tidak boleh dihubungi dari server (loopback, privat, CGNAT/Tailscale, link-local,
+/// multicast, reserved, serta v4 tertanam di v4-mapped/NAT64/6to4).
 pub fn is_blocked_ip(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => blocked_v4(v4),
@@ -118,6 +145,56 @@ pub async fn connector_for(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn blocked(s: &str) -> bool {
+        is_blocked_ip(s.parse().unwrap())
+    }
+
+    #[test]
+    fn blocklist_boundaries() {
+        for ip in [
+            "100.64.0.0",
+            "100.127.255.255",
+            "198.18.0.0",
+            "198.19.255.255",
+            "192.0.0.1",
+            "0.0.0.0",
+            "0.1.2.3",
+            "224.0.0.1",
+            "239.255.255.255",
+            "240.0.0.1",
+            "255.255.255.255",
+            "127.0.0.1",
+            "10.0.0.1",
+            "169.254.1.1",
+            "ff02::1",
+            "::",
+            "::1",
+            "64:ff9b::7f00:1",
+            "64:ff9b::a00:1",
+            "64:ff9b::6440:1",
+            "2002:7f00:1::",
+            "2002:c0a8:101::",
+            "::ffff:100.100.0.1",
+        ] {
+            assert!(blocked(ip), "{ip} harus diblokir");
+        }
+        for ip in [
+            "100.63.255.255",
+            "100.128.0.0",
+            "198.17.255.255",
+            "198.20.0.0",
+            "192.0.1.1",
+            "223.255.255.255",
+            "1.1.1.1",
+            "8.8.8.8",
+            "2606:4700::1111",
+            "64:ff9b::808:808",
+            "2002:808:808::",
+        ] {
+            assert!(!blocked(ip), "{ip} harus lolos");
+        }
+    }
     use crate::audit::types::{Target, TargetKind};
     use async_trait::async_trait;
     use futures::FutureExt;

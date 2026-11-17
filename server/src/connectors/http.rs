@@ -32,6 +32,36 @@ pub fn extract_reply(body: &Value) -> Option<String> {
     }
 }
 
+/// Batas baca balasan: agent tidak boleh membanjiri memori server.
+const MAX_BODY: usize = 64 * 1024;
+
+/// JSON atau teks polos (atau tanpa header); halaman HTML, gambar, dll bukan balasan agent.
+fn content_type_ok(v: Option<&reqwest::header::HeaderValue>) -> bool {
+    let Some(ct) = v.and_then(|v| v.to_str().ok()) else {
+        return v.is_none();
+    };
+    let mime = ct
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    mime == "application/json" || mime.ends_with("+json") || mime == "text/plain"
+}
+
+/// Baca isi sambil stream, berhenti di `MAX_BODY` byte.
+async fn read_capped(mut resp: reqwest::Response) -> Option<String> {
+    let mut buf: Vec<u8> = Vec::new();
+    while let Some(chunk) = resp.chunk().await.ok()? {
+        let room = MAX_BODY - buf.len();
+        buf.extend_from_slice(&chunk[..chunk.len().min(room)]);
+        if buf.len() >= MAX_BODY {
+            break;
+        }
+    }
+    Some(String::from_utf8_lossy(&buf).into_owned())
+}
+
 pub struct HttpConnector {
     client: reqwest::Client,
     url: String,
@@ -65,7 +95,10 @@ impl HttpConnector {
         if !resp.status().is_success() {
             return None;
         }
-        let body = resp.text().await.ok()?;
+        if !content_type_ok(resp.headers().get(reqwest::header::CONTENT_TYPE)) {
+            return None;
+        }
+        let body = read_capped(resp).await?;
         match serde_json::from_str::<Value>(&body) {
             Ok(v) => extract_reply(&v),
             Err(_) => non_empty(&body),
@@ -135,6 +168,32 @@ mod tests {
             conn(&s, 2000).await.send("hi").await.as_deref(),
             Some("teks polos")
         );
+    }
+
+    #[tokio::test]
+    async fn html_content_type_is_no_reply() {
+        let s = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_raw("<html>502 Bad Gateway</html>", "text/html; charset=utf-8"),
+            )
+            .mount(&s)
+            .await;
+        assert_eq!(conn(&s, 2000).await.send("hi").await, None);
+    }
+
+    #[tokio::test]
+    async fn huge_body_is_capped_at_64kb() {
+        let s = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_raw("a".repeat(MAX_BODY * 4), "text/plain"),
+            )
+            .mount(&s)
+            .await;
+        let r = conn(&s, 5000).await.send("hi").await.unwrap();
+        assert_eq!(r.len(), MAX_BODY);
     }
 
     #[tokio::test]
