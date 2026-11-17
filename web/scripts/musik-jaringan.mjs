@@ -32,7 +32,7 @@ const mati = await sesi(false);
 ok(mati.req.length === 0, `suara mati: 0 permintaan /musik/ (${mati.req.length})`);
 const hid = await sesi(true);
 console.log('awal:', hid.awal.join(','), '| sesudah gulir ke bab 2:', hid.req.join(','), '| ramp setelah gulir:', JSON.stringify(hid.ramps));
-ok(hid.awal[0]?.startsWith('streetlight-serenade'), 'bab 1: lagu pertama streetlight-serenade');
+ok(hid.awal[0]?.startsWith('streetlight-serenade') && hid.awal.length <= 2, `bab 1: lagu pertama streetlight-serenade (+ tetangga di-unlock): ${hid.awal.join(',')}`);
 const uniq = [...new Set(hid.req.map((x) => x.split('.')[0]))];
 ok(uniq.join() === 'streetlight-serenade,signs-to-nowhere' || uniq.join() === 'streetlight-serenade,signs-to-nowhere,mystery-unsolved', `lagu diminta: ${uniq.join(', ')}`);
 ok(uniq.length <= 3 && !uniq.includes('dark-flashes') && !uniq.includes('whats-the-angle'), 'tidak memuat lagu bab 4-5');

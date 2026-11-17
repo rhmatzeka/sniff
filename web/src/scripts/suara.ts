@@ -10,6 +10,7 @@ const VOL = 0.55;
 
 async function nyala(): Promise<void> {
   ctx ??= new AudioContext();
+  void ctx.resume(); // di dalam gestur, sebelum import malas
   if (!eng) {
     const m = await import('./musik');
     eng = m.createEngine(ctx) as Eng;

@@ -43,29 +43,49 @@ export function createEngine(ctx: BaseAudioContext): Engine {
     const at = saved[t] ?? 0;
     if (at) s.el.addEventListener('loadedmetadata', () => { s.el.currentTime = at; }, { once: true });
   };
-  const ramp = (s: Slot, to: number): void => {
+  const ramp = (s: Slot, to: number, dur = FADE): void => {
     const now = (ctx as AudioContext).currentTime;
     s.g.gain.cancelScheduledValues(now);
     s.g.gain.setValueAtTime(s.g.gain.value, now);
-    s.g.gain.linearRampToValueAtTime(to, now + FADE);
+    s.g.gain.linearRampToValueAtTime(to, now + dur);
   };
-  const go = (): void => {
-    if (!running || scene < 1 || scene > TRACKS.length) return;
-    if (!slots.length) { slot(); slot(); }
-    const old = slots[cur];
-    let tgt = slots.find((s) => s.track === scene);
-    if (tgt && tgt === old) return;
-    window.clearTimeout(timer);
-    if (!tgt) { tgt = slots[cur === 0 ? 1 : 0] ?? slots[0] as Slot; load(tgt, scene); }
+  const neighbour = (): number => (TRACKS[scene - 1 + dir] ? scene + dir : TRACKS[scene - 1 - dir] ? scene - dir : 0);
+  const fadeIn = (tgt: Slot): void => {
     cur = slots.indexOf(tgt);
     for (const s of slots) ramp(s, s === tgt ? 1 : 0);
     void tgt.el.play().catch(() => {});
     timer = window.setTimeout(() => {
       for (const s of slots) if (s !== tgt) s.el.pause();
       const free = slots.find((s) => s !== tgt);
-      const nx = TRACKS[scene - 1 + dir] ? scene + dir : TRACKS[scene - 1 - dir] ? scene - dir : 0;
+      const nx = neighbour();
       if (free && nx) load(free, nx);
     }, FADE * 1000 + 100);
+  };
+  const go = (): void => {
+    if (!running || scene < 1 || scene > TRACKS.length) return;
+    if (!slots.length) { slot(); slot(); }
+    const tgt = slots.find((s) => s.track === scene);
+    if (tgt && tgt === slots[cur]) return;
+    window.clearTimeout(timer);
+    if (tgt) { fadeIn(tgt); return; }
+    if (cur < 0) { const first = slots[0] as Slot; load(first, scene); fadeIn(first); return; }
+    // lompatan beberapa adegan: lagu yang keluar memudar cepat (0,6 dtk), baru slot dipakai ulang
+    for (const s of slots) ramp(s, 0, 0.6);
+    const want = scene;
+    timer = window.setTimeout(() => {
+      if (scene !== want) return;
+      const free = slots[cur === 0 ? 1 : 0] ?? (slots[0] as Slot);
+      load(free, want);
+      fadeIn(free);
+    }, 650);
+  };
+  // buka kunci kedua slot di dalam gestur pengguna (iOS): play lalu pause, tanpa suara (gain 0)
+  const unlock = (): void => {
+    const free = slots.find((s, i) => i !== cur);
+    const nx = neighbour();
+    if (!free || !nx) return;
+    load(free, nx);
+    void free.el.play().then(() => { if (slots[cur] !== free) { free.el.pause(); free.el.currentTime = saved[free.track] ?? 0; } }).catch(() => {});
   };
 
   // ---- efek suara
@@ -111,7 +131,7 @@ export function createEngine(ctx: BaseAudioContext): Engine {
   return {
     master: out,
     setScene(i) { dir = i >= scene ? 1 : -1; scene = i; go(); },
-    start() { running = true; const s = slots[cur]; if (s) { ramp(s, 1); void s.el.play().catch(() => {}); } go(); },
+    start() { running = true; const s = slots[cur]; if (s) { ramp(s, 1); void s.el.play().catch(() => {}); } go(); unlock(); },
     stop() { running = false; window.clearTimeout(timer); window.setTimeout(() => { if (!running) for (const s of slots) s.el.pause(); }, 700); },
     sfx(name, at) { SFX[name]?.(at ?? ctx.currentTime + 0.02); },
     voices() { return live.length; },
