@@ -1,7 +1,7 @@
 import { ink, shape, P, INK, OCHRE, RED, clip, cr } from './lib.mjs';
 
 // Potret detektif menghadap kiri, bingkai 900x1200.
-export function bust(id = 'b') {
+export function bust(id = 'b', part = 'all') {
   const coat = [[70,1200],[120,1050],[190,920],[290,835],[380,790],[455,745],[560,735],[640,750],[700,820],[780,900],[850,1030],[890,1200]];
   const coatD = shape(coat, { sharp: true, step: 30 });
   const face = [[420,392],[410,435],[402,460],[413,478],[386,520],[372,548],[395,562],[391,584],[402,600],[396,622],[404,640],[395,676],[417,706],[470,714],[540,694],[600,644],[622,560],[610,440],[580,392]];
@@ -29,9 +29,11 @@ export function bust(id = 'b') {
   o += P(ink([[380,556],[388,566],[400,562]], { w: 4, taper: 0.6 }));
   o += P(ink([[394,610],[420,612],[446,606]], { w: 5, taper: 0.8, sd: 5 }));
   o += P(ink([[400,636],[420,642],[434,638]], { w: 3, taper: 1 }));
+  o += '<!--E-->';
   o += P(shape([[432,500],[452,492],[470,498],[452,507]], {sharp:true}));
   o += P(shape([[455,496],[461,495],[460,499],[455,500]]), '#fff');
   o += P(ink([[426,486],[452,477],[480,484]], { w: 7, taper: 0.8, sd: 8 }));
+  o += '<!--/E-->';
   o += P(ink([[418,536],[432,548],[452,550]], { w: 3, taper: 1 }));
   o += P(ink([[470,560],[484,580],[490,610]], { w: 2.5, taper: 1 }));
   // telinga
@@ -65,6 +67,7 @@ export function bust(id = 'b') {
   o += P(ink([[440,880],[470,1010],[450,1200]], { w: 5, taper: 1, sd: 17 }));
   for (const [x, y] of [[466, 930], [476, 1030]]) { o += `<circle cx="${x}" cy="${y}" r="16" fill="${INK}"/><circle cx="${x - 4}" cy="${y - 4}" r="4" fill="#fff"/>`; }
   // topi
+  o += '<!--H-->';
   const crown = [[378,396],[372,322],[398,262],[450,244],[500,264],[560,242],[624,256],[652,312],[662,388]];
   o += P(shape(crown), '#2b2b2b');
   o += P(shape([[378,396],[370,322],[394,262],[448,238],[470,300],[440,390]], { sharp: true }), 'url(#hw)');
@@ -76,5 +79,15 @@ export function bust(id = 'b') {
   const brim = [[205,436],[280,405],[420,386],[580,372],[694,368],[724,392],[664,414],[560,428],[430,442],[300,458],[228,456]];
   o += P(shape(brim), INK);
   o += P(ink([[214,430],[290,408],[430,390],[580,376],[690,372]], { w: 3, taper: 1, sd: 20 }), '#fff');
-  return o;
+  o += '<!--/H-->';
+  return pickPart(o, part);
+}
+
+// part: 'all' | 'rest' (tanpa mata dan topi) | 'eye' | 'hat'
+function pickPart(o, part) {
+  const E = /<!--E-->([\s\S]*?)<!--\/E-->/, H = /<!--H-->([\s\S]*?)<!--\/H-->/;
+  if (part === 'eye') return (o.match(E) || ['', ''])[1];
+  if (part === 'hat') return (o.match(H) || ['', ''])[1];
+  if (part === 'rest') return o.replace(E, '').replace(H, '');
+  return o.replace(/<!--\/?[EH]-->/g, '');
 }

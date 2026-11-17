@@ -116,16 +116,21 @@ export function p1hp() {
   o += P(shape([[-240, 290], [-70, 280], [170, 300], [240, 420], [-240, 420]], { sharp: false }), '#fff');
   o += P(shape([[-100, 330], [200, 310], [240, 420], [-100, 420]]), 'url(#h)');
   o += P(ink([[-240, 290], [-70, 282], [170, 300], [240, 420]], { w: 7, taper: 0.5, sd: 40 }));
-  o += P(shape(rr(120, 150, 150, 74, 36)), '#fff') + P(shape(rr(120, 190, 150, 34, 17)), 'url(#h)') + P(ink(rr(120, 150, 150, 74, 36), { w: 6, closed: true, sd: 41 }), INK, ' fill-rule="evenodd"');
-  o += P(ink([[140, 180], [170, 176], [196, 180]], { w: 3, taper: 1 }));
   o += solid([[-250, 410], [260, 410], [250, 600], [-240, 600]], OCHRE, { w: 7 });
   o += P(shape([[0, 410], [260, 410], [250, 600], [20, 600]], { sharp: true }), 'url(#h)', ' opacity=".8"');
   o += `</g>`;
+  let t = '';
+  t += P(shape(rr(120, 150, 150, 74, 36)), '#fff') + P(shape(rr(120, 190, 150, 34, 17)), 'url(#h)') + P(ink(rr(120, 150, 150, 74, 36), { w: 6, closed: true, sd: 41 }), INK, ' fill-rule="evenodd"');
+  t += P(ink([[140, 180], [170, 176], [196, 180]], { w: 3, taper: 1 }));
+  const wrap = (inner) => `<g transform="translate(600 440) rotate(-8)">${inner}</g>`;
+  const m2 = P(shape(rr(-150, 56, 300, 104, 18)), '#fff') + P(ink(rr(-150, 56, 300, 104, 18), { w: 5, closed: true, sd: 90 }), INK, ' fill-rule="evenodd"') + `<text x="-132" y="96" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="28" fill="${INK}">Kirim <tspan fill="${RED}">12 kata seed</tspan></text><text x="-132" y="130" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="28" fill="${RED}">phrase<tspan fill="${INK}"> kamu ya kak</tspan></text>`;
+  o += '<!--L:msg-->' + wrap(m2);
+  o += '<!--L:thumb-->' + wrap(t);
   return svg(1200, 900, o);
 }
 
 export function p2inset() {
-  return svgv('320 372 360 270', 1200, 900, P('M300 300H760V680H300Z', '#fff') + '<!--L:fig-->' + bust('i'));
+  return svgv('320 372 360 270', 1200, 900, P('M300 300H760V680H300Z', '#fff') + '<!--L:fig-->' + bust('i', 'rest') + '<!--L:eye-->' + bust('i', 'eye') + '<!--L:hat-->' + bust('i', 'hat'));
 }
 
 function p2old() {
@@ -137,20 +142,24 @@ function p2old() {
   for (const x of [-200, 80, 250, 360, 540, 660, 860, 1100]) o += P(ink([vp, [(vp[0] + x) / 2, 990], [x, 1200]], { w: 5, taper: 0.9, sharp: true, step: 90, wob: 0.5, sd: Math.abs(x) + 3 }));
   o += '<!--L:clouds-->';
   o += clouds([[300, 330, 330, 120, 3, 9], [700, 220, 260, 95, 6, 9], [120, 640, 220, 70, 8, 7], [830, 640, 220, 80, 4, 8]], '#f4f2ee', '#bdbab3');
-  o += '<!--L:fig-->';
+  o += '<!--L:shadow-->';
   // bayangan tanah
-  o += P(shape(cloudPts(450, 1090, 300, 40, 5, 6, 1)), 'url(#hd)');
+  o += P(shape(cloudPts(450, 1090, 300, 40, 5, 6, 1)), '#141414', ' opacity=".3"');
   // kaki
+  o += '<!--L:legL-->';
   const leg = (pts, hl) => P(shape(pts, { sharp: true }), INK) + P(shape(hl, { sharp: true }), 'url(#hw)', ' opacity=".6"');
   o += leg([[380, 860], [450, 870], [380, 1010], [330, 1045], [250, 1060], [248, 1034], [290, 1018], [345, 970]], [[392, 880], [440, 880], [370, 1000], [340, 1000]]);
   o += P(shape([[250, 1060], [330, 1048], [346, 1072], [250, 1076]], { sharp: true }), INK);
+  o += '<!--L:legR-->';
   o += leg([[470, 870], [560, 880], [610, 1000], [650, 1040], [700, 1052], [698, 1076], [620, 1066], [560, 1030], [490, 950]], [[500, 890], [545, 890], [600, 1000], [570, 1000]]);
   o += P(shape([[610, 1050], [702, 1050], [706, 1078], [626, 1078]], { sharp: true }), INK);
   // jubah belakang melambai
+  o += '<!--L:tail-->';
   o += P(shape([[540, 560], [650, 700], [760, 840], [720, 900], [600, 890], [520, 860]], { sharp: false }), OCHRE);
   o += P(shape([[560, 640], [700, 780], [760, 850], [720, 900], [610, 890]]), 'url(#hd)');
   o += P(ink([[540, 560], [650, 700], [760, 840], [720, 900]], { w: 8, taper: 0.7, sd: 51 }));
   // badan mantel
+  o += '<!--L:body-->';
   const body = [[385, 338], [470, 328], [548, 354], [572, 520], [600, 700], [630, 870], [560, 902], [450, 896], [350, 886], [322, 760], [336, 560], [356, 420]];
   o += P(shape(body), OCHRE);
   o += clip('cb', shape(body));
@@ -169,11 +178,13 @@ function p2old() {
   o += P(shape([[385, 340], [440, 322], [470, 400], [416, 420]], { sharp: true }), OCHRE) + P(ink([[385, 340], [440, 322], [470, 400], [416, 420]], { w: 6, closed: true, sharp: true }), INK, ' fill-rule="evenodd"');
   o += P(shape([[470, 330], [530, 334], [548, 420], [490, 420]], { sharp: true }), INK);
   // lengan depan
+  o += '<!--L:arm-->';
   const arm = [[395, 352], [440, 350], [468, 470], [452, 640], [410, 650], [392, 500]];
   o += P(shape(arm), OCHRE) + P(shape([[430, 360], [468, 470], [452, 640], [430, 640]]), 'url(#hd)') + P(ink(arm, { w: 8, closed: true, sd: 56 }), INK, ' fill-rule="evenodd"');
   o += P(shape([[404, 630], [458, 626], [462, 660], [402, 664]], { sharp: true }), OCHRE) + P(ink([[404, 630], [458, 626], [462, 660], [402, 664]], { w: 5, closed: true, sharp: true }), INK, ' fill-rule="evenodd"');
   o += P(shape(cr([[402, 664], [462, 660], [466, 720], [440, 750], [410, 730]], true)), INK);
   // kepala kecil
+  o += '<!--L:head-->';
   const face = [[392, 262], [388, 290], [378, 306], [370, 322], [386, 330], [384, 344], [396, 350], [440, 352], [470, 330], [476, 290], [470, 262]];
   o += P(shape(face), '#fff');
   o += P(shape([[388, 262], [480, 258], [480, 300], [440, 302], [400, 316]], { sharp: true }), INK);
@@ -220,7 +231,7 @@ export function p5() {
   return svg(1600, 900, o);
 }
 
-function robotHead(x, y, s = 1) {
+function robotHead(x, y, s = 1, part = 'all') {
   let o = `<g transform="translate(${x} ${y}) scale(${s})">`;
   // antena
   o += P(ink([[110, 20], [90, -70], [70, -120]], { w: 8, taper: 0.3, sd: 61 }));
@@ -235,13 +246,18 @@ function robotHead(x, y, s = 1) {
   o += P(shape(sc), INK) + P(shape(rr(36, 56, 208, 158, 20)), '#fff');
   o += P(shape(rr(36, 56, 208, 158, 20)), 'url(#hv)', ' opacity=".18"');
   // wajah senyum palsu
+  o += '<!--F-->';
   o += `<circle cx="100" cy="120" r="17" fill="${INK}"/><circle cx="180" cy="120" r="17" fill="${INK}"/><circle cx="95" cy="114" r="5" fill="#fff"/><circle cx="175" cy="114" r="5" fill="#fff"/>`;
   o += P(ink([[78, 160], [112, 188], [170, 188], [204, 160]], { w: 11, taper: 0.7, sd: 65 }));
   o += P(ink([[96, 176], [120, 178]], { w: 3, taper: 1 }));
+  o += '<!--/F-->';
   // knob dan ventilasi
   o += `<circle cx="140" cy="236" r="6" fill="${RED}"/>`;
   o += `</g>`;
-  return o;
+  const F = /<!--F-->([\s\S]*?)<!--\/F-->/;
+  if (part === 'face') return `<g transform="translate(${x} ${y}) scale(${s})">` + (o.match(F) || ['', ''])[1] + '</g>';
+  if (part === 'head') return o.replace(F, '');
+  return o.replace(/<!--\/?F-->/g, '');
 }
 
 export function p3() {
@@ -266,7 +282,7 @@ export function p3() {
   o += P(shape([[1330, 600], [1420, 600], [1480, 900], [1320, 900]], { sharp: true }), 'url(#h)');
   o += P(shape(box(1210, 640, 80, 90)), INK) + P(shape(box(1220, 650, 60, 8)), '#fff') + P(shape(box(1220, 672, 60, 8)), '#fff') + P(shape(box(1220, 694, 60, 8)), '#fff');
   o += solid([[1250, 540], [1350, 540], [1350, 610], [1250, 610]], INK, { w: 6 });
-  o += robotHead(1160, 300, 1.0);
+  o += robotHead(1160, 300, 1.0, 'head');
   // meja
   o += P(shape([[250, 700], [1350, 700], [1460, 780], [140, 780]], { sharp: true }), INK);
   o += P(ink([[250, 704], [1350, 704]], { w: 4, taper: 0.6 }), '#fff');
@@ -281,6 +297,7 @@ export function p3() {
   o += solid([[1190, 640], [1110, 700], [1060, 740], [1090, 770], [1170, 730], [1230, 690]], '#fff', { w: 8, sd: 67 });
   o += solid([[1040, 726], [1090, 722], [1096, 772], [1046, 780]], '#fff', { w: 7, sd: 68 });
   o += P(ink([[1040, 730], [1010, 722], [1000, 744]], { w: 7, taper: 0.6 })) + P(ink([[1046, 772], [1010, 782], [1004, 762]], { w: 7, taper: 0.6 }));
+  o += '<!--L:rface-->' + robotHead(1160, 300, 1.0, 'face');
   o += '<!--L:fx-->';
   for (const [a, b, c, d] of [[40, 140, 200, 120], [60, 520, 180, 540], [1420, 180, 1560, 150], [1460, 480, 1580, 520], [20, 820, 150, 840]]) o += speed(a, b, c, d, 4).replace('#141414', '#fff');
   return svg(1600, 900, o);
@@ -350,7 +367,7 @@ export function p2() {
   o += '<!--L:clouds-->';
   o += clouds([[300, 260, 340, 110, 3, 9], [800, 150, 280, 80, 6, 9], [1280, 300, 330, 110, 5, 9], [1560, 120, 200, 60, 7, 8], [120, 480, 220, 60, 8, 7], [1440, 500, 260, 70, 4, 8]], '#f4f2ee', '#bdbab3');
   o += '<!--L:fig-->';
-  o += `<g transform="translate(463 0) scale(.75)">${old.fig}</g>`;
+  for (const part of ['shadow', 'legL', 'legR', 'tail', 'body', 'arm', 'head']) o += `<!--L:${part}--><g transform="translate(463 0) scale(.75)">${old[part]}</g>`;
   o += '<!--L:fx-->';
   o += clouds([[260, 850, 300, 50, 9, 8, 0.7], [1320, 860, 320, 52, 12, 8, 0.7], [800, 880, 220, 40, 3, 8, 0.7]], '#f4f2ee', '#c4c1ba');
   for (const [a, b, c, d] of [[60, 200, 300, 190], [100, 420, 360, 440], [1300, 220, 1540, 200], [1260, 420, 1500, 450], [80, 760, 280, 780], [1320, 760, 1540, 740]]) o += speed(a, b, c, d, 4);
@@ -380,5 +397,5 @@ export function p5mata() {
 // Potret detektif tampak samping besar (adegan 2), tanpa latar: tampil di depan panel pucat.
 export function p6() {
   seed(81);
-  return svgv('0 0 900 1200', 900, 1200, '<!--L:fig-->' + bust('q'));
+  return svgv('0 0 900 1200', 900, 1200, '<!--L:fig-->' + bust('q', 'rest') + '<!--L:eye-->' + bust('q', 'eye') + '<!--L:hat-->' + bust('q', 'hat'));
 }

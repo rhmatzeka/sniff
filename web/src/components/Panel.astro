@@ -4,12 +4,15 @@
 import Komik from './Komik.astro';
 import Hujan from './Hujan.astro';
 import { lapis } from '../data/layers';
+import crop from '../data/crop.json';
 interface Props { opx?: number; dx?: number; op?: string; hujan?: { langit: number; riak?: [number, number][] }; nama: string; def?: string; alt?: string; kelas?: string; eager?: boolean; rot?: number; sizes?: string; d?: number; st?: string; i?: string; spill?: string[] }
 const { opx = 0.5, dx = 0, op = '50% 50%', hujan, nama, def: defKey, alt = '', kelas = '', eager, rot = 0, sizes, d = 0, st = '', i: di, spill = [] } = Astro.props;
 const def = lapis[defKey ?? nama];
 if (!def) throw new Error(`Lapisan tidak ada: ${defKey ?? nama}`);
 const { w, h } = def;
 const layers = def.l.map((a, i) => ({ a, i }));
+const cropOf = (n: string): number[] | undefined => (crop as Record<string, number[]>)[n];
+const orgOf = (a: { org?: string }): [number, number] => { const o = (a.org ?? '50% 50%').split(' ').map((v) => parseFloat(v) / 100); return [o[0] ?? 0.5, o[1] ?? 0.5]; };
 const kuas = [['M-40 210C250 130 520 270 820 180S1280 120 1500 200'], ['M-40 440C300 380 560 500 900 420S1300 380 1500 450'], ['M-40 640C200 590 520 700 860 630S1300 600 1500 660']];
 ---
 <div class="pos drift" data-d={d} data-dx={dx} data-i={di} style={`--opx:${opx};${st}`}>
@@ -18,9 +21,14 @@ const kuas = [['M-40 210C250 130 520 270 820 180S1280 120 1500 200'], ['M-40 440
       <div class={sp ? 'spill' : 'isi'}><div class="cam">
         {layers.filter(({ a }) => spill.includes(a.n) === sp).map(({ a, i }) => {
           const ap = (a.per || a.rper || a.fper || 0) / 2;
+          const c = cropOf(`${nama}-${a.n}`);
+          const [fox, foy] = orgOf(a);
+          const org = c ? `${(((fox - c[0]!) / c[2]!) * 100).toFixed(2)}% ${(((foy - c[1]!) / c[3]!) * 100).toFixed(2)}%` : a.org;
           return (
-          <div class={`ly${a.m === 0 ? ' tanpa-hp' : ''}${ap ? ' amb' : ''}${a.h ? ' ' + a.h : ''}`} data-k={a.k} data-d={a.d} data-x={a.x ?? 0} data-grab={a.grab ?? 0} data-pz={a.pz ?? 0} data-lamp={a.lamp ?? 0} data-rise={a.rise ?? 0} style={`--i:${i};--k:${a.d >= 0 ? 1 : -1}${ap ? `;--ax:${a.ax ?? 0}px;--rt:${a.rot ?? 0}deg;--pu:${((a.pulse ?? 0) + (a.fl ?? 0) * 0.05).toFixed(3)};--ap:${ap}s` : ''}${a.org ? `;transform-origin:${a.org}` : ''}`}>
-            {a.h === 'sky' ? <svg class="kuas" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden="true">{kuas.map(([p]) => <path d={p} />)}</svg>
+          <div class={`ly${a.m === 0 ? ' tanpa-hp' : ''}${ap ? ' amb' : ''}${a.h ? ' ' + a.h : ''}${c ? ' cr' : ''}`} data-k={a.k} data-w={a.w} data-cr={c?.join(',')} data-fox={fox} data-foy={foy} data-d={a.d} data-x={a.x ?? 0} data-grab={a.grab ?? 0} data-pz={a.pz ?? 0} data-lamp={a.lamp ?? 0} data-rise={a.rise ?? 0} style={`--i:${i};--k:${a.d >= 0 ? 1 : -1}${c ? `;--cl:${c[0]};--ct:${c[1]};--cw:${c[2]};--ch:${c[3]}` : ''}${ap ? `;--ax:${a.ax ?? 0}px;--rt:${a.rot ?? 0}deg;--pu:${((a.pulse ?? 0) + (a.fl ?? 0) * 0.05).toFixed(3)};--ap:${ap}s` : ''}${org ? `;transform-origin:${org}` : ''}`}>
+            {a.h === 'glow' ? <i class="glow"></i>
+              : a.h === 'drips' ? <svg class="drip" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="22" cy="40" rx="1.1" ry="2.2" /><ellipse cx="50" cy="42" rx="1.1" ry="2.2" /><ellipse cx="74" cy="41" rx="1.1" ry="2.2" /></svg>
+              : a.h === 'sky' ? <svg class="kuas" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden="true">{kuas.map(([p]) => <path d={p} />)}</svg>
               : a.h === 'bank' ? <Komik nama="p0-kabut" alt="" eager blend={false} sizes="100vw" quality={34} />
               : <Komik nama={`${nama}-${a.n}`} eager={eager} blend={false} sizes={sizes} quality={22} />}
           </div>

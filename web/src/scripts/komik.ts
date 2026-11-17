@@ -7,13 +7,13 @@ const root = document.documentElement;
 const n = (v: string | undefined): number => Number(v ?? 0);
 const clamp = (v: number, lo = 0, hi = 1): number => (v < lo ? lo : v > hi ? hi : v);
 
-interface Lap { el: HTMLElement; d: number; x: number; ax: number; per: number; rot: number; rper: number; fl: number; fper: number; pulse: number; grab: boolean; pz: number; lamp: boolean; rise: number; k: string }
+interface Lap { el: HTMLElement; d: number; x: number; ax: number; per: number; rot: number; rper: number; fl: number; fper: number; pulse: number; grab: boolean; pz: number; lamp: boolean; rise: number; k: string; w: string; ox: number; oy: number; W: number; H: number }
 interface Adegan { el: HTMLElement; top: number; h: number; kol: HTMLElement; lap: Lap[]; drift: { el: HTMLElement; d: number; dx: number }[]; intro: boolean; range: number; pg: HTMLElement; i: Record<string, HTMLElement>; spl: HTMLElement | null; sp: number; vis: boolean }
 
 const adegan: Adegan[] = [...document.querySelectorAll<HTMLElement>('.adegan')].map((el) => ({
   el, top: 0, h: 0,
   kol: el.querySelector<HTMLElement>('.pg') as HTMLElement,
-  lap: [...el.querySelectorAll<HTMLElement>('.ly')].map((l) => ({ el: l, d: n(l.dataset['d']), x: n(l.dataset['x']), ax: n(l.dataset['ax']), per: n(l.dataset['per']), rot: n(l.dataset['rot']), rper: n(l.dataset['rper']), fl: n(l.dataset['fl']), fper: n(l.dataset['fper']), pulse: n(l.dataset['pulse']), grab: l.dataset['grab'] === '1', pz: n(l.dataset['pz']), lamp: l.dataset['lamp'] === '1', rise: n(l.dataset['rise']), k: l.dataset['k'] ?? '' })),
+  lap: [...el.querySelectorAll<HTMLElement>('.ly')].map((l) => ({ el: l, d: n(l.dataset['d']), x: n(l.dataset['x']), ax: n(l.dataset['ax']), per: n(l.dataset['per']), rot: n(l.dataset['rot']), rper: n(l.dataset['rper']), fl: n(l.dataset['fl']), fper: n(l.dataset['fper']), pulse: n(l.dataset['pulse']), grab: l.dataset['grab'] === '1', pz: n(l.dataset['pz']), lamp: l.dataset['lamp'] === '1', rise: n(l.dataset['rise']), k: l.dataset['k'] ?? '', w: l.dataset['w'] ?? '', ox: 0.5, oy: 0.5, W: 0, H: 0 })),
   drift: [...el.querySelectorAll<HTMLElement>('.drift:not([data-i])')].map((d) => ({ el: d, d: n(d.dataset['d']), dx: n(d.dataset['dx']) })),
   intro: el.classList.contains('a1'), range: 1,
   pg: (el.querySelector<HTMLElement>('.s1cam') ?? el.querySelector<HTMLElement>('.pg')) as HTMLElement,
@@ -29,6 +29,12 @@ let VW = innerWidth, VH = innerHeight;
 function ukur(): void {
   VW = innerWidth; VH = innerHeight;
   for (const a of adegan) { const r = a.el.getBoundingClientRect(); a.top = r.top + scrollY; a.h = r.height; if (a.intro) a.range = Math.max(1, (a.el.querySelector<HTMLElement>('.s1pin')?.offsetHeight ?? VH * 3) - VH); }
+  for (const a of adegan) for (const l of a.lap) if (l.w || l.k === 'fig') {
+    const c = (l.el.dataset['cr'] ?? '').split(',').map(Number);
+    const cw = c.length === 4 ? (c[2] as number) : 1, ch = c.length === 4 ? (c[3] as number) : 1;
+    l.W = l.el.offsetWidth / cw; l.H = l.el.offsetHeight / ch;
+    l.ox = n(l.el.dataset['fox'] ?? '0.5'); l.oy = n(l.el.dataset['foy'] ?? '0.5');
+  }
   if (wipe) { const r = wipe.getBoundingClientRect(); wTop = r.top + scrollY; wPin = Math.max(1, wipe.offsetHeight - ((wipe.firstElementChild as HTMLElement | null)?.offsetHeight ?? 0)); }
 }
 
@@ -67,6 +73,35 @@ function scenePos(): void {
 }
 const ease = (q: number): number => q * q * (3 - 2 * q);
 let anyVis = true, idle = 0;
+let ph = 0, tt = 0, lastY = scrollY;
+const rad = Math.PI / 180;
+// gerak bagian bertransform: kaki, ekor, lengan, mata, topi, wajah robot, pesan HP, jempol, cakar
+function hidup(a: Adegan, l: Lap, us: number, p: number): string {
+  const sn = Math.sin(ph), cs = Math.cos(ph);
+  const walkOn = a.intro ? clamp((us - 0.18) / 0.1) : 0;
+  const bob = (a.intro ? 3 * Math.cos(2 * ph) * walkOn : 0).toFixed(1);
+  switch (l.w) {
+    case 'wl': return `rotate(${(20 * sn * walkOn).toFixed(2)}deg) translateY(${(-7 * Math.max(0, cs) * walkOn).toFixed(1)}px)`;
+    case 'wr': return `rotate(${(-20 * sn * walkOn).toFixed(2)}deg) translateY(${(-7 * Math.max(0, -cs) * walkOn).toFixed(1)}px)`;
+    case 'tail': return `translateY(${bob}px) rotate(${(9 * Math.sin(ph - 0.9) * walkOn).toFixed(2)}deg)`;
+    case 'arm': return `translateY(${bob}px) rotate(${(-11 * sn * walkOn).toFixed(2)}deg)`;
+    case 'body': case 'head': return `translateY(${bob}px)`;
+    case 'fh': case 'fe': case 'fa': {
+      const t = a.intro ? clamp((us - 0.55) / 0.35) : clamp((p - 0.15) / 0.5);
+      const e = ease(t);
+      const breath = 1 + 0.012 * Math.sin(tt * 1.7);
+      const blink = tt % 4.1 < 0.13 ? 0.12 : 1;
+      if (l.w === 'fh') return `rotate(${(-2.5 * e).toFixed(2)}deg) scale(${((1 - 0.05 * e) * breath).toFixed(3)},${breath.toFixed(3)})`;
+      if (l.w === 'fe') return `translateX(${(-9 * e + 6 * (1 - e)).toFixed(1)}px) scale(${(1 + 0.05 * e).toFixed(3)},${((1 - 0.4 * e) * blink).toFixed(3)})`;
+      return `rotate(${(1.6 * e * Math.sin(tt * 0.8)).toFixed(2)}deg) translateY(${(2 * e).toFixed(1)}px) scale(${breath.toFixed(3)})`;
+    }
+    case 'msg': return `translateY(${((1 - ease(clamp((us - 0.5) / 0.28))) * 62).toFixed(1)}%)`;
+    case 'thumb': return `translate(${(-6 * Math.max(0, Math.sin(tt * 2.6))).toFixed(1)}px,${(8 * Math.max(0, Math.sin(tt * 2.6))).toFixed(1)}px)`;
+    case 'rf': { const e = ease(clamp((p - 0.3) / 0.4)); const g = e > 0.4 && Math.floor(tt * 9) % 4 === 0 ? 5 : 0; return `translateX(${g}px) scale(${(1 + 0.2 * e).toFixed(3)},${(1 - 0.12 * e).toFixed(3)})`; }
+    case 'claw': return `translateX(${(-ease(clamp((p - 0.25) / 0.4)) * VW * 0.045).toFixed(1)}px) rotate(${(-3 * ease(clamp((p - 0.25) / 0.4))).toFixed(2)}deg)`;
+    default: return '';
+  }
+}
 function frame(now: number): void {
   raf = 0;
   const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
@@ -75,7 +110,11 @@ function frame(now: number): void {
   const k = 1 - Math.exp(-dt * 7.5);
   const sy = scrollY, vh = VH; // baca sekali sebelum menulis style (hindari recalc paksa)
   const desk = VW >= 900;
-  delta += Math.abs(tx - px) + Math.abs(ty - py) + Math.abs(gtx - gx) + Math.abs(gty - gy);
+  tt += dt;
+  const dY = sy - lastY; lastY = sy;
+  ph += dY * 0.0085 + (Math.abs(dY) < 0.5 ? dt * (Math.PI / 1.2) : 0); // gulir = langkah, diam = langkah pelan
+  delta
+ += Math.abs(tx - px) + Math.abs(ty - py) + Math.abs(gtx - gx) + Math.abs(gty - gy);
   px += (tx - px) * k;
   py += (ty - py) * k;
   gx += (gtx - gx) * k * 1.4;
@@ -87,6 +126,7 @@ function frame(now: number): void {
     const p = a.intro ? (sy - a.top) / a.range : (sy + vh - a.top) / (a.h + vh);
     delta += Math.abs(p - a.sp);
     a.sp += (p - a.sp) * k;
+    if (a.intro || a.i['x']) delta += 0.002;
     const s = clamp(a.sp, -0.1, 1.1) - 0.5;
     const g = desk ? 1 : 0.55;
     const us = clamp(a.sp);
@@ -101,7 +141,14 @@ function frame(now: number): void {
         else if (l.k === 'ground') y = (1 - ease(clamp((us - 0.28) / 0.22))) * 100;
         else if (l.k === 'fig') y += (1 - ease(clamp((us - 0.22) / 0.3))) * 92;
       }
-      l.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(2)}%,0) scale(${sc.toFixed(3)},${(sc * sy2).toFixed(3)})`;
+      let ex = '';
+      if (l.w) ex = hidup(a, l, us, p);
+      if (a.intro && l.k === 'fig') {
+        const sd = 1 + 0.14 * clamp((us - 0.25) / 0.7);
+        const gx = (0.5 - l.ox) * l.W * (1 - sd), gy = (1 - l.oy) * l.H * (1 - sd);
+        ex = `translate(${gx.toFixed(1)}px,${gy.toFixed(1)}px) scale(${sd.toFixed(3)}) ` + ex;
+      }
+      l.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(2)}%,0) scale(${sc.toFixed(3)},${(sc * sy2).toFixed(3)}) ${ex}`;
     }
     for (const d of a.drift) {
       const dy = s * d.d * vh * (desk ? 0.4 : 0.08);

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900"><defs>
+<pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="6" height="1.5" fill="#141414"/></pattern>
+<pattern id="hd" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="4.5" height="2.2" fill="#141414"/></pattern>
+<pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(52)"><rect width="6" height="1.3" fill="#141414"/></pattern>
+<pattern id="hw" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="7" height="1.4" fill="#fff"/></pattern>
+<pattern id="hv" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="1.4" height="6" fill="#141414"/></pattern>
+<pattern id="hf" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="3.4" height=".9" fill="#141414"/></pattern>
+<pattern id="hdf" width="2.6" height="2.6" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="2.6" height="1.25" fill="#141414"/></pattern>
+<pattern id="hxf" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(52)"><rect width="3.4" height=".8" fill="#141414"/></pattern>
+<pattern id="dt" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#141414"/></pattern>
+</defs><g transform="translate(463 0) scale(.75)"><path d="M380 860L394 862L408 864L422 866L436 868L450 870L443 884L436 898L429 912L422 926L415 940L408 954L401 968L394 982L387 996L380 1010L368 1019L355 1028L343 1036L330 1045L317 1048L303 1050L290 1053L277 1055L263 1058L250 1060L249 1047L248 1034L262 1029L276 1023L290 1018L301 1008L312 999L323 989L334 980L345 970L349 956L354 943L358 929L363 915L367 901L371 888L376 874Z" fill="#141414"/><path d="M392 880L408 880L424 880L440 880L432 893L424 907L417 920L409 933L401 947L393 960L386 973L378 987L370 1000L355 1000L340 1000L346 987L352 973L357 960L363 947L369 933L375 920L380 907L386 893Z" fill="url(#hw)" opacity=".6"/><path d="M250 1060L263 1058L277 1056L290 1054L303 1052L317 1050L330 1048L338 1060L346 1072L332 1073L319 1073L305 1074L291 1074L277 1075L264 1075L250 1076Z" fill="#141414"/></g></svg>
