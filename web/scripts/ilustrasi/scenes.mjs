@@ -1,0 +1,292 @@
+import { svg, svgv, P, ink, shape, cloudPts, speed, INK, OCHRE, RED, CHAR, seed, rnd, clip, rr, box, solid, cr, lin } from './lib.mjs';
+import { bust } from './bust.mjs';
+
+const clouds = (list, fill = '#f4f2ee', shade = '#cfccc5') => list.map(([x, y, rx, ry, sd, k, fl]) => {
+  const p = cloudPts(x, y, rx, ry, sd, k ?? 9, fl ?? 0.55);
+  return P(shape(p.map(([a, b]) => [a + rx * 0.05, b + ry * 0.09]), { sharp: true, step: 20 }), shade) + P(shape(p, { sharp: true, step: 20 }), fill);
+}).join('');
+
+export function p0() {
+  seed(3);
+  let o = '';
+  const L = [];
+  for (let i = 0; i < 9; i++) L.push([150 + i * 190 + (rnd() - 0.5) * 60, 560 + rnd() * 40, 150 + rnd() * 80, 95 + rnd() * 50, i + 1, 8 + (i % 3), 0.6]);
+  L.push([450, 470, 160, 80, 21, 8], [900, 430, 220, 95, 22, 9], [1360, 470, 180, 85, 23, 8]);
+  o += clouds(L);
+  const drops = [[610, 330, 20], [690, 290, 16], [770, 250, 24], [880, 215, 13], [980, 305, 12], [1070, 340, 9], [840, 330, 8], [1180, 300, 8], [1260, 380, 11]];
+  drops.forEach(([x, y, r], i) => { o += P(shape(cloudPts(x, y, r, r * 0.85, i + 5, 5, 0.9), { sharp: true, step: 8 }), '#f4f2ee'); });
+  return svg(1800, 600, o);
+}
+
+function rain(n, x0, y0, x1, y1, fill, sd = 4, len = 22) {
+  seed(sd);
+  let o = '';
+  for (let i = 0; i < n; i++) { const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0); o += `M${Math.round(x)} ${Math.round(y)}l${-Math.round(len * 0.3)} ${Math.round(len * (0.8 + rnd() * 0.5))}l2 0z`; }
+  return P(o, fill);
+}
+
+export function p1() {
+  seed(11);
+  let o = '';
+  o += P('M0 0H1600V900H0Z', '#fff');
+  o += P('M0 0H1600V540H0Z', CHAR);
+  o += clouds([[520, 190, 420, 130, 2, 9], [1150, 130, 330, 95, 5, 9], [160, 330, 200, 70, 7, 7], [1480, 330, 220, 70, 9, 7]], '#f4f2ee', '#bdbab3');
+  // gedung jauh (arsir)
+  const far = [[560, 360, 90, 200], [660, 300, 110, 260], [790, 340, 80, 220], [880, 280, 120, 280], [1010, 350, 90, 210], [1110, 310, 100, 250]];
+  far.forEach(([x, y, w, h]) => { o += P(shape(box(x, y, w, h), { sharp: true }), '#fff') + P(shape(box(x, y, w, h), { sharp: true }), 'url(#hd)') + P(ink(box(x, y, w, h), { w: 4, closed: true, sharp: true }), INK, ' fill-rule="evenodd"'); });
+  // gedung dekat kiri dan kanan (hitam)
+  const near = [[0, 190, 190, 360], [170, 290, 150, 260], [300, 130, 170, 420], [1100, 230, 140, 320], [1230, 110, 190, 440], [1400, 250, 200, 300]];
+  near.forEach(([x, y, w, h], i) => {
+    o += P(shape(box(x, y, w, h), { sharp: true }), INK);
+    o += P(shape([[x + w * 0.68, y], [x + w, y], [x + w, y + h], [x + w * 0.68, y + h]], { sharp: true }), 'url(#hw)', ' opacity=".5"');
+    for (let wy = y + 24; wy < y + h - 40; wy += 36) for (let wx = x + 16; wx < x + w * 0.62; wx += 30) {
+      const r = rnd();
+      if (r < 0.2) o += P(shape(box(wx, wy, 14, 20), { sharp: true }), OCHRE);
+      else if (r < 0.28) o += P(shape(box(wx, wy, 14, 20), { sharp: true }), '#fff');
+    }
+  });
+  // lampu jalan dan kerucut cahaya
+  o += P(shape([[404, 300], [452, 300], [640, 640], [220, 640]], { sharp: true }), '#fff', ' opacity=".92"');
+  o += P(shape([[404, 300], [452, 300], [640, 640], [220, 640]], { sharp: true }), 'url(#dt)', ' opacity=".5"');
+  // jalan
+  o += P('M0 540H1600V900H0Z', '#fff');
+  o += P(shape(box(0, 536, 1600, 10), { sharp: true }), INK);
+  const vp = [800, 560];
+  for (const x of [-300, 100, 380, 640, 780, 960, 1250, 1560, 1900]) o += P(ink([vp, [(vp[0] + x) / 2, 735], [x, 900]], { w: 5, taper: 0.9, sharp: true, step: 90, wob: 0.5, sd: Math.abs(x) }));
+  for (const [a, b] of [[560, 40], [1040, 40]]) o += P(ink([[a, 560], [a + (b ? 120 : -120), 740]], { w: 3, taper: 1, sharp: true }));
+  o += P(shape([[240, 790], [600, 770], [760, 830], [420, 880]]), 'url(#h)');
+  o += P(shape([[1000, 740], [1300, 770], [1200, 840], [940, 800]]), 'url(#hd)');
+  // tiang lampu
+  o += P(ink([[428, 296], [428, 600], [436, 640]], { w: 12, taper: 0.2, wob: 0.2 }));
+  o += P(shape([[400, 288], [456, 288], [446, 316], [410, 316]], { sharp: true }), '#fff') + P(ink([[400, 288], [456, 288], [446, 316], [410, 316]], { w: 6, closed: true, sharp: true }), INK, ' fill-rule="evenodd"');
+  // tokoh kecil bermantel
+  o += P(shape([[760, 868], [900, 860], [940, 884], [800, 900]]), 'url(#hd)');
+  o += P(shape([[815, 780], [839, 792], [838, 862], [808, 862]], { sharp: true }), INK) + P(shape([[858, 784], [880, 796], [878, 860], [852, 862]], { sharp: true }), INK);
+  o += solid([[800, 640], [866, 640], [890, 790], [870, 800], [812, 802], [792, 790]], OCHRE, { w: 5 });
+  o += P(shape([[848, 650], [880, 790], [868, 800], [836, 800]], { sharp: true }), 'url(#h)');
+  o += P(shape(cr([[812, 640], [820, 608], [848, 600], [858, 640]], false)), INK);
+  o += P(shape([[790, 638], [880, 636], [884, 650], [788, 652]], { sharp: true }), INK);
+  o += rain(220, 0, 0, 1600, 530, '#fff', 4, 26);
+  o += rain(120, 0, 540, 1600, 900, INK, 8, 24);
+  o += speed(1300, 620, 1560, 640, 4) + speed(60, 650, 220, 670, 4) + speed(1220, 840, 1500, 880, 5) + speed(80, 840, 260, 870, 4);
+  return svg(1600, 900, o);
+}
+
+export function p1hp() {
+  seed(21);
+  let o = '';
+  o += P('M0 0H1200V900H0Z', '#1a1a1a');
+  for (let i = 0; i < 26; i++) { const a = (i / 26) * Math.PI * 2 + 0.1, r1 = 360 + rnd() * 60, r2 = 560 + rnd() * 260; o += speed(600 + Math.cos(a) * r1, 430 + Math.sin(a) * r1, 600 + Math.cos(a) * r2, 430 + Math.sin(a) * r2, 4).replace(INK, '#fff'); }
+  o = o.replace(/fill="#141414"/g, 'fill="#fff"');
+  o += `<g transform="translate(600 440) rotate(-8)">`;
+  o += P(shape(rr(-195, -360, 390, 720, 40)), INK) + P(shape(rr(-176, -330, 352, 660, 26)), '#fff');
+  o += P(shape([[-176, -330], [176, -330], [176, -250], [-176, -250]], { sharp: true }), INK);
+  o += `<text x="-140" y="-272" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="30" fill="#fff" letter-spacing="2">BOT TRADING AI</text>`;
+  o += `<circle cx="132" cy="-286" r="9" fill="${RED}"/>`;
+  const bub = (x, y, w, h, t, dark) => P(shape(rr(x, y, w, h, 18)), dark ? INK : '#fff') + P(ink(rr(x, y, w, h, 18), { w: 5, closed: true }), INK, ' fill-rule="evenodd"') + t.map((l, i) => `<text x="${x + 18}" y="${y + 36 + i * 32}" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="26" fill="${dark ? '#fff' : INK}">${l}</text>`).join('');
+  o += bub(-150, -220, 300, 150, ['Halo kak! Bot', 'trading AI, dijamin', 'untung 10%/hari'], false);
+  o += bub(-150, -40, 220, 70, ['Klik /mulai'], true);
+  o += P(shape([[-150, 60], [150, 60], [150, 200], [-150, 200]], { sharp: true }), 'url(#dt)', ' opacity=".5"');
+  // tangan
+  const finger = (y, i) => P(shape(rr(-250, y, 120, 58, 28)), '#fff') + P(shape(rr(-250, y + 30, 120, 28, 14)), 'url(#h)') + P(ink(rr(-250, y, 120, 58, 28), { w: 6, closed: true, sd: i + 30 }), INK, ' fill-rule="evenodd"');
+  [30, 98, 166, 234].forEach((y, i) => { o += finger(y, i); });
+  o += P(shape([[-240, 290], [-70, 280], [170, 300], [240, 420], [-240, 420]], { sharp: false }), '#fff');
+  o += P(shape([[-100, 330], [200, 310], [240, 420], [-100, 420]]), 'url(#h)');
+  o += P(ink([[-240, 290], [-70, 282], [170, 300], [240, 420]], { w: 7, taper: 0.5, sd: 40 }));
+  o += P(shape(rr(120, 150, 150, 74, 36)), '#fff') + P(shape(rr(120, 190, 150, 34, 17)), 'url(#h)') + P(ink(rr(120, 150, 150, 74, 36), { w: 6, closed: true, sd: 41 }), INK, ' fill-rule="evenodd"');
+  o += P(ink([[140, 180], [170, 176], [196, 180]], { w: 3, taper: 1 }));
+  o += solid([[-250, 410], [260, 410], [250, 600], [-240, 600]], OCHRE, { w: 7 });
+  o += P(shape([[0, 410], [260, 410], [250, 600], [20, 600]], { sharp: true }), 'url(#h)', ' opacity=".8"');
+  o += `</g>`;
+  return svg(1200, 900, o);
+}
+
+export function p2inset() {
+  return svgv('320 372 360 270', 1200, 900, P('M300 300H760V680H300Z', '#fff') + bust('i'));
+}
+
+export function p2() {
+  seed(31);
+  let o = P('M0 0H900V1200H0Z', '#fff');
+  o += P('M0 0H900V760H0Z', CHAR);
+  o += clouds([[300, 330, 330, 120, 3, 9], [700, 220, 260, 95, 6, 9], [120, 640, 220, 70, 8, 7], [830, 640, 220, 80, 4, 8]], '#f4f2ee', '#bdbab3');
+  o += P('M0 760H900V1200H0Z', '#fff') + P(shape(box(0, 756, 900, 9), { sharp: true }), INK);
+  const vp = [450, 770];
+  for (const x of [-200, 80, 250, 360, 540, 660, 860, 1100]) o += P(ink([vp, [(vp[0] + x) / 2, 990], [x, 1200]], { w: 5, taper: 0.9, sharp: true, step: 90, wob: 0.5, sd: Math.abs(x) + 3 }));
+  o += rain(90, 0, 0, 900, 750, '#fff', 14, 24);
+  // bayangan tanah
+  o += P(shape(cloudPts(450, 1090, 300, 40, 5, 6, 1)), 'url(#hd)');
+  // kaki
+  const leg = (pts, hl) => P(shape(pts, { sharp: true }), INK) + P(shape(hl, { sharp: true }), 'url(#hw)', ' opacity=".6"');
+  o += leg([[380, 860], [450, 870], [380, 1010], [330, 1045], [250, 1060], [248, 1034], [290, 1018], [345, 970]], [[392, 880], [440, 880], [370, 1000], [340, 1000]]);
+  o += P(shape([[250, 1060], [330, 1048], [346, 1072], [250, 1076]], { sharp: true }), INK);
+  o += leg([[470, 870], [560, 880], [610, 1000], [650, 1040], [700, 1052], [698, 1076], [620, 1066], [560, 1030], [490, 950]], [[500, 890], [545, 890], [600, 1000], [570, 1000]]);
+  o += P(shape([[610, 1050], [702, 1050], [706, 1078], [626, 1078]], { sharp: true }), INK);
+  // jubah belakang melambai
+  o += P(shape([[540, 560], [650, 700], [760, 840], [720, 900], [600, 890], [520, 860]], { sharp: false }), OCHRE);
+  o += P(shape([[560, 640], [700, 780], [760, 850], [720, 900], [610, 890]]), 'url(#hd)');
+  o += P(ink([[540, 560], [650, 700], [760, 840], [720, 900]], { w: 8, taper: 0.7, sd: 51 }));
+  // badan mantel
+  const body = [[385, 338], [470, 328], [548, 354], [572, 520], [600, 700], [630, 870], [560, 902], [450, 896], [350, 886], [322, 760], [336, 560], [356, 420]];
+  o += P(shape(body), OCHRE);
+  o += clip('cb', shape(body));
+  o += `<g clip-path="url(#cb)">`;
+  o += P(shape([[470, 330], [580, 340], [640, 900], [440, 900], [500, 700], [490, 520]]), 'url(#h)');
+  o += P(shape([[540, 420], [600, 600], [640, 900], [540, 900], [560, 640]]), 'url(#hd)');
+  o += P(shape([[322, 800], [350, 800], [450, 900], [322, 900]], { sharp: true }), 'url(#h)');
+  o += `</g>`;
+  o += P(ink(body, { w: 9, closed: true, sd: 52 }), INK, ' fill-rule="evenodd"');
+  o += P(ink([[330, 640], [450, 650], [570, 640]], { w: 10, taper: 0.4, sd: 53 }));
+  o += P(shape([[430, 632], [472, 630], [474, 664], [430, 666]], { sharp: true }), OCHRE) + P(ink(box(430, 632, 44, 34), { w: 5, closed: true, sharp: true }), INK, ' fill-rule="evenodd"');
+  o += P(ink([[420, 340], [430, 600], [380, 880]], { w: 6, taper: 1, sd: 54 }));
+  o += P(ink([[500, 700], [520, 800], [540, 890]], { w: 6, taper: 1, sd: 55 }));
+  for (const y of [720, 800]) o += `<circle cx="418" cy="${y}" r="11" fill="${INK}"/><circle cx="415" cy="${y - 3}" r="3" fill="#fff"/>`;
+  // kerah
+  o += P(shape([[385, 340], [440, 322], [470, 400], [416, 420]], { sharp: true }), OCHRE) + P(ink([[385, 340], [440, 322], [470, 400], [416, 420]], { w: 6, closed: true, sharp: true }), INK, ' fill-rule="evenodd"');
+  o += P(shape([[470, 330], [530, 334], [548, 420], [490, 420]], { sharp: true }), INK);
+  // lengan depan
+  const arm = [[395, 352], [440, 350], [468, 470], [452, 640], [410, 650], [392, 500]];
+  o += P(shape(arm), OCHRE) + P(shape([[430, 360], [468, 470], [452, 640], [430, 640]]), 'url(#hd)') + P(ink(arm, { w: 8, closed: true, sd: 56 }), INK, ' fill-rule="evenodd"');
+  o += P(shape([[404, 630], [458, 626], [462, 660], [402, 664]], { sharp: true }), OCHRE) + P(ink([[404, 630], [458, 626], [462, 660], [402, 664]], { w: 5, closed: true, sharp: true }), INK, ' fill-rule="evenodd"');
+  o += P(shape(cr([[402, 664], [462, 660], [466, 720], [440, 750], [410, 730]], true)), INK);
+  // kepala kecil
+  const face = [[392, 262], [388, 290], [378, 306], [370, 322], [386, 330], [384, 344], [396, 350], [440, 352], [470, 330], [476, 290], [470, 262]];
+  o += P(shape(face), '#fff');
+  o += P(shape([[388, 262], [480, 258], [480, 300], [440, 302], [400, 316]], { sharp: true }), INK);
+  o += P(shape([[430, 300], [480, 292], [478, 340], [450, 352], [424, 344]]), 'url(#hd)');
+  o += P(ink(face.slice(0, 9), { w: 5, taper: 0.8, sd: 57 }));
+  o += P(shape([[388, 316], [400, 312], [402, 320], [390, 322]], { sharp: true }), '#fff');
+  // topi
+  o += P(shape([[400, 266], [394, 214], [414, 176], [450, 164], [486, 178], [514, 218], [510, 266]]), '#2b2b2b');
+  o += P(shape([[400, 266], [394, 214], [414, 176], [440, 168], [438, 266]], { sharp: true }), 'url(#hw)');
+  o += P(shape([[470, 170], [514, 218], [510, 266], [460, 268]]), INK);
+  o += P(shape([[398, 246], [512, 244], [514, 268], [400, 270]], { sharp: true }), INK);
+  o += P(shape([[418, 246], [440, 246], [448, 222], [432, 232]]), RED);
+  o += P(shape([[318, 274], [380, 258], [470, 250], [546, 252], [566, 272], [520, 286], [440, 290], [350, 296], [322, 290]]), INK);
+  o += P(ink([[324, 272], [390, 258], [470, 252], [545, 254]], { w: 2.5, taper: 1 }), '#fff');
+  // kabut depan
+  o += clouds([[240, 1070, 200, 50, 9, 8, 0.7], [700, 1090, 220, 52, 12, 8, 0.7]], '#f4f2ee', '#c4c1ba');
+  const sl = [[40, 340, 160, 350], [50, 500, 190, 520], [760, 420, 880, 430], [800, 560, 890, 590], [60, 940, 170, 950], [770, 960, 890, 950], [140, 150, 230, 170], [720, 90, 800, 120]];
+  for (const [a, b, c, d] of sl) o += speed(a, b, c, d, 4).replace(/fill="#141414"/, b < 760 && a !== 140 ? 'fill="#fff"' : `fill="${INK}"`);
+  return svg(900, 1200, o);
+}
+
+export function p5() {
+  seed(7);
+  let o = '';
+  const fr = [[250, 520], [790, 520], [790, 1140], [250, 1140]];
+  o += P(shape(fr, { sharp: true, step: 60 }), '#e6e3dc');
+  o += P(shape(cloudPts(560, 600, 150, 45, 4, 8), { sharp: true }), '#f6f4ef');
+  o += P(shape(cloudPts(380, 1000, 170, 50, 2, 8), { sharp: true }), '#f6f4ef');
+  o += P(ink(fr, { w: 10, closed: true, sharp: true, step: 40, sd: 4 }), INK, ' fill-rule="evenodd"');
+  o += bust('p');
+  const L = [[60, 160, 150, 180], [110, 300, 200, 310], [760, 120, 840, 100], [820, 260, 880, 250], [800, 430, 860, 470], [40, 640, 120, 660], [70, 820, 150, 800], [830, 640, 880, 610], [690, 60, 720, 20], [190, 60, 230, 100], [700, 1180, 780, 1150]];
+  for (const [a, b, c, d] of L) o += speed(a, b, c, d, 3 + rnd() * 2);
+  return svg(900, 1200, o);
+}
+
+function robotHead(x, y, s = 1) {
+  let o = `<g transform="translate(${x} ${y}) scale(${s})">`;
+  // antena
+  o += P(ink([[110, 20], [90, -70], [70, -120]], { w: 8, taper: 0.3, sd: 61 }));
+  o += P(ink([[170, 20], [196, -60], [226, -100]], { w: 8, taper: 0.3, sd: 62 }));
+  o += `<circle cx="70" cy="-128" r="14" fill="${RED}"/><circle cx="226" cy="-108" r="12" fill="${INK}"/>`;
+  // kepala TV
+  const hd = rr(0, 20, 280, 230, 36);
+  o += solid(hd, '#fff', { w: 12, sd: 63 });
+  o += P(shape(rr(150, 20, 130, 230, 36)), 'url(#h)', ' opacity=".7"');
+  o += P(ink(hd, { w: 12, closed: true, sd: 64 }), INK, ' fill-rule="evenodd"');
+  const sc = rr(28, 48, 224, 174, 26);
+  o += P(shape(sc), INK) + P(shape(rr(36, 56, 208, 158, 20)), '#fff');
+  o += P(shape(rr(36, 56, 208, 158, 20)), 'url(#hv)', ' opacity=".18"');
+  // wajah senyum palsu
+  o += `<circle cx="100" cy="120" r="17" fill="${INK}"/><circle cx="180" cy="120" r="17" fill="${INK}"/><circle cx="95" cy="114" r="5" fill="#fff"/><circle cx="175" cy="114" r="5" fill="#fff"/>`;
+  o += P(ink([[78, 160], [112, 188], [170, 188], [204, 160]], { w: 11, taper: 0.7, sd: 65 }));
+  o += P(ink([[96, 176], [120, 178]], { w: 3, taper: 1 }));
+  // knob dan ventilasi
+  o += `<circle cx="140" cy="236" r="6" fill="${RED}"/>`;
+  o += `</g>`;
+  return o;
+}
+
+export function p3() {
+  seed(41);
+  let o = P('M0 0H1600V900H0Z', CHAR);
+  o += P('M0 0H1600V900H0Z', 'url(#hw)', ' opacity=".18"');
+  // kerucut cahaya
+  const cone = [[784, 96], [816, 96], [1500, 880], [100, 880]];
+  o += P(shape(cone, { sharp: true }), '#fff');
+  o += P(shape([[784, 96], [816, 96], [1500, 880], [1200, 880]], { sharp: true }), 'url(#dt)', ' opacity=".45"');
+  o += P(shape([[784, 96], [816, 96], [200, 880], [100, 880]], { sharp: true }), 'url(#dt)', ' opacity=".45"');
+  // lampu gantung
+  o += P(ink([[800, 0], [800, 78]], { w: 5, taper: 0, wob: 0 }));
+  o += P(shape([[760, 110], [770, 80], [830, 80], [840, 110]], { sharp: true }), INK) + P(shape(cloudPts(800, 112, 40, 10, 2, 4, 1)), '#fff');
+  // detektif (kiri, menghadap kanan)
+  o += `<g transform="translate(560 270) scale(-0.62 0.62)">${bust('d')}</g>`;
+  // robot (kanan)
+  o += solid([[1180, 600], [1420, 600], [1480, 900], [1120, 900]], '#fff', { w: 10, sd: 66 });
+  o += P(shape([[1330, 600], [1420, 600], [1480, 900], [1320, 900]], { sharp: true }), 'url(#h)');
+  o += P(shape(box(1210, 640, 80, 90)), INK) + P(shape(box(1220, 650, 60, 8)), '#fff') + P(shape(box(1220, 672, 60, 8)), '#fff') + P(shape(box(1220, 694, 60, 8)), '#fff');
+  o += solid([[1250, 540], [1350, 540], [1350, 610], [1250, 610]], INK, { w: 6 });
+  o += robotHead(1160, 300, 1.0);
+  // meja
+  o += P(shape([[250, 700], [1350, 700], [1460, 780], [140, 780]], { sharp: true }), INK);
+  o += P(ink([[250, 704], [1350, 704]], { w: 4, taper: 0.6 }), '#fff');
+  o += P(shape([[170, 780], [1430, 780], [1430, 900], [170, 900]], { sharp: true }), INK);
+  o += P(shape([[170, 800], [1430, 800], [1430, 900], [170, 900]], { sharp: true }), 'url(#hw)', ' opacity=".35"');
+  // lima kartu
+  ['T1', 'T2', 'T3', 'T4', 'T5'].forEach((t, i) => {
+    const x = 540 + i * 108, y = 710 + (i % 2) * 6, r = (i - 2) * 4;
+    o += `<g transform="translate(${x} ${y}) rotate(${r})">` + P(shape(rr(0, 0, 84, 50, 4), { sharp: true }), '#fff') + P(ink(rr(0, 0, 84, 50, 4), { w: 4, closed: true, sharp: true, sd: i }), INK, ' fill-rule="evenodd"') + `<text x="42" y="36" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="30" fill="${i === 2 ? RED : INK}">${t}</text></g>`;
+  });
+  // lengan robot ke meja
+  o += solid([[1190, 640], [1110, 700], [1060, 740], [1090, 770], [1170, 730], [1230, 690]], '#fff', { w: 8, sd: 67 });
+  o += solid([[1040, 726], [1090, 722], [1096, 772], [1046, 780]], '#fff', { w: 7, sd: 68 });
+  o += P(ink([[1040, 730], [1010, 722], [1000, 744]], { w: 7, taper: 0.6 })) + P(ink([[1046, 772], [1010, 782], [1004, 762]], { w: 7, taper: 0.6 }));
+  for (const [a, b, c, d] of [[40, 140, 200, 120], [60, 520, 180, 540], [1420, 180, 1560, 150], [1460, 480, 1580, 520], [20, 820, 150, 840]]) o += speed(a, b, c, d, 4).replace('#141414', '#fff');
+  return svg(1600, 900, o);
+}
+
+export function p4() {
+  seed(51);
+  let o = P('M0 0H1200V900H0Z', CHAR);
+  o += clouds([[300, 700, 380, 110, 2, 9], [900, 780, 360, 100, 4, 9], [120, 260, 160, 55, 7, 7], [1050, 200, 200, 60, 9, 8]], '#f4f2ee', '#bdbab3');
+  o += rain(60, 0, 0, 1200, 600, '#fff', 17, 26);
+  // sinar fokus ke dompet
+  for (let i = 0; i < 18; i++) { const a = (i / 18) * Math.PI * 2; o += speed(560 + Math.cos(a) * 250, 440 + Math.sin(a) * 250, 560 + Math.cos(a) * 520, 440 + Math.sin(a) * 520, 4).replace('#141414', '#fff'); }
+  // kenari
+  const body = [[250, 420], [330, 360], [450, 360], [540, 410], [560, 490], [500, 540], [390, 540], [300, 500]];
+  o += P(shape(body), OCHRE);
+  o += clip('kb', shape(body));
+  o += `<g clip-path="url(#kb)">` + P(shape([[400, 480], [580, 440], [580, 560], [380, 560]]), 'url(#h)') + P(shape([[470, 500], [580, 470], [580, 560], [450, 560]]), 'url(#hd)') + `</g>`;
+  o += P(ink(body, { w: 9, closed: true, sd: 71 }), INK, ' fill-rule="evenodd"');
+  // sayap
+  const wing = [[360, 430], [320, 300], [250, 230], [330, 250], [430, 330], [480, 420], [440, 470]];
+  o += P(shape(wing), '#fff') + P(shape([[360, 430], [330, 320], [440, 340], [470, 420]]), 'url(#h)') + P(ink(wing, { w: 8, closed: true, sd: 72 }), INK, ' fill-rule="evenodd"');
+  for (const [a, b, c, d] of [[340, 330, 290, 250], [380, 360, 340, 270], [420, 380, 390, 300]]) o += P(ink([[a, b], [c, d]], { w: 4, taper: 1 }));
+  // ekor
+  const tail = [[270, 470], [150, 520], [90, 600], [200, 560], [300, 520]];
+  o += P(shape(tail), OCHRE) + P(shape(tail), 'url(#h)') + P(ink(tail, { w: 7, closed: true, sd: 73 }), INK, ' fill-rule="evenodd"');
+  // kepala
+  o += `<circle cx="540" cy="400" r="70" fill="${OCHRE}"/>`;
+  o += P(ink(cr([[470, 400], [490, 340], [550, 325], [605, 360], [610, 420], [570, 466], [510, 460]], true), { w: 9, closed: true, sd: 74 }), INK, ' fill-rule="evenodd"');
+  o += P(shape([[604, 384], [680, 416], [606, 436]], { sharp: true }), INK);
+  o += `<circle cx="566" cy="386" r="16" fill="#fff"/><circle cx="570" cy="388" r="9" fill="${INK}"/><circle cx="574" cy="384" r="3" fill="#fff"/>`;
+  o += P(ink([[540, 356], [570, 350], [596, 364]], { w: 6, taper: 0.9 }));
+  // kaki dan dompet
+  o += P(ink([[440, 536], [440, 610]], { w: 7, taper: 0.1 })) + P(ink([[480, 530], [488, 610]], { w: 7, taper: 0.1 }));
+  o += P(ink([[420, 610], [440, 620], [462, 606]], { w: 6 })) + P(ink([[470, 610], [490, 620], [512, 606]], { w: 6 }));
+  o += solid([[410, 612], [540, 604], [550, 690], [416, 698]], '#fff', { w: 8, sd: 75 });
+  o += P(shape([[410, 612], [540, 604], [544, 636], [412, 646]], { sharp: true }), 'url(#h)');
+  o += P(shape(rr(502, 640, 36, 30, 6)), RED) + P(ink(rr(502, 640, 36, 30, 6), { w: 4, closed: true }), INK, ' fill-rule="evenodd"');
+  // cakar robot dari kanan
+  o += solid([[1200, 400], [980, 440], [900, 470], [900, 520], [980, 520], [1200, 520]], '#fff', { w: 10, sd: 76 });
+  o += P(shape([[1100, 400], [1200, 400], [1200, 520], [1040, 520]], { sharp: true }), 'url(#h)');
+  for (const x of [1030, 1080, 1130]) o += P(ink([[x, 400], [x, 520]], { w: 6, taper: 0.2 }));
+  o += solid([[900, 460], [840, 420], [760, 440], [790, 470], [850, 480]], '#fff', { w: 8, sd: 77 });
+  o += solid([[900, 500], [830, 560], [750, 560], [780, 520], [850, 500]], '#fff', { w: 8, sd: 78 });
+  o += P(ink([[790, 470], [760, 440]], { w: 10, taper: 0.5 }));
+  o += solid([[900, 472], [840, 490], [770, 484], [800, 505], [880, 520]], '#fff', { w: 7, sd: 79 });
+  o += `<circle cx="1150" cy="460" r="12" fill="${RED}"/>`;
+  return svg(1200, 900, o);
+}

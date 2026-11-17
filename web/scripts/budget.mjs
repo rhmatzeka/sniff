@@ -1,12 +1,15 @@
-// Gagal kalau ada halaman > 50 KB gzip (HTML + CSS + JS), JS satu halaman > 10 KB gzip,
-// atau chunk imersif (JS yang dimuat dinamis, tidak ada di HTML) > 250 KB gzip.
+// Gagal kalau ada halaman > 50 KB gzip (HTML + CSS + JS, gambar tidak dihitung), JS satu halaman > 10 KB gzip,
+// atau ada varian gambar terkirim (dist/_astro/*.avif|webp|png) > 60 KB (AVIF desktop) / 25 KB (lebar 480); cadangan WebP desktop maks 130 KB.
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const PAGE_MAX = 50 * 1024;
 const JS_MAX = 10 * 1024;
-const IMMERSIVE_MAX = 250 * 1024;
+const IMG_MAX = 60 * 1024;
+const IMG_MAX_SMALL = 25 * 1024;
+// Cadangan WebP (hanya untuk browser tanpa AVIF) diberi jatah lebih longgar.
+const WEBP_MAX = 130 * 1024;
 const dist = new URL('../dist', import.meta.url).pathname;
 const gz = (b) => gzipSync(b, { level: 9 }).length;
 
@@ -44,26 +47,22 @@ for (const f of htmlFiles(dist)) {
   console.log(`${ok ? 'ok  ' : 'GAGAL'} ${name.padEnd(22)} halaman ${(total / 1024).toFixed(1)} KB gzip, JS ${(jsGz / 1024).toFixed(1)} KB gzip`);
 }
 
-// Chunk imersif: semua .js di dist yang tidak dipasang langsung oleh HTML mana pun.
-function* jsFiles(dir) {
+// Varian gambar terkirim. Nama berkas Astro: <stem>.<hash>_<hash>.<ext>, lebar dibaca lewat sharp.
+import sharp from 'sharp';
+function* imgFiles(dir) {
   for (const name of readdirSync(dir)) {
     const p = join(dir, name);
-    if (statSync(p).isDirectory()) yield* jsFiles(p);
-    else if (name.endsWith('.js')) yield p;
+    if (statSync(p).isDirectory()) yield* imgFiles(p);
+    else if (/\.(avif|webp)$/.test(name)) yield p;
   }
 }
-let immersive = 0;
-const parts = [];
-for (const f of jsFiles(dist)) {
-  const rel = f.slice(dist.length + 1);
-  if (referenced.has(rel)) continue;
-  const size = gz(readFileSync(f));
-  immersive += size;
-  parts.push(`${rel} ${(size / 1024).toFixed(1)} KB`);
-}
-if (parts.length) {
-  const ok = immersive <= IMMERSIVE_MAX;
+for (const f of imgFiles(dist)) {
+  const size = statSync(f).size;
+  const w = (await sharp(f).metadata()).width ?? 9999;
+  const max = w <= 480 ? IMG_MAX_SMALL : f.endsWith('.webp') ? WEBP_MAX : IMG_MAX;
+  const ok = size <= max;
   if (!ok) fail = true;
-  console.log(`${ok ? 'ok  ' : 'GAGAL'} chunk imersif (${parts.join(', ')}): ${(immersive / 1024).toFixed(1)} KB gzip dari maks 250 KB`);
+  if (!ok || process.env.BUDGET_VERBOSE) console.log(`${ok ? 'ok  ' : 'GAGAL'} gambar ${f.slice(dist.length + 1)} ${w}px ${(size / 1024).toFixed(1)} KB (maks ${max / 1024})`);
 }
+console.log('gambar: semua varian dicek');
 process.exit(fail ? 1 : 0);

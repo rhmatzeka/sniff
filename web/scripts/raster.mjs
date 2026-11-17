@@ -1,0 +1,10 @@
+// Rasterkan sumber SVG (src/assets/komik/svg) jadi PNG 1600 px lebar di src/assets/komik.
+// Gambar asli (png/jpg/webp dengan nama sama) menimpa hasil ini: lihat README.md.
+import sharp from 'sharp';
+import { readdirSync } from 'node:fs';
+const dir = new URL('../src/assets/komik/', import.meta.url).pathname;
+for (const f of readdirSync(dir + 'svg').filter((x) => x.endsWith('.svg'))) {
+  const stem = f.slice(0, -4);
+  await sharp(dir + 'svg/' + f, { density: 144 }).resize({ width: 1600 }).png({ palette: true, colours: 24, compressionLevel: 9 }).toFile(`${dir}${stem}.png`);
+  console.log(stem);
+}

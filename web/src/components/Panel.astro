@@ -1,0 +1,10 @@
+---
+// Bingkai panel komik: gambar + garis tepi yang digambar saat adegan jalan.
+import Komik from './Komik.astro';
+interface Props { nama: string; alt?: string; w: number; h: number; l: number; t: number; pw: number; t0: number; kelas?: string; eager?: boolean; blend?: boolean; rot?: number; dari?: 'kiri' | 'kanan' | 'bawah'; mw?: number; sizes?: string }
+const { nama, alt = '', w, h, l, t, pw, t0, kelas = '', eager, blend = true, rot = 0, dari = 'bawah', mw = 100, sizes } = Astro.props;
+---
+<div class={`pop panel-k ${kelas}`} data-t={t0} data-dari={dari} style={`--l:${l};--t:${t};--w:${pw};--ar:${w}/${h};--rot:${rot}deg;--mw:${mw}%`}>
+  <div class="isi"><Komik nama={nama} alt={alt} eager={eager} blend={blend} sizes={sizes} /></div>
+  <svg class="tepi" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" aria-hidden="true"><rect x="3" y="3" width={w - 6} height={h - 6} pathLength="1" fill="none" stroke="#141414" stroke-width="6"/></svg>
+</div>

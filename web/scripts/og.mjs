@@ -1,4 +1,4 @@
-// Membuat public/og/*.png (1200x630) dari HTML + font Bangers lewat Chromium, lalu mengecilkan dengan sharp.
+// Membuat public/og/*.png (1200x630) dari HTML + font DM Serif Display lewat Chromium, lalu mengecilkan dengan sharp.
 // Pakai: PLAYWRIGHT_CORE=/path/ke/node_modules/playwright-core CHROME_PATH=/path/chrome node scripts/og.mjs
 import { createRequire } from 'node:module';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -6,7 +6,7 @@ import sharp from 'sharp';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
-const font = 'data:font/woff2;base64,' + readFileSync(new URL('../public/fonts/bangers-latin.woff2', import.meta.url)).toString('base64');
+const font = 'data:font/woff2;base64,' + readFileSync(new URL('../public/fonts/dmserif-display.woff2', import.meta.url)).toString('base64');
 const out = new URL('../public/og/', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 

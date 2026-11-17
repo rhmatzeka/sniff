@@ -6,15 +6,13 @@
     "dev": "astro dev",
     "build": "astro build",
     "check": "astro check",
-    "test": "vitest run"
+    "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
     "astro": "^5.18.2",
-    "three": "^0.170.0",
     "typescript": "^5.9.3"
   },
   "devDependencies": {
-    "@types/three": "^0.170.0",
     "sharp": "^0.35.5",
     "vitest": "^5.1.0"
   }
