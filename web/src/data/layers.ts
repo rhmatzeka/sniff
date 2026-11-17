@@ -1,7 +1,7 @@
 // Lapisan tiap ilustrasi: d = kedalaman gulir (persen tinggi, negatif = naik), x = faktor pointer,
 // ax/per = ayun mendatar (px, detik), rot/rper = ayun putar (derajat, detik), fl/fper = kedip opasitas,
 // pulse = denyut skala, org = titik putar, m = tampil di HP.
-export interface Lapis { n: string; d: number; x?: number; ax?: number; per?: number; rot?: number; rper?: number; fl?: number; fper?: number; pulse?: number; pz?: number; org?: string; m?: 0; grab?: 1; inline?: 1 }
+export interface Lapis { n: string; d: number; x?: number; ax?: number; per?: number; rot?: number; rper?: number; fl?: number; fper?: number; pulse?: number; pz?: number; lamp?: 1; rise?: number; org?: string; m?: 0; grab?: 1; inline?: 1 }
 export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
   'p1-kota': { w: 1600, h: 900, l: [
     { n: 'bg', d: 0 },
@@ -23,9 +23,9 @@ export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
   'p2-inset-wajah': { w: 1200, h: 900, l: [{ n: 'bg', d: 0 }, { n: 'fig', d: 0.6, x: 1.1 }] },
   'p3-interogasi': { w: 1600, h: 900, l: [
     { n: 'bg', d: 0 },
-    { n: 'clouds', d: -0.3, x: 0.3, fl: 0.07, fper: 0.8 },
-    { n: 'fig', d: 0.7, x: 1.1 },
-    { n: 'rob', d: 1.3, x: 1.5, inline: 1 },
+    { n: 'clouds', d: -0.3, x: 0.3, fl: 0.07, fper: 0.8, lamp: 1, org: '50% 10%' },
+    { n: 'fig', d: 0.7, x: 1.1, rise: 22 },
+    { n: 'rob', d: 1.3, x: 1.5, inline: 1, rise: 34 },
     { n: 'fx', d: 2.1, x: 2.1, fl: 0.2, fper: 1.5, m: 0 },
   ] },
   'p4-kenari': { w: 1600, h: 900, l: [

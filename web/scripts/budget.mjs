@@ -47,6 +47,22 @@ for (const f of htmlFiles(dist)) {
   console.log(`${ok ? 'ok  ' : 'GAGAL'} ${name.padEnd(22)} halaman ${(total / 1024).toFixed(1)} KB gzip, JS ${(jsGz / 1024).toFixed(1)} KB gzip`);
 }
 
+// Chunk JS malas (dimuat dinamis, mis. musik) maks 12 KB gzip masing-masing.
+function* jsAll(dir) {
+  for (const name of readdirSync(dir)) {
+    const p = join(dir, name);
+    if (statSync(p).isDirectory()) yield* jsAll(p);
+    else if (name.endsWith('.js')) yield p;
+  }
+}
+for (const f of jsAll(dist)) {
+  const rel = f.slice(dist.length + 1);
+  if (referenced.has(rel)) continue;
+  const size = gz(readFileSync(f));
+  const ok = size <= 12 * 1024;
+  if (!ok) fail = true;
+  console.log(`${ok ? 'ok  ' : 'GAGAL'} chunk malas ${rel} ${(size / 1024).toFixed(1)} KB gzip (maks 12)`);
+}
 // Varian gambar terkirim. Nama berkas Astro: <stem>.<hash>_<hash>.<ext>, lebar dibaca lewat sharp.
 import sharp from 'sharp';
 function* imgFiles(dir) {
