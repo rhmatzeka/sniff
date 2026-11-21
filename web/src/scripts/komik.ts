@@ -144,7 +144,7 @@ function frame(now: number): void {
       let ex = '';
       if (l.w) ex = hidup(a, l, us, p);
       if (a.intro && l.k === 'fig') {
-        const sd = 1 + 0.14 * clamp((us - 0.25) / 0.7);
+        const sd = 1 + 0.06 * clamp((us - 0.25) / 0.7);
         const gx = (0.5 - l.ox) * l.W * (1 - sd), gy = (1 - l.oy) * l.H * (1 - sd);
         ex = `translate(${gx.toFixed(1)}px,${gy.toFixed(1)}px) scale(${sd.toFixed(3)}) ` + ex;
       }

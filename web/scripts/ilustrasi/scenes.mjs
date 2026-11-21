@@ -133,78 +133,100 @@ export function p2inset() {
   return svgv('320 372 360 270', 1200, 900, P('M300 300H760V680H300Z', '#fff') + '<!--L:fig-->' + bust('i', 'rest') + '<!--L:eye-->' + bust('i', 'eye') + '<!--L:hat-->' + bust('i', 'hat'));
 }
 
-function p2old() {
+// Detektif berjalan ke kiri (tampak samping 3/4), dipecah per bagian untuk animasi langkah. Ruang gambar 900x1200,
+// tubuh dari puncak topi y~176 sampai sol sepatu y~1072. Sendi: pinggul kiri (420,800), pinggul kanan (500,800),
+// ekor mantel (572,640), bahu (440,396). Gaya wajah dan topi mengikuti potret (bust.mjs).
+function walker() {
   seed(31);
-  let o = P('M0 0H900V1200H0Z', '#fff');
-  o += P('M0 0H900V760H0Z', CHAR);
-  o += P('M0 760H900V1200H0Z', '#fff') + P(shape(box(0, 756, 900, 9), { sharp: true }), INK);
-  const vp = [450, 770];
-  for (const x of [-200, 80, 250, 360, 540, 660, 860, 1100]) o += P(ink([vp, [(vp[0] + x) / 2, 990], [x, 1200]], { w: 5, taper: 0.9, sharp: true, step: 90, wob: 0.5, sd: Math.abs(x) + 3 }));
-  o += '<!--L:clouds-->';
-  o += clouds([[300, 330, 330, 120, 3, 9], [700, 220, 260, 95, 6, 9], [120, 640, 220, 70, 8, 7], [830, 640, 220, 80, 4, 8]], '#f4f2ee', '#bdbab3');
-  o += '<!--L:shadow-->';
+  const T = '#2b2b2b';
+  const ol = (pts, w, sd, o = {}) => P(ink(pts, { w, closed: true, sd, ...o }), INK, ' fill-rule="evenodd"');
+  const m = {};
   // bayangan tanah
-  o += P(shape(cloudPts(450, 1090, 300, 40, 5, 6, 1)), '#141414', ' opacity=".3"');
-  // kaki
-  o += '<!--L:legL-->';
-  const leg = (pts, hl) => P(shape(pts, { sharp: true }), INK) + P(shape(hl, { sharp: true }), 'url(#hw)', ' opacity=".6"');
-  o += leg([[380, 860], [450, 870], [380, 1010], [330, 1045], [250, 1060], [248, 1034], [290, 1018], [345, 970]], [[392, 880], [440, 880], [370, 1000], [340, 1000]]);
-  o += P(shape([[250, 1060], [330, 1048], [346, 1072], [250, 1076]], { sharp: true }), INK);
-  o += '<!--L:legR-->';
-  o += leg([[470, 870], [560, 880], [610, 1000], [650, 1040], [700, 1052], [698, 1076], [620, 1066], [560, 1030], [490, 950]], [[500, 890], [545, 890], [600, 1000], [570, 1000]]);
-  o += P(shape([[610, 1050], [702, 1050], [706, 1078], [626, 1078]], { sharp: true }), INK);
-  // jubah belakang melambai
-  o += '<!--L:tail-->';
-  o += P(shape([[540, 560], [650, 700], [760, 840], [720, 900], [600, 890], [520, 860]], { sharp: false }), OCHRE);
-  o += P(shape([[560, 640], [700, 780], [760, 850], [720, 900], [610, 890]]), 'url(#hd)');
-  o += P(ink([[540, 560], [650, 700], [760, 840], [720, 900]], { w: 8, taper: 0.7, sd: 51 }));
-  // badan mantel
-  o += '<!--L:body-->';
-  const body = [[385, 338], [470, 328], [548, 354], [572, 520], [600, 700], [630, 870], [560, 902], [450, 896], [350, 886], [322, 760], [336, 560], [356, 420]];
-  o += P(shape(body), OCHRE);
-  o += clip('cb', shape(body));
-  o += `<g clip-path="url(#cb)">`;
-  o += P(shape([[470, 330], [580, 340], [640, 900], [440, 900], [500, 700], [490, 520]]), 'url(#h)');
-  o += P(shape([[540, 420], [600, 600], [640, 900], [540, 900], [560, 640]]), 'url(#hd)');
-  o += P(shape([[322, 800], [350, 800], [450, 900], [322, 900]], { sharp: true }), 'url(#h)');
-  o += `</g>`;
-  o += P(ink(body, { w: 9, closed: true, sd: 52 }), INK, ' fill-rule="evenodd"');
-  o += P(ink([[330, 640], [450, 650], [570, 640]], { w: 10, taper: 0.4, sd: 53 }));
-  o += P(shape([[430, 632], [472, 630], [474, 664], [430, 666]], { sharp: true }), OCHRE) + P(ink(box(430, 632, 44, 34), { w: 5, closed: true, sharp: true }), INK, ' fill-rule="evenodd"');
-  o += P(ink([[420, 340], [430, 600], [380, 880]], { w: 6, taper: 1, sd: 54 }));
-  o += P(ink([[500, 700], [520, 800], [540, 890]], { w: 6, taper: 1, sd: 55 }));
-  for (const y of [720, 800]) o += `<circle cx="418" cy="${y}" r="11" fill="${INK}"/><circle cx="415" cy="${y - 3}" r="3" fill="#fff"/>`;
-  // kerah
-  o += P(shape([[385, 340], [440, 322], [470, 400], [416, 420]], { sharp: true }), OCHRE) + P(ink([[385, 340], [440, 322], [470, 400], [416, 420]], { w: 6, closed: true, sharp: true }), INK, ' fill-rule="evenodd"');
-  o += P(shape([[470, 330], [530, 334], [548, 420], [490, 420]], { sharp: true }), INK);
-  // lengan depan
-  o += '<!--L:arm-->';
-  const arm = [[395, 352], [440, 350], [468, 470], [452, 640], [410, 650], [392, 500]];
-  o += P(shape(arm), OCHRE) + P(shape([[430, 360], [468, 470], [452, 640], [430, 640]]), 'url(#hd)') + P(ink(arm, { w: 8, closed: true, sd: 56 }), INK, ' fill-rule="evenodd"');
-  o += P(shape([[404, 630], [458, 626], [462, 660], [402, 664]], { sharp: true }), OCHRE) + P(ink([[404, 630], [458, 626], [462, 660], [402, 664]], { w: 5, closed: true, sharp: true }), INK, ' fill-rule="evenodd"');
-  o += P(shape(cr([[402, 664], [462, 660], [466, 720], [440, 750], [410, 730]], true)), INK);
-  // kepala kecil
-  o += '<!--L:head-->';
-  const face = [[392, 262], [388, 290], [378, 306], [370, 322], [386, 330], [384, 344], [396, 350], [440, 352], [470, 330], [476, 290], [470, 262]];
-  o += P(shape(face), '#fff');
-  o += P(shape([[388, 262], [480, 258], [480, 300], [440, 302], [400, 316]], { sharp: true }), INK);
-  o += P(shape([[430, 300], [480, 292], [478, 340], [450, 352], [424, 344]]), 'url(#hd)');
-  o += P(ink(face.slice(0, 9), { w: 5, taper: 0.8, sd: 57 }));
-  o += P(shape([[388, 316], [400, 312], [402, 320], [390, 322]], { sharp: true }), '#fff');
-  // topi
-  o += P(shape([[400, 266], [394, 214], [414, 176], [450, 164], [486, 178], [514, 218], [510, 266]]), '#2b2b2b');
-  o += P(shape([[400, 266], [394, 214], [414, 176], [440, 168], [438, 266]], { sharp: true }), 'url(#hw)');
-  o += P(shape([[470, 170], [514, 218], [510, 266], [460, 268]]), INK);
-  o += P(shape([[398, 246], [512, 244], [514, 268], [400, 270]], { sharp: true }), INK);
-  o += P(shape([[418, 246], [440, 246], [448, 222], [432, 232]]), RED);
-  o += P(shape([[318, 274], [380, 258], [470, 250], [546, 252], [566, 272], [520, 286], [440, 290], [350, 296], [322, 290]]), INK);
-  o += P(ink([[324, 272], [390, 258], [470, 252], [545, 254]], { w: 2.5, taper: 1 }), '#fff');
-  // kabut depan
-  o += '<!--L:fx-->';
-  o += clouds([[240, 1070, 200, 50, 9, 8, 0.7], [700, 1090, 220, 52, 12, 8, 0.7]], '#f4f2ee', '#c4c1ba');
-  const sl = [[40, 340, 160, 350], [50, 500, 190, 520], [760, 420, 880, 430], [800, 560, 890, 590], [60, 940, 170, 950], [770, 960, 890, 950], [140, 150, 230, 170], [720, 90, 800, 120]];
-  for (const [a, b, c, d] of sl) o += speed(a, b, c, d, 4).replace(/fill="#141414"/, b < 760 && a !== 140 ? 'fill="#fff"' : `fill="${INK}"`);
-  return svg(900, 1200, o);
+  m.shadow = P(shape(cloudPts(452, 1070, 250, 26, 5, 6, 1)), '#141414', ' opacity=".28"');
+  // kaki depan (melangkah ke kiri)
+  const legA = [[392, 760], [456, 760], [446, 860], [410, 960], [392, 1014], [350, 1012], [362, 940], [380, 860]];
+  let L = P(shape(legA), T) + P(shape([[430, 770], [456, 770], [446, 860], [410, 960], [398, 1000], [384, 996], [404, 930], [424, 850]]), 'url(#hdf)') + P(shape([[396, 790], [418, 790], [392, 940], [372, 1000], [362, 998], [380, 900]]), 'url(#hw)', ' opacity=".5"');
+  L += ol(legA, 4, 60, { sharp: true });
+  const shoeA = [[350, 1002], [396, 1006], [404, 1030], [396, 1058], [330, 1064], [276, 1064], [256, 1056], [262, 1040], [300, 1028], [336, 1016]];
+  L += P(shape(shoeA), INK) + P(ink([[272, 1046], [304, 1034], [336, 1026]], { w: 3, taper: 1 }), '#fff', ' opacity=".7"') + P(shape([[262, 1058], [398, 1054], [398, 1066], [266, 1070]], { sharp: true }), INK);
+  m.legL = L;
+  // kaki belakang (tumit terangkat, mendorong)
+  const legB = [[470, 760], [534, 760], [552, 860], [588, 950], [612, 1002], [574, 1016], [546, 960], [500, 870]];
+  let R = P(shape(legB), '#1d1d1d') + P(shape([[500, 770], [534, 770], [552, 860], [588, 950], [604, 994], [590, 998], [560, 940], [528, 860]]), 'url(#hdf)');
+  R += ol(legB, 4, 61, { sharp: true });
+  const shoeB = [[572, 1004], [614, 994], [636, 1012], [632, 1046], [604, 1062], [548, 1066], [530, 1056], [544, 1040], [566, 1028]];
+  R += P(shape(shoeB), INK) + P(ink([[548, 1048], [574, 1036], [604, 1030]], { w: 3, taper: 1 }), '#fff', ' opacity=".5"');
+  m.legR = R;
+  // ekor mantel belakang (berkibar, berpangkal di pinggang di balik badan)
+  const tail = [[548, 600], [596, 640], [652, 724], [712, 812], [748, 872], [730, 906], [650, 914], [570, 906], [544, 860]];
+  m.tail = P(shape(tail), OCHRE) + clip('ctl', shape(tail)) + `<g clip-path="url(#ctl)">` + P(shape([[580, 620], [760, 860], [740, 920], [620, 920], [600, 760]]), 'url(#hdf)') + P(shape([[640, 760], [760, 880], [700, 920]]), INK, ' opacity=".55"') + `</g>` + P(ink([[552, 604], [600, 646], [654, 728], [712, 814], [748, 872], [730, 906], [650, 914]], { w: 7, taper: 0.6, sd: 62 })) + P(ink([[600, 700], [650, 790], [690, 880]], { w: 3, taper: 1, sd: 63 }));
+  // badan mantel (trench coat, kerah berdiri, ikat pinggang)
+  const coat = [[394, 388], [440, 374], [500, 372], [546, 390], [566, 470], [572, 560], [570, 640], [592, 760], [622, 888], [560, 912], [450, 910], [350, 900], [328, 884], [344, 760], [370, 640], [368, 520], [378, 430]];
+  let B = P(shape(coat), OCHRE) + clip('cbd', shape(coat)) + `<g clip-path="url(#cbd)">`;
+  B += P(shape([[488, 372], [570, 380], [640, 912], [520, 912], [540, 760], [520, 560]]), 'url(#hf)');
+  B += P(shape([[536, 400], [580, 420], [640, 912], [574, 912], [566, 740]]), 'url(#hdf)');
+  B += P(shape([[320, 820], [372, 800], [470, 912], [320, 912]], { sharp: true }), 'url(#hf)');
+  B += P(shape([[360, 430], [400, 420], [392, 640], [360, 640]]), 'url(#hw)', ' opacity=".35"');
+  B += `</g>`;
+  B += ol(coat, 8, 52);
+  // bukaan depan + lipatan rok mantel
+  B += P(ink([[418, 432], [404, 640], [372, 900]], { w: 5, taper: 0.8, sd: 54 }));
+  B += P(ink([[470, 664], [480, 780], [470, 904]], { w: 4, taper: 1, sd: 55 }));
+  B += P(ink([[540, 680], [566, 800], [580, 900]], { w: 4, taper: 1, sd: 56 }));
+  B += P(ink([[420, 700], [430, 800], [420, 900]], { w: 3, taper: 1, sd: 57 }));
+  // kancing dobel
+  for (const [x, y] of [[436, 470], [432, 556], [470, 470], [468, 556], [414, 700], [408, 790]]) B += `<circle cx="${x}" cy="${y}" r="8" fill="${INK}"/><circle cx="${x - 2}" cy="${y - 2}" r="2.2" fill="#fff"/>`;
+  // saku miring
+  B += P(shape([[488, 708], [548, 698], [552, 716], [490, 728]], { sharp: true }), OCHRE) + ol([[488, 708], [548, 698], [552, 716], [490, 728]], 3.5, 58, { sharp: true });
+  // ikat pinggang + gesper
+  const belt = [[366, 624], [572, 628], [574, 656], [364, 652]];
+  B += P(shape(belt, { sharp: true }), '#8a7148') + ol(belt, 4, 59, { sharp: true });
+  B += P(shape(box(380, 620, 34, 38), { sharp: true }), INK) + P(shape(box(388, 628, 18, 22), { sharp: true }), '#8a7148');
+  B += P(ink([[396, 652], [384, 700], [392, 730]], { w: 5, taper: 0.7, sd: 64 }));
+  // tali bahu (epolet)
+  const ep = [[452, 378], [528, 380], [530, 398], [454, 398]];
+  B += P(shape(ep, { sharp: true }), OCHRE) + ol(ep, 3.5, 65, { sharp: true }) + `<circle cx="462" cy="388" r="4.5" fill="${INK}"/>`;
+  // kerah berdiri: belakang (gelap) lalu lipatan depan
+  const colB = [[470, 330], [522, 312], [548, 392], [494, 404]];
+  B += P(shape(colB, { sharp: true }), OCHRE) + P(shape([[500, 322], [522, 312], [548, 392], [512, 400]], { sharp: true }), 'url(#hdf)') + ol(colB, 5, 66, { sharp: true });
+  const colF = [[396, 380], [430, 338], [462, 400], [428, 446]];
+  B += P(shape(colF, { sharp: true }), OCHRE) + P(shape([[430, 338], [462, 400], [446, 420]], { sharp: true }), 'url(#hf)') + ol(colF, 5, 67, { sharp: true });
+  m.body = B;
+  // lengan depan + tangan
+  const arm = [[412, 392], [462, 386], [486, 470], [486, 560], [478, 668], [430, 672], [424, 560], [408, 470]];
+  let A = P(shape(arm), OCHRE) + P(shape([[448, 392], [486, 470], [486, 560], [478, 668], [458, 668], [462, 520]]), 'url(#hdf)') + ol(arm, 6, 68);
+  A += P(ink([[430, 520], [452, 530], [470, 524]], { w: 3, taper: 1, sd: 69 })) + P(ink([[426, 560], [446, 566]], { w: 2.5, taper: 1, sd: 70 }));
+  const cuff = [[426, 640], [480, 636], [478, 670], [428, 674]];
+  A += P(shape(cuff, { sharp: true }), '#8a7148') + ol(cuff, 4, 71, { sharp: true });
+  const hand = [[432, 672], [474, 670], [484, 694], [480, 722], [462, 736], [440, 732], [428, 712], [428, 690]];
+  A += P(shape(hand), '#fff') + P(shape([[462, 674], [482, 694], [480, 722], [462, 734], [468, 700]]), 'url(#hf)') + ol(hand, 4, 72);
+  A += P(ink([[434, 700], [454, 698]], { w: 2.4, taper: 1 })) + P(ink([[436, 714], [456, 712]], { w: 2.4, taper: 1 })) + P(ink([[446, 682], [434, 694], [440, 706]], { w: 2.4, taper: 1 }));
+  m.arm = A;
+  // kepala: leher, rambut belakang, wajah profil, telinga, topi fedora
+  let H = P(shape([[436, 336], [480, 326], [486, 384], [440, 388]]), '#fff') + P(shape([[436, 352], [480, 326], [486, 384], [440, 388]]), 'url(#hdf)');
+  H += P(shape([[478, 262], [512, 264], [520, 290], [510, 316], [492, 326], [484, 300]]), INK);
+  const face = [[408, 266], [404, 286], [398, 296], [382, 318], [394, 324], [392, 332], [400, 338], [396, 346], [402, 356], [414, 364], [438, 366], [470, 346], [490, 302], [492, 264]];
+  H += P(shape(face), '#fff') + clip('cfc', shape(face)) + `<g clip-path="url(#cfc)">`;
+  H += P(shape([[446, 300], [496, 286], [496, 340], [470, 352], [440, 366], [458, 330]]), 'url(#hf)');
+  H += P(shape([[470, 296], [496, 286], [496, 340], [478, 348]]), 'url(#hdf)');
+  H += P(shape([[396, 260], [500, 256], [500, 300], [470, 308], [440, 306], [412, 304], [398, 300]]), INK);
+  H += `</g>`;
+  H += P(ink([[408, 268], [404, 286], [398, 296], [382, 318], [394, 324], [392, 332], [400, 338], [396, 346], [402, 356], [414, 364], [438, 366], [470, 346]], { w: 5, taper: 0.8, sd: 73 }));
+  H += P(ink([[402, 334], [414, 334]], { w: 3, taper: 1 })) + P(ink([[400, 304], [408, 316]], { w: 2, taper: 1 }));
+  H += P(shape([[412, 298], [426, 293], [436, 297], [424, 301]], { sharp: true }), '#fff') + `<circle cx="420" cy="297" r="2.4" fill="${INK}"/>`;
+  const ear = [[466, 298], [482, 292], [490, 310], [484, 330], [468, 326]];
+  H += P(shape(ear), '#fff') + ol(ear, 3.5, 74) + P(ink([[472, 304], [482, 306], [478, 320]], { w: 2, taper: 1 }));
+  // fedora: mahkota bercekung, pita, bulu merah, pinggiran miring ke depan
+  H += P(shape([[404, 262], [400, 226], [410, 198], [432, 182], [452, 190], [470, 180], [496, 188], [512, 216], [516, 262]]), T);
+  H += P(shape([[404, 262], [400, 226], [410, 198], [432, 182], [446, 190], [440, 262]], { sharp: true }), 'url(#hw)', ' opacity=".8"');
+  H += P(shape([[476, 182], [496, 188], [512, 216], [516, 262], [474, 262]]), INK);
+  H += P(ink([[452, 192], [456, 220]], { w: 3, taper: 1 }), INK);
+  H += P(shape([[402, 238], [516, 236], [518, 262], [403, 264]], { sharp: true }), INK);
+  H += P(shape([[420, 240], [442, 240], [452, 214], [434, 226]]), RED);
+  H += P(shape([[318, 284], [360, 266], [430, 256], [520, 252], [570, 260], [576, 274], [540, 282], [460, 286], [380, 292], [330, 298]]), INK);
+  H += P(ink([[326, 282], [366, 268], [430, 259], [520, 255], [566, 262]], { w: 2.4, taper: 1 }), '#fff', ' opacity=".85"');
+  m.head = H;
+  return m;
 }
 
 export function p5() {
@@ -351,15 +373,10 @@ export function p4() {
   return svgv('-200 0 1600 900', 1600, 900, o);
 }
 
-function splitLayers(svgStr) {
-  const i = svgStr.indexOf('</defs>') + 7, j = svgStr.lastIndexOf('</svg>');
-  const parts = svgStr.slice(i, j).split(/<!--L:(\w+)-->/);
-  const m = { bg: parts[0] };
-  for (let k = 1; k < parts.length; k += 2) m[parts[k]] = parts[k + 1];
-  return m;
-}
+// posisi detektif di panel pembuka (1600x900): ruang gambar walker() 900x1200 digeser lalu diskalakan
+export const FIG = { tx: 523, ty: 44, k: 0.62 };
 export function p2() {
-  const old = splitLayers(p2old());
+  const fig = walker();
   seed(33);
   let o = P('M0 0H1600V900H0Z', '#fff') + P('M0 0H1600V570H0Z', CHAR) + P('M0 566H1600V576H0Z', INK);
   const vp = [800, 580];
@@ -367,7 +384,7 @@ export function p2() {
   o += '<!--L:clouds-->';
   o += clouds([[300, 260, 340, 110, 3, 9], [800, 150, 280, 80, 6, 9], [1280, 300, 330, 110, 5, 9], [1560, 120, 200, 60, 7, 8], [120, 480, 220, 60, 8, 7], [1440, 500, 260, 70, 4, 8]], '#f4f2ee', '#bdbab3');
   o += '<!--L:fig-->';
-  for (const part of ['shadow', 'legL', 'legR', 'tail', 'body', 'arm', 'head']) o += `<!--L:${part}--><g transform="translate(463 0) scale(.75)">${old[part]}</g>`;
+  for (const part of ['shadow', 'legL', 'legR', 'tail', 'body', 'arm', 'head']) o += `<!--L:${part}--><g transform="translate(${FIG.tx} ${FIG.ty}) scale(${FIG.k})">${fig[part]}</g>`;
   o += '<!--L:fx-->';
   o += clouds([[260, 850, 300, 50, 9, 8, 0.7], [1320, 860, 320, 52, 12, 8, 0.7], [800, 880, 220, 40, 3, 8, 0.7]], '#f4f2ee', '#c4c1ba');
   for (const [a, b, c, d] of [[60, 200, 300, 190], [100, 420, 360, 440], [1300, 220, 1540, 200], [1260, 420, 1500, 450], [80, 760, 280, 780], [1320, 760, 1540, 740]]) o += speed(a, b, c, d, 4);
