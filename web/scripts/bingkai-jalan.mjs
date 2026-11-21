@@ -13,16 +13,39 @@ for (const [w, h] of [[1800, 930], [1440, 900], [390, 844]]) {
   const page = await b.newPage({ viewport: { width: w, height: h }, hasTouch: mob, isMobile: mob });
   await page.goto(base + '/', { waitUntil: 'networkidle' });
   const ke = (us) => page.evaluate((us) => { const a = document.querySelector('.adegan.a1'); const pin = a.querySelector('.s1pin'); scrollTo(0, a.getBoundingClientRect().top + scrollY + us * Math.max(1, pin.offsetHeight - innerHeight)); }, us);
-  const tepi = () => page.evaluate(() => Object.fromEntries(['mg-t', 'mg-l', 'mg-r', 'mg-b'].map((k) => { const r = document.querySelector('.adegan.a1 .' + k).getBoundingClientRect(); return [k, [r.left, r.top, r.right, r.bottom].map(Math.round)]; })));
+  const tepi = () => page.evaluate(() => Object.fromEntries(['mg-t', 'mg-l', 'mg-r', 'mg-b', 'mg-f'].map((k) => { const r = document.querySelector('.adegan.a1 .' + k).getBoundingClientRect(); return [k, [r.left, r.top, r.right, r.bottom].map(Math.round)]; })));
   await ke(0.5); await page.waitForTimeout(1400); const t1 = await tepi();
   await ke(1); await page.waitForTimeout(1400); const t2 = await tepi();
   const geser = Math.max(...Object.keys(t1).flatMap((k) => t1[k].map((v, i) => Math.abs(v - t2[k][i]))));
   lapor(geser <= 2, `${w}x${h}: bingkai kertas gulir 0.5 -> 1 bergeser ${geser} px`);
+  // garis bingkai bawah tetap tampil (tidak ditutup bab berikutnya) saat pembuka mulai bergulir pergi
+  for (const us of [1, 1.12]) {
+    await ke(us); await page.waitForTimeout(1200);
+    const r = await page.evaluate(() => {
+      const mb = document.querySelector('.adegan.a1 .mg-f'), r = mb.getBoundingClientRect();
+      mb.style.pointerEvents = 'auto'; // bingkai tidak ikut hit-test; nyalakan sementara supaya urutan tumpukan terbaca
+      const y = r.bottom - 1, x = innerWidth / 2;
+      if (y < 0 || y > innerHeight) return { y, kena: 'luar layar' };
+      const e = document.elementFromPoint(x, y);
+      mb.style.pointerEvents = '';
+      return { y: Math.round(y), kena: e === mb ? 'mg-f' : `${e.tagName}.${e.className.baseVal ?? e.className} (${e.closest('section')?.className})` };
+    });
+    lapor(r.kena === 'mg-f', `${w}x${h} gulir ${us}: garis bingkai bawah (y ${r.y}) terlihat -> ${r.kena}`);
+  }
   // jalan di tempat: biarkan siklus berjalan (diam = langkah pelan), ambil 16 sampel
   await ke(0.7); await page.waitForTimeout(1200);
   const s = [];
   for (let i = 0; i < 16; i++) {
-    s.push(await page.evaluate(() => [...document.querySelectorAll('.kaki-rig .sepatu')].map((e) => e.getBoundingClientRect().bottom)));
+    // titik terendah SEBENARNYA dari bentuk sepatu (getBoundingClientRect grup SVG yang diputar = kotak lokal yang ikut
+    // diputar, jadi pojoknya terlihat menembus tanah padahal sepatunya tidak)
+    s.push(await page.evaluate(() => [...document.querySelectorAll('.kaki-rig .sepatu')].map((g) => {
+      let y = -Infinity;
+      for (const el of g.querySelectorAll('path')) {
+        const m = el.getScreenCTM(), L = el.getTotalLength();
+        for (let i = 0; i <= 80; i++) { const q = el.getPointAtLength((L * i) / 80); y = Math.max(y, m.b * q.x + m.d * q.y + m.f); }
+      }
+      return y;
+    })));
     await page.waitForTimeout(160);
   }
   const terendah = s.map((v) => Math.max(...v));

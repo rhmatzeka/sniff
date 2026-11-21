@@ -30,7 +30,12 @@ setInkW(0.62);
   const k = S.kakiRig();
   const pre = (t) => t.replace(/url\(#(\w+)\)/g, 'url(#kk-$1)').replace(/url\(#kk-h\)/g, 'url(#kk-hf)');
   const d = defs().replace(/id="(\w+)"/g, 'id="kk-$1"');
-  const out2 = { defs: d, fig: S.FIG, rig: S.RIG, kontak: pre(k.kontak), dekat: Object.fromEntries(Object.entries(k.dekat).map(([n, v]) => [n, pre(v)])), jauh: Object.fromEntries(Object.entries(k.jauh).map(([n, v]) => [n, pre(v)])) };
+  // titik kontak sepatu: titik terendah bentuk sepatu saat rata, diputar jinjit, dan diputar mendarat-tumit
+  const pts = [...k.dekat.shoe.matchAll(/d="([^"]+)"/g)].flatMap((m) => [...m[1].matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((q) => [+q[1], +q[2]]));
+  const terendah = (deg) => { const r = (deg * Math.PI) / 180; let best = null, by = -Infinity; for (const [x, y] of pts) { const ry = x * Math.sin(r) + y * Math.cos(r); if (ry > by) { by = ry; best = [x, y]; } } return best; };
+  const rig = { ...S.RIG, sol: Math.max(...pts.map((p) => p[1])), toe: terendah(S.RIG.jinjit), heel: terendah(S.RIG.tumit) };
+  console.log('kontak sepatu', JSON.stringify({ sol: rig.sol, toe: rig.toe, heel: rig.heel }));
+  const out2 = { defs: d, fig: S.FIG, rig, kontak: pre(k.kontak), dekat: Object.fromEntries(Object.entries(k.dekat).map(([n, v]) => [n, pre(v)])), jauh: Object.fromEntries(Object.entries(k.jauh).map(([n, v]) => [n, pre(v)])) };
   writeFileSync(new URL('../../src/data/kaki-rig.json', import.meta.url).pathname, JSON.stringify(out2));
   console.log('kaki-rig', JSON.stringify(out2).length >> 10, 'KB');
 }

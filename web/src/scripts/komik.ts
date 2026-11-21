@@ -2,7 +2,8 @@
 // tiap lapisan dengan kedalaman berbeda, menjalankan dorongan kamera halus tiap panel dan satu sapuan tinta, parallax pointer
 // (atau ayun pelan di layar sentuh), gerak ambient, dan interaksi tahan & geser di bab 4.
 // Hanya bagian yang terlihat diproses; geometri dihitung sekali (bukan tiap frame).
-import { pose } from './kaki-ik';
+import { langkah as kakiPose } from './kaki-ik';
+import rigData from '../data/kaki-rig.json';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const root = document.documentElement;
 const n = (v: string | undefined): number => Number(v ?? 0);
@@ -20,7 +21,7 @@ const adegan: Adegan[] = [...document.querySelectorAll<HTMLElement>('.adegan')].
   drift: [...el.querySelectorAll<HTMLElement>('.drift:not([data-i])')].map((d) => ({ el: d, d: n(d.dataset['d']), dx: n(d.dataset['dx']) })),
   intro: el.classList.contains('a1'), range: 1,
   pg: (el.querySelector<HTMLElement>('.s1cam') ?? el.querySelector<HTMLElement>('.pg')) as HTMLElement,
-  i: Object.fromEntries([...el.querySelectorAll<HTMLElement>('[data-i],.mg,.inti')].map((e) => [e.dataset['i'] ?? (e.classList.contains('inti') ? 'T' : e.className.replace('mg ', '')), e])),
+  i: Object.fromEntries([...el.querySelectorAll<HTMLElement>('[data-i],.mg,.mg-f,.inti')].map((e) => [e.dataset['i'] ?? (e.classList.contains('inti') ? 'T' : e.className.replace('mg ', '')), e])),
   spl: el.dataset['splotch'] === '1' ? el.querySelector<HTMLElement>('.panel-k.fr .isi') : null,
   sp: 0, vis: false,
 }));
@@ -82,10 +83,13 @@ const rig = (['dekat', 'jauh'] as const).map((s) => {
   const g = document.querySelector<SVGGElement>(`.kaki-rig .kk-${s}`);
   return { s, sepatu: g?.querySelector('.sepatu'), betis: g?.querySelector('.betis'), paha: g?.querySelector('.paha'), kontak: document.querySelector(`.kaki-rig .kontak[data-s="${s}"]`) };
 });
+let turun = 0; // penurunan pinggul (satuan ruang gambar walker), badan atas ikut turun
 function langkah(f: number, w: number): void {
+  const L = kakiPose(f, w);
+  turun = L.turun;
   for (const r of rig) {
     if (!r.sepatu || !r.betis || !r.paha || !r.kontak) continue;
-    const q = pose(r.s, r.s === 'dekat' ? f : f + 0.5, w);
+    const q = L[r.s];
     r.sepatu.setAttribute('transform', q.sepatu);
     r.betis.setAttribute('transform', q.betis);
     r.paha.setAttribute('transform', q.paha);
@@ -96,7 +100,8 @@ function langkah(f: number, w: number): void {
 // gerak bagian bertransform: kaki, ekor, lengan, mata, topi, wajah robot, pesan HP, jempol, cakar
 function hidup(a: Adegan, l: Lap, us: number, p: number): string {
   const walkOn = a.intro ? clamp((us - 0.18) / 0.1) : 0;
-  const bob = (a.intro ? 3 * Math.cos(2 * ph) * walkOn : 0).toFixed(1);
+  // badan atas turun bersama pinggul: satuan ruang gambar -> px lapisan (tinggi panel penuh = l.H)
+  const bob = (a.intro ? (turun * rigData.fig.k * l.H) / 900 : 0).toFixed(1);
   switch (l.w) {
     case 'rig': langkah(ph / (2 * Math.PI), walkOn); return '';
     case 'tail': return `translateY(${bob}px) rotate(${(9 * Math.sin(ph - 0.9) * walkOn).toFixed(2)}deg)`;
@@ -182,6 +187,8 @@ function frame(now: number): void {
       if (mr) mr.style.transform = `translate3d(${((1 - em) * 100).toFixed(1)}%,0,0)`;
       if (mb) mb.style.transform = `translate3d(0,${((1 - em) * 100).toFixed(1)}%,0)`;
       if (mt) mt.style.transform = `translate3d(0,${(-(1 - em) * 100).toFixed(1)}%,0)`;
+      const mf = I['mg-f'];
+      if (mf) { mf.style.setProperty('--em', em.toFixed(4)); mf.style.opacity = em > 0.01 ? '1' : '0'; }
       const ei = ease(clamp((us - 0.45) / 0.4)), ec = ease(clamp((us - 0.7) / 0.22));
       if (L) L.style.transform = `translate3d(${(-0.1 * VW * (1 - ei)).toFixed(0)}px,${(1.02 * vh * (1 - ei)).toFixed(0)}px,0)`;
       if (R) R.style.transform = `translate3d(${(0.12 * VW * (1 - ei)).toFixed(0)}px,${(1.05 * vh * (1 - ei)).toFixed(0)}px,0)`;

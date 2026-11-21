@@ -361,23 +361,33 @@ export function p4() {
 
 // Rangka kaki detektif (dianimasikan di peramban, src/scripts/komik.ts): tiap kaki = paha, betis, sepatu dalam koordinat
 // lokal sendi (paha/betis menjulur ke +y dari sendi atasnya, sepatu berpusat di pergelangan, ujung sepatu ke -x).
-// Panjang: paha 150, betis 125, pergelangan 22 di atas sol. Satuan = ruang gambar walker() (900x1200).
-export const RIG = { a: 150, b: 125, ank: 22, toe: [-86, 22], heel: [36, 22] };
+// Satuan = ruang gambar walker() (900x1200). Proporsi dibuat supaya kaki tumpu hampir lurus (lutut ~20 derajat).
+// sol/toe/heel = titik kontak tanah (dihitung dari bentuk sepatu di build.mjs) saat rata, jinjit dan mendarat di tumit
+export const RIG = { a: 118, b: 130, jinjit: -28, tumit: 16, sol: 28, toe: [-92, 28], heel: [40, 28] };
 export function kakiRig() {
   seed(41);
   const ol = (pts, w, sd, o = {}) => P(ink(pts, { w, closed: true, sd, ...o }), INK, ' fill-rule="evenodd"');
+  const { a: A, b: B } = RIG;
   const leg = (dekat) => {
-    const T = dekat ? '#2b2b2b' : '#1b1b1b', sd = dekat ? 80 : 90;
-    const paha = [[-33, -14], [33, -14], [27, RIG.a + 8], [-27, RIG.a + 8]];
-    const betis = [[-27, -8], [27, -8], [23, RIG.b - 12], [27, RIG.b + 4], [-29, RIG.b + 4], [-24, RIG.b - 12]];
-    const thigh = P(shape(paha), T) + (dekat ? P(shape([[-33, -14], [-10, -14], [-8, RIG.a], [-27, RIG.a]]), 'url(#hw)', ' opacity=".35"') : '') + ol(paha, 3.5, sd, { sharp: true });
-    const shin = P(shape(betis), T) + P(shape([[6, -8], [27, -8], [23, RIG.b - 12], [27, RIG.b + 4], [8, RIG.b + 4]]), 'url(#hdf)') + (dekat ? P(shape([[-27, -8], [-12, -8], [-12, RIG.b - 12], [-24, RIG.b - 12]]), 'url(#hw)', ' opacity=".45"') : '') + ol(betis, 3.5, sd + 1, { sharp: true }) + P(ink([[-24, RIG.b - 12], [0, RIG.b - 8], [23, RIG.b - 12]], { w: 2.5, taper: 1 }));
-    const sp = [[-20, -10], [26, -12], [36, 2], [36, 22], [-58, 22], [-84, 20], [-90, 10], [-74, 0], [-42, -4]];
-    const shoe = P(shape(sp), INK) + P(shape([[-84, 22], [36, 22], [36, 26], [-80, 26]], { sharp: true }), INK) + P(ink([[-82, 8], [-62, 0], [-40, -2]], { w: 3, taper: 1 }), '#fff', dekat ? ' opacity=".75"' : ' opacity=".4"') + P(ink([[18, -8], [30, 4]], { w: 2, taper: 1 }), '#fff', ' opacity=".3"');
+    const T = dekat ? '#2b2b2b' : '#1a1a1a', sd = dekat ? 80 : 90;
+    const paha = [[-37, -16], [37, -16], [31, A + 10], [-31, A + 10]];
+    const betis = [[-31, -10], [30, -10], [27, B - 16], [32, B + 6], [-34, B + 6], [-28, B - 16]];
+    const thigh = P(shape(paha), T) + (dekat ? P(shape([[-37, -16], [-14, -16], [-12, A], [-31, A]]), 'url(#hw)', ' opacity=".3"') : '') + ol(paha, 3.5, sd, { sharp: true });
+    let shin = P(shape(betis), T) + P(shape([[8, -10], [30, -10], [27, B - 16], [32, B + 6], [10, B + 6]]), 'url(#hdf)');
+    if (dekat) shin += P(shape([[-31, -10], [-16, -10], [-15, B - 16], [-28, B - 16]]), 'url(#hw)', ' opacity=".45"');
+    // lipatan celana: garis setrika + kerutan di atas sepatu
+    shin += P(ink([[-4, 0], [-6, B * 0.55], [-2, B - 18]], { w: 2, taper: 1 }), dekat ? '#5a5a5a' : '#444');
+    shin += ol(betis, 3.5, sd + 1, { sharp: true }) + P(ink([[-28, B - 16], [-6, B - 8], [8, B - 14], [27, B - 16]], { w: 2.5, taper: 1 }));
+    const sp = [[-24, -12], [30, -14], [40, 0], [42, 20], [40, 26.5], [-70, 26.5], [-98, 23], [-104, 12], [-92, 2], [-62, -4], [-40, -7]];
+    let shoe = P(shape(sp), INK);
+    shoe += P(shape([[-100, 22], [42, 22], [42, 28], [-96, 28]], { sharp: true }), '#2a2a2a');
+    shoe += P(shape([[12, 18], [42, 18], [42, 28], [14, 28]], { sharp: true }), INK);
+    shoe += P(ink([[-96, 8], [-74, -1], [-46, -4]], { w: 3.2, taper: 1 }), '#fff', dekat ? ' opacity=".75"' : ' opacity=".35"');
+    shoe += P(ink([[-40, -6], [-34, 6]], { w: 2, taper: 1 }), '#fff', ' opacity=".35"');
     return { thigh, shin, shoe };
   };
   // bayangan kontak: elips di tanah, digeser + dipudarkan per kaki
-  const kontak = P(shape(cloudPts(0, 0, 70, 9, 3, 6, 1)), '#141414');
+  const kontak = P(shape(cloudPts(0, 0, 78, 9, 3, 6, 1)), '#141414');
   return { dekat: leg(true), jauh: leg(false), kontak };
 }
 

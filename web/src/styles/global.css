@@ -238,10 +238,13 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 .s1k.pg>[data-i=CL]{left:5vw;top:62svh;right:auto;width:min(25vw,360px);z-index:5}
 .s1k.pg>[data-i=CR]{left:auto;right:3vw;top:80svh;width:min(27vw,380px);z-index:5}
 .mg{position:absolute;background:var(--kertas);z-index:3;pointer-events:none}
-.mg-l{left:0;top:0;bottom:0;width:3.2vw;border-right:2.5px solid var(--tinta);transform:translate3d(-100%,0,0)}
-.mg-r{right:0;top:0;bottom:0;width:3.2vw;border-left:2.5px solid var(--tinta);transform:translate3d(100%,0,0)}
-.mg-b{left:0;right:0;bottom:0;height:4.5svh;border-top:2.5px solid var(--tinta);transform:translate3d(0,100%,0)}
-.mg-t{left:0;right:0;top:0;height:4.5svh;border-bottom:2.5px solid var(--tinta);transform:translate3d(0,-100%,0)}
+/* kertas tepi pembuka (polos) + satu bingkai tinta persegi yang menyusut bersama kertas: sudut rapi seperti halaman komik */
+.s1k{--mgx:3.2vw;--mgy:4.5svh}
+.mg-l{left:0;top:0;bottom:0;width:var(--mgx);transform:translate3d(-100%,0,0)}
+.mg-r{right:0;top:0;bottom:0;width:var(--mgx);transform:translate3d(100%,0,0)}
+.mg-b{left:0;right:0;bottom:0;height:var(--mgy);transform:translate3d(0,100%,0)}
+.mg-t{left:0;right:0;top:0;height:var(--mgy);transform:translate3d(0,-100%,0)}
+.mg-f{position:absolute;z-index:3;pointer-events:none;box-sizing:border-box;border:2.5px solid var(--tinta);inset:calc(var(--em,0) * var(--mgy) - 2.5px) calc(var(--em,0) * var(--mgx) - 2.5px);opacity:0}
 .panel-k.besar .cam{transform-origin:50% 79%}
 .kaki-rig{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
 .ov{position:absolute;inset:0;z-index:7;pointer-events:none;color:var(--kertas)}
@@ -255,7 +258,7 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
   .tanpa-hp{display:none}.ly.amb>picture,.ly.amb>svg{animation:none}.hz:nth-child(2){display:none}.panel-k.inset .hz{display:none}
   .kartu li{font-size:.46rem;padding:.3rem .1rem}.kartu b{font-size:.9rem}
   .s1k.pg>[data-i=L]{top:11svh;width:44vw}.s1k.pg>[data-i=R]{top:36svh;width:46vw}.s1k.pg>[data-i=CL]{left:4vw;top:64svh;width:64vw}.s1k.pg>[data-i=CR]{right:3vw;top:80svh;width:68vw}
-  .mg-l{width:3.5vw}.mg-r{width:3.5vw}
+  .s1k{--mgx:3.5vw}
   .stempel-k{width:100%;margin:0}
   .tahan{--tx:58%;--ty:44%}
 }
@@ -275,6 +278,8 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 .akt .ly,.akt .cam,.akt .drift,.akt .pg,.akt .s1cam{will-change:transform}
 
 .a2{z-index:2}.a3{z-index:3}.a4{z-index:2}
+/* pembuka di atas bab 2: bab berikutnya naik 6svh (.adegan+.adegan) dan dulu menutup kertas + garis bingkai bawah */
+.a1{z-index:3}
 
 /* inset hidup */
 .ly .glow{position:absolute;left:25%;top:12%;width:50%;height:70%;border-radius:30%;background:radial-gradient(closest-side,rgba(255,255,255,.35),rgba(255,255,255,0));animation:glo 2.4s ease-in-out infinite alternate;will-change:transform}
