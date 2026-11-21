@@ -20,10 +20,10 @@ for (const [w, h] of [[1920, 1080], [1800, 930], [1440, 900], [1280, 720], [390,
     const r = await page.evaluate(() => {
       const a = document.querySelector('.adegan.a1');
       const box = (sel) => a.querySelector(sel)?.getBoundingClientRect();
-      const st = box('.s1stick'), mb = box('.mg-b');
+      const st = box('.s1stick'), mb = box('.mg-b'), mt = box('.mg-t');
       const bawah = Math.min(st.bottom, innerHeight, mb && mb.height > 0 ? mb.top : Infinity);
-      const atas = Math.max(st.top, 0);
-      const kaki = Math.max(...['wl', 'wr'].map((w) => a.querySelector(`.ly[data-w="${w}"] img`).getBoundingClientRect().bottom));
+      const atas = Math.max(st.top, 0, mt ? mt.bottom : 0);
+      const kaki = Math.max(...[...a.querySelectorAll('.kaki-rig .sepatu')].map((e) => e.getBoundingClientRect().bottom));
       const topi = a.querySelector('.ly[data-w="head"] img').getBoundingClientRect().top;
       return { bawah, atas, kaki, topi };
     });

@@ -2,16 +2,19 @@
 // tiap lapisan dengan kedalaman berbeda, menjalankan dorongan kamera halus tiap panel dan satu sapuan tinta, parallax pointer
 // (atau ayun pelan di layar sentuh), gerak ambient, dan interaksi tahan & geser di bab 4.
 // Hanya bagian yang terlihat diproses; geometri dihitung sekali (bukan tiap frame).
+import { pose } from './kaki-ik';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const root = document.documentElement;
 const n = (v: string | undefined): number => Number(v ?? 0);
 const clamp = (v: number, lo = 0, hi = 1): number => (v < lo ? lo : v > hi ? hi : v);
 
 interface Lap { el: HTMLElement; d: number; x: number; ax: number; per: number; rot: number; rper: number; fl: number; fper: number; pulse: number; grab: boolean; pz: number; lamp: boolean; rise: number; k: string; w: string; ox: number; oy: number; W: number; H: number; ch: number }
-interface Adegan { el: HTMLElement; top: number; h: number; kol: HTMLElement; lap: Lap[]; drift: { el: HTMLElement; d: number; dx: number }[]; intro: boolean; range: number; pg: HTMLElement; i: Record<string, HTMLElement>; spl: HTMLElement | null; sp: number; vis: boolean }
+interface Adegan { zoom: HTMLElement[]; el: HTMLElement; top: number; h: number; kol: HTMLElement; lap: Lap[]; drift: { el: HTMLElement; d: number; dx: number }[]; intro: boolean; range: number; pg: HTMLElement; i: Record<string, HTMLElement>; spl: HTMLElement | null; sp: number; vis: boolean }
 
 const adegan: Adegan[] = [...document.querySelectorAll<HTMLElement>('.adegan')].map((el) => ({
   el, top: 0, h: 0,
+  // pembuka: dorongan kamera hanya pada isi panel besar, bingkai kertas tetap diam
+  zoom: [...el.querySelectorAll<HTMLElement>('.panel-k.besar .cam')],
   kol: el.querySelector<HTMLElement>('.pg') as HTMLElement,
   lap: [...el.querySelectorAll<HTMLElement>('.ly')].map((l) => ({ el: l, d: n(l.dataset['d']), x: n(l.dataset['x']), ax: n(l.dataset['ax']), per: n(l.dataset['per']), rot: n(l.dataset['rot']), rper: n(l.dataset['rper']), fl: n(l.dataset['fl']), fper: n(l.dataset['fper']), pulse: n(l.dataset['pulse']), grab: l.dataset['grab'] === '1', pz: n(l.dataset['pz']), lamp: l.dataset['lamp'] === '1', rise: n(l.dataset['rise']), k: l.dataset['k'] ?? '', w: l.dataset['w'] ?? '', ox: 0.5, oy: 0.5, W: 0, H: 0, ch: n(l.dataset['cr']?.split(',')[3] ?? '1') || 1 })),
   drift: [...el.querySelectorAll<HTMLElement>('.drift:not([data-i])')].map((d) => ({ el: d, d: n(d.dataset['d']), dx: n(d.dataset['dx']) })),
@@ -74,17 +77,30 @@ function scenePos(): void {
 const ease = (q: number): number => q * q * (3 - 2 * q);
 let anyVis = true, idle = 0;
 let ph = 0, tt = 0, lastY = scrollY;
-const rad = Math.PI / 180;
+// kaki bersendi (SVG): tiap kaki punya fase sendiri, selisih setengah siklus
+const rig = (['dekat', 'jauh'] as const).map((s) => {
+  const g = document.querySelector<SVGGElement>(`.kaki-rig .kk-${s}`);
+  return { s, sepatu: g?.querySelector('.sepatu'), betis: g?.querySelector('.betis'), paha: g?.querySelector('.paha'), kontak: document.querySelector(`.kaki-rig .kontak[data-s="${s}"]`) };
+});
+function langkah(f: number, w: number): void {
+  for (const r of rig) {
+    if (!r.sepatu || !r.betis || !r.paha || !r.kontak) continue;
+    const q = pose(r.s, r.s === 'dekat' ? f : f + 0.5, w);
+    r.sepatu.setAttribute('transform', q.sepatu);
+    r.betis.setAttribute('transform', q.betis);
+    r.paha.setAttribute('transform', q.paha);
+    r.kontak.setAttribute('transform', `translate(${q.kx.toFixed(1)} 1068) scale(${q.ks.toFixed(3)} 1)`);
+    r.kontak.setAttribute('opacity', (0.32 * q.ka).toFixed(3));
+  }
+}
 // gerak bagian bertransform: kaki, ekor, lengan, mata, topi, wajah robot, pesan HP, jempol, cakar
 function hidup(a: Adegan, l: Lap, us: number, p: number): string {
-  const sn = Math.sin(ph), cs = Math.cos(ph);
   const walkOn = a.intro ? clamp((us - 0.18) / 0.1) : 0;
   const bob = (a.intro ? 3 * Math.cos(2 * ph) * walkOn : 0).toFixed(1);
   switch (l.w) {
-    case 'wl': return `rotate(${(20 * sn * walkOn).toFixed(2)}deg) translateY(${(-7 * Math.max(0, cs) * walkOn).toFixed(1)}px)`;
-    case 'wr': return `rotate(${(-20 * sn * walkOn).toFixed(2)}deg) translateY(${(-7 * Math.max(0, -cs) * walkOn).toFixed(1)}px)`;
+    case 'rig': langkah(ph / (2 * Math.PI), walkOn); return '';
     case 'tail': return `translateY(${bob}px) rotate(${(9 * Math.sin(ph - 0.9) * walkOn).toFixed(2)}deg)`;
-    case 'arm': return `translateY(${bob}px) rotate(${(-11 * sn * walkOn).toFixed(2)}deg)`;
+    case 'arm': return `translateY(${bob}px) rotate(${(-10 * Math.cos(ph) * walkOn).toFixed(2)}deg)`; // berlawanan dengan kaki dekat
     case 'body': case 'head': return `translateY(${bob}px)`;
     case 'fh': case 'fe': case 'fa': {
       const t = a.intro ? clamp((us - 0.55) / 0.35) : clamp((p - 0.15) / 0.5);
@@ -161,16 +177,18 @@ function frame(now: number): void {
       const T = I['T'], L = I['L'], R = I['R'], CL = I['CL'], CR = I['CR'];
       if (T) T.style.transform = `translate3d(0,${(-ease(clamp(us / 0.26)) * vh * 0.95).toFixed(0)}px,0)`;
       const em = ease(clamp((us - 0.3) / 0.16));
-      const ml = I['mg-l'], mr = I['mg-r'], mb = I['mg-b'];
+      const ml = I['mg-l'], mr = I['mg-r'], mb = I['mg-b'], mt = I['mg-t'];
       if (ml) ml.style.transform = `translate3d(${(-(1 - em) * 100).toFixed(1)}%,0,0)`;
       if (mr) mr.style.transform = `translate3d(${((1 - em) * 100).toFixed(1)}%,0,0)`;
       if (mb) mb.style.transform = `translate3d(0,${((1 - em) * 100).toFixed(1)}%,0)`;
+      if (mt) mt.style.transform = `translate3d(0,${(-(1 - em) * 100).toFixed(1)}%,0)`;
       const ei = ease(clamp((us - 0.45) / 0.4)), ec = ease(clamp((us - 0.7) / 0.22));
       if (L) L.style.transform = `translate3d(${(-0.1 * VW * (1 - ei)).toFixed(0)}px,${(1.02 * vh * (1 - ei)).toFixed(0)}px,0)`;
       if (R) R.style.transform = `translate3d(${(0.12 * VW * (1 - ei)).toFixed(0)}px,${(1.05 * vh * (1 - ei)).toFixed(0)}px,0)`;
       if (CL) CL.style.transform = `translate3d(${(-1.0 * VW * (1 - ec)).toFixed(0)}px,0,0)`;
       if (CR) CR.style.transform = `translate3d(${(1.0 * VW * (1 - ec)).toFixed(0)}px,0,0)`;
-      a.pg.style.transform = `scale(${(1 + 0.12 * ease(clamp((us - 0.58) / 0.4))).toFixed(3)})`;
+      const z = `scale(${(1 + 0.12 * ease(clamp((us - 0.58) / 0.4))).toFixed(3)})`;
+      for (const c of a.zoom) c.style.transform = z;
     } else {
       a.pg.style.transform = `scale(${(1 + 0.08 * ease(clamp((p - 0.25) / 0.5))).toFixed(3)})`;
     }

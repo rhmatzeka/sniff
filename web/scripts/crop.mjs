@@ -3,7 +3,7 @@
 import sharp from 'sharp';
 import { writeFileSync } from 'node:fs';
 const dir = new URL('../src/assets/komik/', import.meta.url).pathname;
-const names = ['p2-detektif-ground', 'p2-detektif-shadow', 'p2-detektif-legL', 'p2-detektif-legR', 'p2-detektif-tail', 'p2-detektif-body', 'p2-detektif-arm', 'p2-detektif-head', 'p3-interogasi-rob', 'p3-interogasi-fig', 'p3-interogasi-rface', 'p4-kenari-fig', 'p4-kenari-wing', 'p4-kenari-claw', 'p6-portret-fig', 'p6-portret-eye', 'p6-portret-hat'];
+const names = ['p2-detektif-ground', 'p2-detektif-shadow', 'p2-detektif-tail', 'p2-detektif-body', 'p2-detektif-arm', 'p2-detektif-head', 'p3-interogasi-rob', 'p3-interogasi-fig', 'p3-interogasi-rface', 'p4-kenari-fig', 'p4-kenari-wing', 'p4-kenari-claw', 'p6-portret-fig', 'p6-portret-eye', 'p6-portret-hat'];
 const out = {};
 for (const n of names) {
   const f = `${dir}${n}.png`;

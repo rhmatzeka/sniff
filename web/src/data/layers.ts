@@ -1,7 +1,7 @@
 // Lapisan tiap ilustrasi: d = kedalaman gulir (persen tinggi, negatif = naik), x = faktor pointer,
 // ax/per = ayun mendatar (px, detik), rot/rper = ayun putar (derajat, detik), fl/fper = kedip opasitas,
 // pulse = denyut skala, org = titik putar, m = tampil di HP.
-export interface Lapis { n: string; d: number; x?: number; ax?: number; per?: number; rot?: number; rper?: number; fl?: number; fper?: number; pulse?: number; pz?: number; lamp?: 1; rise?: number; org?: string; m?: 0; grab?: 1; inline?: 1; h?: 'sky' | 'bank' | 'glow' | 'drips'; w?: string; fc?: string; k?: 'bank' | 'ground' | 'fig' | 'clouds' }
+export interface Lapis { n: string; d: number; x?: number; ax?: number; per?: number; rot?: number; rper?: number; fl?: number; fper?: number; pulse?: number; pz?: number; lamp?: 1; rise?: number; org?: string; m?: 0; grab?: 1; inline?: 1; h?: 'sky' | 'bank' | 'glow' | 'drips' | 'rangka'; w?: string; fc?: string; k?: 'bank' | 'ground' | 'fig' | 'clouds' }
 export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
   // panel pembuka: langit gelap bergores, awan, tumpukan kabut yang tumbuh, tanah yang naik, detektif yang muncul dari kabut
   's1-detektif': { w: 1600, h: 900, l: [
@@ -10,8 +10,7 @@ export const lapis: Record<string, { w: number; h: number; l: Lapis[] }> = {
     { n: 'bank', h: 'bank', k: 'bank', d: 0.2 },
     { n: 'ground', k: 'ground', d: 0 },
     { n: 'shadow', k: 'fig', w: 'sh', d: 1.0, x: 1.1 },
-    { n: 'legL', k: 'fig', w: 'wl', d: 1.0, x: 1.1, org: '48.96% 60%' },
-    { n: 'legR', k: 'fig', w: 'wr', d: 1.0, x: 1.1, org: '52.06% 60%' },
+    { n: 'kaki', h: 'rangka', k: 'fig', w: 'rig', d: 1.0, x: 1.1 },
     { n: 'tail', k: 'fig', w: 'tail', d: 1.0, x: 1.1, org: '54.85% 48.98%' },
     { n: 'body', k: 'fig', w: 'body', d: 1.0, x: 1.1 },
     { n: 'arm', k: 'fig', w: 'arm', d: 1.0, x: 1.1, org: '49.74% 32.17%' },

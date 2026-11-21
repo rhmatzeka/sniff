@@ -3,6 +3,7 @@
 // `spill` = nama lapisan yang digambar di luar bingkai (menembus garis); `st` = gaya posisi mentah (variabel --x/--y/--w/--h dst).
 import Komik from './Komik.astro';
 import Hujan from './Hujan.astro';
+import Kaki from './Kaki.astro';
 import { lapis } from '../data/layers';
 import crop from '../data/crop.json';
 interface Props { opx?: number; dx?: number; op?: string; hujan?: { langit: number; riak?: [number, number][] }; nama: string; def?: string; alt?: string; kelas?: string; eager?: boolean; rot?: number; sizes?: string; d?: number; st?: string; i?: string; spill?: string[] }
@@ -30,6 +31,7 @@ const kuas = [['M-40 210C250 130 520 270 820 180S1280 120 1500 200'], ['M-40 440
               : a.h === 'drips' ? <svg class="drip" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="22" cy="40" rx="1.1" ry="2.2" /><ellipse cx="50" cy="42" rx="1.1" ry="2.2" /><ellipse cx="74" cy="41" rx="1.1" ry="2.2" /></svg>
               : a.h === 'sky' ? <svg class="kuas" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden="true">{kuas.map(([p]) => <path d={p} />)}</svg>
               : a.h === 'bank' ? <Komik nama="p0-kabut" alt="" eager blend={false} sizes="100vw" quality={34} />
+              : a.h === 'rangka' ? <Kaki />
               : <Komik nama={`${nama}-${a.n}`} eager={eager} blend={false} sizes={sizes} quality={22} />}
           </div>
           );

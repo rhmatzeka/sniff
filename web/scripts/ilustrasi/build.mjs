@@ -1,5 +1,6 @@
 // Menulis SVG per lapisan: penanda <!--L:nama--> dalam isi SVG memisahkan lapisan (urutan gambar = urutan tumpuk).
 import { writeFileSync, readdirSync, unlinkSync } from 'node:fs';
+import { defs } from './lib.mjs';
 import * as S from './scenes.mjs';
 import { setInkW } from './lib.mjs';
 const out = new URL('../../src/assets/komik/svg/', import.meta.url).pathname;
@@ -22,4 +23,14 @@ for (const [name, fn] of Object.entries(mods)) {
     writeFileSync(`${out}${file}.svg`, head + b + '</svg>');
     console.log(file, (head.length + b.length) >> 10, 'KB');
   }
+}
+// rangka kaki pembuka: potongan SVG untuk Kaki.astro (pola arsir diberi awalan kk- supaya id unik di halaman)
+setInkW(0.62);
+{
+  const k = S.kakiRig();
+  const pre = (t) => t.replace(/url\(#(\w+)\)/g, 'url(#kk-$1)').replace(/url\(#kk-h\)/g, 'url(#kk-hf)');
+  const d = defs().replace(/id="(\w+)"/g, 'id="kk-$1"');
+  const out2 = { defs: d, fig: S.FIG, rig: S.RIG, kontak: pre(k.kontak), dekat: Object.fromEntries(Object.entries(k.dekat).map(([n, v]) => [n, pre(v)])), jauh: Object.fromEntries(Object.entries(k.jauh).map(([n, v]) => [n, pre(v)])) };
+  writeFileSync(new URL('../../src/data/kaki-rig.json', import.meta.url).pathname, JSON.stringify(out2));
+  console.log('kaki-rig', JSON.stringify(out2).length >> 10, 'KB');
 }

@@ -142,21 +142,7 @@ function walker() {
   const ol = (pts, w, sd, o = {}) => P(ink(pts, { w, closed: true, sd, ...o }), INK, ' fill-rule="evenodd"');
   const m = {};
   // bayangan tanah
-  m.shadow = P(shape(cloudPts(452, 1070, 250, 26, 5, 6, 1)), '#141414', ' opacity=".28"');
-  // kaki depan (melangkah ke kiri)
-  const legA = [[392, 760], [456, 760], [446, 860], [410, 960], [392, 1014], [350, 1012], [362, 940], [380, 860]];
-  let L = P(shape(legA), T) + P(shape([[430, 770], [456, 770], [446, 860], [410, 960], [398, 1000], [384, 996], [404, 930], [424, 850]]), 'url(#hdf)') + P(shape([[396, 790], [418, 790], [392, 940], [372, 1000], [362, 998], [380, 900]]), 'url(#hw)', ' opacity=".5"');
-  L += ol(legA, 4, 60, { sharp: true });
-  const shoeA = [[350, 1002], [396, 1006], [404, 1030], [396, 1058], [330, 1064], [276, 1064], [256, 1056], [262, 1040], [300, 1028], [336, 1016]];
-  L += P(shape(shoeA), INK) + P(ink([[272, 1046], [304, 1034], [336, 1026]], { w: 3, taper: 1 }), '#fff', ' opacity=".7"') + P(shape([[262, 1058], [398, 1054], [398, 1066], [266, 1070]], { sharp: true }), INK);
-  m.legL = L;
-  // kaki belakang (tumit terangkat, mendorong)
-  const legB = [[470, 760], [534, 760], [552, 860], [588, 950], [612, 1002], [574, 1016], [546, 960], [500, 870]];
-  let R = P(shape(legB), '#1d1d1d') + P(shape([[500, 770], [534, 770], [552, 860], [588, 950], [604, 994], [590, 998], [560, 940], [528, 860]]), 'url(#hdf)');
-  R += ol(legB, 4, 61, { sharp: true });
-  const shoeB = [[572, 1004], [614, 994], [636, 1012], [632, 1046], [604, 1062], [548, 1066], [530, 1056], [544, 1040], [566, 1028]];
-  R += P(shape(shoeB), INK) + P(ink([[548, 1048], [574, 1036], [604, 1030]], { w: 3, taper: 1 }), '#fff', ' opacity=".5"');
-  m.legR = R;
+  m.shadow = P(shape(cloudPts(452, 1066, 230, 16, 5, 6, 1)), '#141414', ' opacity=".22"');
   // ekor mantel belakang (berkibar, berpangkal di pinggang di balik badan)
   const tail = [[548, 600], [596, 640], [652, 724], [712, 812], [748, 872], [730, 906], [650, 914], [570, 906], [544, 860]];
   m.tail = P(shape(tail), OCHRE) + clip('ctl', shape(tail)) + `<g clip-path="url(#ctl)">` + P(shape([[580, 620], [760, 860], [740, 920], [620, 920], [600, 760]]), 'url(#hdf)') + P(shape([[640, 760], [760, 880], [700, 920]]), INK, ' opacity=".55"') + `</g>` + P(ink([[552, 604], [600, 646], [654, 728], [712, 814], [748, 872], [730, 906], [650, 914]], { w: 7, taper: 0.6, sd: 62 })) + P(ink([[600, 700], [650, 790], [690, 880]], { w: 3, taper: 1, sd: 63 }));
@@ -373,6 +359,28 @@ export function p4() {
   return svgv('-200 0 1600 900', 1600, 900, o);
 }
 
+// Rangka kaki detektif (dianimasikan di peramban, src/scripts/komik.ts): tiap kaki = paha, betis, sepatu dalam koordinat
+// lokal sendi (paha/betis menjulur ke +y dari sendi atasnya, sepatu berpusat di pergelangan, ujung sepatu ke -x).
+// Panjang: paha 150, betis 125, pergelangan 22 di atas sol. Satuan = ruang gambar walker() (900x1200).
+export const RIG = { a: 150, b: 125, ank: 22, toe: [-86, 22], heel: [36, 22] };
+export function kakiRig() {
+  seed(41);
+  const ol = (pts, w, sd, o = {}) => P(ink(pts, { w, closed: true, sd, ...o }), INK, ' fill-rule="evenodd"');
+  const leg = (dekat) => {
+    const T = dekat ? '#2b2b2b' : '#1b1b1b', sd = dekat ? 80 : 90;
+    const paha = [[-33, -14], [33, -14], [27, RIG.a + 8], [-27, RIG.a + 8]];
+    const betis = [[-27, -8], [27, -8], [23, RIG.b - 12], [27, RIG.b + 4], [-29, RIG.b + 4], [-24, RIG.b - 12]];
+    const thigh = P(shape(paha), T) + (dekat ? P(shape([[-33, -14], [-10, -14], [-8, RIG.a], [-27, RIG.a]]), 'url(#hw)', ' opacity=".35"') : '') + ol(paha, 3.5, sd, { sharp: true });
+    const shin = P(shape(betis), T) + P(shape([[6, -8], [27, -8], [23, RIG.b - 12], [27, RIG.b + 4], [8, RIG.b + 4]]), 'url(#hdf)') + (dekat ? P(shape([[-27, -8], [-12, -8], [-12, RIG.b - 12], [-24, RIG.b - 12]]), 'url(#hw)', ' opacity=".45"') : '') + ol(betis, 3.5, sd + 1, { sharp: true }) + P(ink([[-24, RIG.b - 12], [0, RIG.b - 8], [23, RIG.b - 12]], { w: 2.5, taper: 1 }));
+    const sp = [[-20, -10], [26, -12], [36, 2], [36, 22], [-58, 22], [-84, 20], [-90, 10], [-74, 0], [-42, -4]];
+    const shoe = P(shape(sp), INK) + P(shape([[-84, 22], [36, 22], [36, 26], [-80, 26]], { sharp: true }), INK) + P(ink([[-82, 8], [-62, 0], [-40, -2]], { w: 3, taper: 1 }), '#fff', dekat ? ' opacity=".75"' : ' opacity=".4"') + P(ink([[18, -8], [30, 4]], { w: 2, taper: 1 }), '#fff', ' opacity=".3"');
+    return { thigh, shin, shoe };
+  };
+  // bayangan kontak: elips di tanah, digeser + dipudarkan per kaki
+  const kontak = P(shape(cloudPts(0, 0, 70, 9, 3, 6, 1)), '#141414');
+  return { dekat: leg(true), jauh: leg(false), kontak };
+}
+
 // posisi detektif di panel pembuka (1600x900): ruang gambar walker() 900x1200 digeser lalu diskalakan
 export const FIG = { tx: 523, ty: 44, k: 0.62 };
 export function p2() {
@@ -384,7 +392,7 @@ export function p2() {
   o += '<!--L:clouds-->';
   o += clouds([[300, 260, 340, 110, 3, 9], [800, 150, 280, 80, 6, 9], [1280, 300, 330, 110, 5, 9], [1560, 120, 200, 60, 7, 8], [120, 480, 220, 60, 8, 7], [1440, 500, 260, 70, 4, 8]], '#f4f2ee', '#bdbab3');
   o += '<!--L:fig-->';
-  for (const part of ['shadow', 'legL', 'legR', 'tail', 'body', 'arm', 'head']) o += `<!--L:${part}--><g transform="translate(${FIG.tx} ${FIG.ty}) scale(${FIG.k})">${fig[part]}</g>`;
+  for (const part of ['shadow', 'tail', 'body', 'arm', 'head']) o += `<!--L:${part}--><g transform="translate(${FIG.tx} ${FIG.ty}) scale(${FIG.k})">${fig[part]}</g>`;
   o += '<!--L:fx-->';
   o += clouds([[260, 850, 300, 50, 9, 8, 0.7], [1320, 860, 320, 52, 12, 8, 0.7], [800, 880, 220, 40, 3, 8, 0.7]], '#f4f2ee', '#c4c1ba');
   for (const [a, b, c, d] of [[60, 200, 300, 190], [100, 420, 360, 440], [1300, 220, 1540, 200], [1260, 420, 1500, 450], [80, 760, 280, 780], [1320, 760, 1540, 740]]) o += speed(a, b, c, d, 4);
