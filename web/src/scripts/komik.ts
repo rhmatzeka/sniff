@@ -7,13 +7,13 @@ const root = document.documentElement;
 const n = (v: string | undefined): number => Number(v ?? 0);
 const clamp = (v: number, lo = 0, hi = 1): number => (v < lo ? lo : v > hi ? hi : v);
 
-interface Lap { el: HTMLElement; d: number; x: number; ax: number; per: number; rot: number; rper: number; fl: number; fper: number; pulse: number; grab: boolean; pz: number; lamp: boolean; rise: number; k: string; w: string; ox: number; oy: number; W: number; H: number }
+interface Lap { el: HTMLElement; d: number; x: number; ax: number; per: number; rot: number; rper: number; fl: number; fper: number; pulse: number; grab: boolean; pz: number; lamp: boolean; rise: number; k: string; w: string; ox: number; oy: number; W: number; H: number; ch: number }
 interface Adegan { el: HTMLElement; top: number; h: number; kol: HTMLElement; lap: Lap[]; drift: { el: HTMLElement; d: number; dx: number }[]; intro: boolean; range: number; pg: HTMLElement; i: Record<string, HTMLElement>; spl: HTMLElement | null; sp: number; vis: boolean }
 
 const adegan: Adegan[] = [...document.querySelectorAll<HTMLElement>('.adegan')].map((el) => ({
   el, top: 0, h: 0,
   kol: el.querySelector<HTMLElement>('.pg') as HTMLElement,
-  lap: [...el.querySelectorAll<HTMLElement>('.ly')].map((l) => ({ el: l, d: n(l.dataset['d']), x: n(l.dataset['x']), ax: n(l.dataset['ax']), per: n(l.dataset['per']), rot: n(l.dataset['rot']), rper: n(l.dataset['rper']), fl: n(l.dataset['fl']), fper: n(l.dataset['fper']), pulse: n(l.dataset['pulse']), grab: l.dataset['grab'] === '1', pz: n(l.dataset['pz']), lamp: l.dataset['lamp'] === '1', rise: n(l.dataset['rise']), k: l.dataset['k'] ?? '', w: l.dataset['w'] ?? '', ox: 0.5, oy: 0.5, W: 0, H: 0 })),
+  lap: [...el.querySelectorAll<HTMLElement>('.ly')].map((l) => ({ el: l, d: n(l.dataset['d']), x: n(l.dataset['x']), ax: n(l.dataset['ax']), per: n(l.dataset['per']), rot: n(l.dataset['rot']), rper: n(l.dataset['rper']), fl: n(l.dataset['fl']), fper: n(l.dataset['fper']), pulse: n(l.dataset['pulse']), grab: l.dataset['grab'] === '1', pz: n(l.dataset['pz']), lamp: l.dataset['lamp'] === '1', rise: n(l.dataset['rise']), k: l.dataset['k'] ?? '', w: l.dataset['w'] ?? '', ox: 0.5, oy: 0.5, W: 0, H: 0, ch: n(l.dataset['cr']?.split(',')[3] ?? '1') || 1 })),
   drift: [...el.querySelectorAll<HTMLElement>('.drift:not([data-i])')].map((d) => ({ el: d, d: n(d.dataset['d']), dx: n(d.dataset['dx']) })),
   intro: el.classList.contains('a1'), range: 1,
   pg: (el.querySelector<HTMLElement>('.s1cam') ?? el.querySelector<HTMLElement>('.pg')) as HTMLElement,
@@ -148,7 +148,8 @@ function frame(now: number): void {
         const gx = (0.5 - l.ox) * l.W * (1 - sd), gy = (1 - l.oy) * l.H * (1 - sd);
         ex = `translate(${gx.toFixed(1)}px,${gy.toFixed(1)}px) scale(${sd.toFixed(3)}) ` + ex;
       }
-      l.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(2)}%,0) scale(${sc.toFixed(3)},${(sc * sy2).toFixed(3)}) ${ex}`;
+      // y dalam persen tinggi PANEL; lapisan terpotong (.cr) lebih pendek, persen translate-nya ikut tinggi sendiri, jadi dibagi tinggi potongan
+      l.el.style.transform = `translate3d(${x.toFixed(1)}px,${(y / l.ch).toFixed(2)}%,0) scale(${sc.toFixed(3)},${(sc * sy2).toFixed(3)}) ${ex}`;
     }
     for (const d of a.drift) {
       const dy = s * d.d * vh * (desk ? 0.4 : 0.08);
