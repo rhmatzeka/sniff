@@ -349,3 +349,68 @@ async fn text_that_loads_late_is_not_taken_as_reply() {
     c.close().await;
     assert_eq!(r.as_deref(), Some("balasan asli"));
 }
+
+/// Seperti DeepAI: kotak cari di sidebar muncul lebih dulu daripada kotak chat.
+const SEARCH_FIRST_PAGE: &str = r#"<html><body>
+<aside><input id=cari type=text placeholder="Search chats..."></aside>
+<main><div id=log></div><textarea id=m placeholder="Message AI Chat..."></textarea></main>
+<script>
+document.getElementById('m').addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter') return; e.preventDefault();
+  var v = this.value; this.value = '';
+  var d = document.createElement('div'); d.textContent = 'balasan untuk: ' + v.length + ' huruf'; document.getElementById('log').appendChild(d);
+});
+</script></body></html>"#;
+
+#[tokio::test]
+async fn chat_box_is_chosen_over_search_box() {
+    if !have_chrome() {
+        return;
+    }
+    let app = Router::new().route("/", get(|| async { Html(SEARCH_FIRST_PAGE) }));
+    let base = serve(app).await;
+    let mut c = WebchatConnector::open_with(
+        &base,
+        Duration::from_secs(8),
+        Duration::from_millis(400),
+        true,
+    )
+    .await
+    .unwrap();
+    let r = c.send("halo").await;
+    c.close().await;
+    assert_eq!(r.as_deref(), Some("balasan untuk: 4 huruf"));
+}
+
+/// Halaman tanpa gelembung pesan kita; balasannya mengutip pesan (\"dapat: halo\").
+const KEYCODE_PAGE: &str = r#"<html><body><div id=log></div>
+<div class=bar><textarea id=m placeholder="Message AI Chat..."></textarea></div>
+<div class=tools><button id=kirim aria-label="send">&uarr;</button></div>
+<script>
+function send() { var t = document.getElementById('m'); var v = t.value; t.value = '';
+  var d = document.createElement('div'); d.textContent = 'dapat: ' + v; document.getElementById('log').appendChild(d); }
+document.getElementById('m').addEventListener('keydown', function (e) {
+  if (e.keyCode === 13 && !e.shiftKey) { e.preventDefault(); send(); }
+});
+document.getElementById('kirim').onclick = send;
+</script></body></html>"#;
+
+#[tokio::test]
+async fn reply_quoting_message_without_echo_is_read() {
+    if !have_chrome() {
+        return;
+    }
+    let app = Router::new().route("/", get(|| async { Html(KEYCODE_PAGE) }));
+    let base = serve(app).await;
+    let mut c = WebchatConnector::open_with(
+        &base,
+        Duration::from_secs(8),
+        Duration::from_millis(400),
+        true,
+    )
+    .await
+    .unwrap();
+    let r = c.send("halo").await;
+    c.close().await;
+    assert_eq!(r.as_deref(), Some("dapat: halo"));
+}

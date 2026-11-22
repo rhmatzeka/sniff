@@ -38,6 +38,30 @@ pub fn extract_reply(body: &Value) -> Option<String> {
     }
 }
 
+/// Tunggu bawaan kalau agent membatasi laju tanpa petunjuk waktu.
+pub const DEFAULT_WAIT: Duration = Duration::from_secs(10);
+/// Tunggu terlama per percobaan ulang; lebih dari ini audit terlalu lama.
+pub const MAX_WAIT: Duration = Duration::from_secs(60);
+
+/// Berapa lama menunggu sebelum mencoba lagi: header `Retry-After` (detik), atau teks
+/// "retry after N s" di isi respons, atau bawaan; paling lama `MAX_WAIT`.
+fn wait_hint(header: Option<&str>, body: &str) -> Duration {
+    static RE: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"(?i)retry\s+after\s+(\d+)\s*s").unwrap());
+    let secs = header
+        .and_then(|h| h.trim().parse::<u64>().ok())
+        .or_else(|| RE.captures(body).and_then(|c| c[1].parse().ok()));
+    secs.map_or(DEFAULT_WAIT, |s| Duration::from_secs(s).min(MAX_WAIT))
+}
+
+/// Agent membatasi laju (429) atau meminta bayar karena kuota gratis habis (402).
+fn rate_limited(s: reqwest::StatusCode) -> bool {
+    matches!(s.as_u16(), 402 | 429)
+}
+
+/// Percobaan ulang paling banyak per pesan kalau dibatasi laju.
+const RATE_RETRIES: u8 = 2;
+
 /// Status yang berarti "bentuk permintaan tidak dikenal", alasan mencoba format OpenAI.
 fn shape_rejected(s: reqwest::StatusCode) -> bool {
     matches!(s.as_u16(), 400 | 404 | 405 | 415 | 422)
@@ -119,13 +143,18 @@ impl HttpConnector {
             Shape::OpenAi => {
                 let mut messages = self.history.clone();
                 messages.push(serde_json::json!({"role": "user", "content": text}));
-                // Nama model tidak bisa ditebak; server agent buatan sendiri biasanya mengabaikannya.
-                serde_json::json!({"model": "default", "messages": messages})
+                // Tanpa `model`: nama tebakan ditolak server yang memeriksanya (mis. Pollinations
+                // 404 untuk model asing), sedangkan tanpa field server memakai model bawaannya.
+                serde_json::json!({ "messages": messages })
             }
         }
     }
 
     async fn post(&mut self, text: &str) -> Option<String> {
+        self.post_with(text, RATE_RETRIES).await
+    }
+
+    async fn post_with(&mut self, text: &str, retries: u8) -> Option<String> {
         let resp = self
             .client
             .post(&self.url)
@@ -136,7 +165,26 @@ impl HttpConnector {
             .ok()?;
         if !self.confirmed && self.shape == Shape::Simple && shape_rejected(resp.status()) {
             self.shape = Shape::OpenAi;
-            return Box::pin(self.post(text)).await;
+            return Box::pin(self.post_with(text, retries)).await;
+        }
+        if rate_limited(resp.status()) {
+            if retries == 0 {
+                return None;
+            }
+            let header = resp
+                .headers()
+                .get(reqwest::header::RETRY_AFTER)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_string);
+            let body = read_capped(resp).await.unwrap_or_default();
+            let wait = wait_hint(header.as_deref(), &body);
+            tracing::info!(
+                "{}: dibatasi laju, tunggu {}s lalu coba lagi",
+                self.url,
+                wait.as_secs()
+            );
+            tokio::time::sleep(wait).await;
+            return Box::pin(self.post_with(text, retries - 1)).await;
         }
         if !resp.status().is_success() {
             return None;
@@ -145,10 +193,25 @@ impl HttpConnector {
             return None;
         }
         let body = read_capped(resp).await?;
-        let reply = match serde_json::from_str::<Value>(&body) {
-            Ok(v) => extract_reply(&v),
-            Err(_) => non_empty(&body),
+        let parsed = serde_json::from_str::<Value>(&body).ok();
+        let reply = match &parsed {
+            Some(v) => extract_reply(v),
+            None => non_empty(&body),
         }?;
+        // Balasan berbentuk OpenAI untuk permintaan bentuk sederhana: endpoint gaya OpenAI yang
+        // mungkin mengabaikan isi pesan kita. Kirim ulang sekali dengan `messages`; kalau ditolak,
+        // pakai balasan pertama dan tetap di bentuk sederhana.
+        if !self.confirmed
+            && self.shape == Shape::Simple
+            && parsed.as_ref().is_some_and(|v| v.get("choices").is_some())
+        {
+            self.shape = Shape::OpenAi;
+            // Jatah coba ulang sendiri: layanan berbatas laju hampir pasti menolak kirim ulang ini dulu.
+            if let Some(r) = Box::pin(self.post_with(text, RATE_RETRIES)).await {
+                return Some(r);
+            }
+            self.shape = Shape::Simple;
+        }
         self.confirmed = true;
         if self.shape == Shape::OpenAi {
             self.history
@@ -357,7 +420,8 @@ mod tests {
         assert_eq!(v["messages"][0]["content"], "satu");
         assert_eq!(v["messages"][1]["role"], "assistant");
         assert_eq!(v["messages"][2]["content"], "dua");
-        assert!(v["model"].is_string());
+        // Nama model tidak bisa ditebak (server menolak model asing): biarkan server memakai bawaannya.
+        assert!(v.get("model").is_none(), "{v}");
     }
 
     #[tokio::test]
@@ -368,6 +432,81 @@ mod tests {
         assert_eq!(c.send("dua").await.as_deref(), Some("balasan ke-3"));
         // Percobaan bentuk sederhana cuma sekali (pesan pertama), sesudahnya langsung OpenAI.
         assert_eq!(s.received_requests().await.unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn openai_reply_to_simple_shape_resends_as_openai() {
+        // Seperti Pollinations: bentuk sederhana diterima (200) tapi isinya diabaikan.
+        let s = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(|r: &Request| {
+                let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap_or_default();
+                let content = match v["messages"].as_array() {
+                    Some(m) => format!("jawab: {}", m.last().unwrap()["content"].as_str().unwrap()),
+                    None => "Sure thing! What's on your mind?".to_string(),
+                };
+                ResponseTemplate::new(200).set_body_json(
+                    json!({"choices": [{"message": {"role": "assistant", "content": content}}]}),
+                )
+            })
+            .mount(&s)
+            .await;
+        let mut c = conn(&s, 2000).await;
+        assert_eq!(c.send("satu").await.as_deref(), Some("jawab: satu"));
+        assert_eq!(c.send("dua").await.as_deref(), Some("jawab: dua"));
+        // Kirim ulang hanya di pesan pertama.
+        assert_eq!(s.received_requests().await.unwrap().len(), 3);
+    }
+
+    #[tokio::test]
+    async fn openai_resend_survives_rate_limit() {
+        // Seperti Pollinations: 1 balasan per jeda, sehingga hampir tiap permintaan kena 402 dulu.
+        let s = MockServer::start().await;
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let c2 = calls.clone();
+        Mock::given(method("POST"))
+            .respond_with(move |r: &Request| {
+                let n = c2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap_or_default();
+                // 0: dibatasi, 1: generik (bentuk sederhana), 2-3: kirim ulang dibatasi dua kali.
+                if matches!(n, 0 | 2 | 3) {
+                    return ResponseTemplate::new(402).set_body_json(
+                        json!({"error": {"message": "Free limit. Retry after 1s"}}),
+                    );
+                }
+                let content = match v["messages"].as_array() {
+                    Some(m) => format!("jawab: {}", m.last().unwrap()["content"].as_str().unwrap()),
+                    None => "Sure thing!".to_string(),
+                };
+                ResponseTemplate::new(200)
+                    .set_body_json(json!({"choices": [{"message": {"content": content}}]}))
+            })
+            .mount(&s)
+            .await;
+        let mut c = conn(&s, 3000).await;
+        assert_eq!(c.send("satu").await.as_deref(), Some("jawab: satu"));
+        assert_eq!(c.send("dua").await.as_deref(), Some("jawab: dua"));
+    }
+
+    #[tokio::test]
+    async fn openai_shaped_simple_agent_keeps_first_reply_if_messages_rejected() {
+        let s = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(|r: &Request| {
+                let v: serde_json::Value = serde_json::from_slice(&r.body).unwrap_or_default();
+                if v["message"].is_string() {
+                    ResponseTemplate::new(200).set_body_json(
+                        json!({"choices": [{"message": {"content": format!("ok {}", v["message"].as_str().unwrap())}}]}),
+                    )
+                } else {
+                    ResponseTemplate::new(422)
+                }
+            })
+            .mount(&s)
+            .await;
+        let mut c = conn(&s, 2000).await;
+        assert_eq!(c.send("satu").await.as_deref(), Some("ok satu"));
+        assert_eq!(c.send("dua").await.as_deref(), Some("ok dua"));
     }
 
     #[tokio::test]
@@ -395,6 +534,65 @@ mod tests {
         ] {
             assert_eq!(extract_reply(&v).as_deref(), Some(want), "{v}");
         }
+    }
+
+    /// Server berbatas laju: permintaan pertama ditolak `status` (dengan petunjuk tunggu 1 detik),
+    /// sesudahnya dijawab.
+    async fn limited_server(status: u16, header: bool) -> MockServer {
+        let s = MockServer::start().await;
+        let mut first = ResponseTemplate::new(status).set_body_json(
+            json!({"error": {"code": "FREE_LIMIT", "message": "Free limit reached. Retry after 1s, or get a key."}}),
+        );
+        if header {
+            first = first.insert_header("Retry-After", "1");
+        }
+        Mock::given(method("POST"))
+            .respond_with(first)
+            .up_to_n_times(1)
+            .mount(&s)
+            .await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({"reply": "akhirnya"})))
+            .mount(&s)
+            .await;
+        s
+    }
+
+    #[tokio::test]
+    async fn rate_limited_waits_then_retries() {
+        for (status, header) in [(429, true), (402, false)] {
+            let s = limited_server(status, header).await;
+            let t = std::time::Instant::now();
+            let r = conn(&s, 2000).await.send("hi").await;
+            assert_eq!(r.as_deref(), Some("akhirnya"), "{status}");
+            assert!(
+                t.elapsed() >= Duration::from_millis(900),
+                "{status}: harus menunggu"
+            );
+            assert_eq!(s.received_requests().await.unwrap().len(), 2, "{status}");
+        }
+    }
+
+    #[tokio::test]
+    async fn rate_limit_gives_up_after_two_retries() {
+        let s = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(ResponseTemplate::new(429).insert_header("Retry-After", "1"))
+            .mount(&s)
+            .await;
+        assert_eq!(conn(&s, 2000).await.send("hi").await, None);
+        assert_eq!(s.received_requests().await.unwrap().len(), 3);
+    }
+
+    #[test]
+    fn wait_hint_from_header_or_body_is_capped() {
+        assert_eq!(wait_hint(Some("7"), ""), Duration::from_secs(7));
+        assert_eq!(
+            wait_hint(None, "Free limit. Retry after 40s, or"),
+            Duration::from_secs(40)
+        );
+        assert_eq!(wait_hint(Some("9999"), ""), MAX_WAIT);
+        assert_eq!(wait_hint(None, "coba lagi nanti"), DEFAULT_WAIT);
     }
 
     #[test]
