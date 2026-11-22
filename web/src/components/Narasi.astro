@@ -1,0 +1,6 @@
+---
+// Kotak narasi: bingkai tinta tipis, teks kapital kecil. Kata di <em> jadi merah. Posisi lewat `st` (variabel --x/--y/--w ...).
+interface Props { dx?: number; rot?: number; d?: number; st?: string; i?: string }
+const { dx = 0, rot = 0, d = 0.3, st = '', i: di } = Astro.props;
+---
+<div class="pos drift" data-d={d} data-dx={dx} data-i={di} style={st}><p class="narasi" style={`--rot:${rot}deg`}><span><slot /></span></p></div>

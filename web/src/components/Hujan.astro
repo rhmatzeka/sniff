@@ -1,0 +1,18 @@
+---
+// Hujan bergerak: dua kedalaman per area (langit gelap = guratan kertas, tanah terang = guratan tinta),
+// ubin mulus yang digeser translate3d, plus riak di jalan (ubin elips yang diskalakan lewat CSS, jalan di compositor). Dipotong oleh bingkai panel.
+interface Props { w: number; h: number; langit: number; riak?: [number, number][] }
+const { w, h, langit, riak = [] } = Astro.props;
+const bawah = 100 - langit;
+---
+<div class="hujan" aria-hidden="true">
+  <div class="hz" style={`top:0;height:${langit}%`}><i class="r r1 rl"></i></div>
+  {bawah > 0 && <div class="hz" style={`top:${langit}%;height:${bawah}%`}><i class="r r1 rt"></i></div>}
+  {riak.length > 0 && (
+    <div class="rip">
+      {riak.map(([x, y], i) => (
+        <svg viewBox="0 0 96 30" style={`left:${((x / w) * 100).toFixed(2)}%;top:${((y / h) * 100).toFixed(2)}%;animation-delay:${(i * 0.37).toFixed(2)}s;--dl:${(i * 0.37).toFixed(2)}s`}><ellipse cx="48" cy="15" rx="46.5" ry="13.5" /></svg>
+      ))}
+    </div>
+  )}
+</div>

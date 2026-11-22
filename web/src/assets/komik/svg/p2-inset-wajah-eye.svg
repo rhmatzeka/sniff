@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="320 372 360 270" width="1200" height="900"><defs>
+<pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="6" height="1.5" fill="#141414"/></pattern>
+<pattern id="hd" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="4.5" height="2.2" fill="#141414"/></pattern>
+<pattern id="hx" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(52)"><rect width="6" height="1.3" fill="#141414"/></pattern>
+<pattern id="hw" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="7" height="1.4" fill="#fff"/></pattern>
+<pattern id="hv" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="1.4" height="6" fill="#141414"/></pattern>
+<pattern id="hf" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="3.4" height=".9" fill="#141414"/></pattern>
+<pattern id="hdf" width="2.6" height="2.6" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><rect width="2.6" height="1.25" fill="#141414"/></pattern>
+<pattern id="hxf" width="3.4" height="3.4" patternUnits="userSpaceOnUse" patternTransform="rotate(52)"><rect width="3.4" height=".8" fill="#141414"/></pattern>
+<pattern id="dt" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#141414"/></pattern>
+</defs><path d="M432 500L442 496L452 492L461 495L470 498L461 503L452 507L442 504Z" fill="#141414"/><path d="M455 496L458 495L461 495L461 497L460 499L457 500L455 500L454 498Z" fill="#fff"/><path d="M426 486L433 484L443 481L452 480L462 481L472 483L480 484L480 484L473 480L463 476L452 474L442 477L432 482L426 486Z" fill="#141414"/></svg>

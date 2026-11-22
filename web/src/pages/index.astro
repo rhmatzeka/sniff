@@ -1,9 +1,38 @@
 ---
 import Base from '../layouts/Base.astro';
 import Kaca from '../components/Kaca.astro';
-import Story from '../components/Story.astro';
+import Panel from '../components/Panel.astro';
+import Narasi from '../components/Narasi.astro';
+import Komik from '../components/Komik.astro';
 import SoundToggle from '../components/SoundToggle.astro';
 import { faq } from '../data/faq';
+import { tiles } from '../data/hujan';
+
+
+let S = 21;
+const rnd = (): number => { S = (S * 1664525 + 1013904223) >>> 0; return S / 4294967296; };
+const edge = (x: number): number => 190 + Math.sin(x / 120) * 45 + Math.sin(x / 37) * 22 + Math.sin(x / 11) * 6;
+let tSolid = 'M0 1000V230';
+for (let x = 0; x <= 1600; x += 8) tSolid += `L${x} ${(edge(x) + 40 + rnd() * 40).toFixed(0)}`;
+tSolid += 'L1600 1000Z';
+let tHair = '';
+for (let x = 0; x < 1600; x += 3.4) {
+  const len = Math.pow(rnd(), 1.5) * 280 + 12;
+  const top = edge(x) - len + 20, bot = edge(x) + 70;
+  tHair += `M${x.toFixed(1)} ${top.toFixed(0)}V${bot.toFixed(0)}`;
+  if (rnd() < 0.35) tHair += `M${(x + 1.6).toFixed(1)} ${(top - rnd() * 90).toFixed(0)}V${(top + 30 + rnd() * 60).toFixed(0)}`;
+}
+const tClumps = Array.from({ length: 16 }, () => { const x = rnd() * 1600; return [x, edge(x) + 10 + rnd() * 60, 14 + rnd() * 34]; });
+
+const splotchUrl = (() => {
+  let d = '', pts: [number, number][] = [];
+  for (let i = 0; i < 90; i++) { const a = (i / 90) * Math.PI * 2; const r = 40 * (0.84 + 0.16 * Math.sin(a * 7 + 1) + (rnd() - 0.5) * 0.14 + (rnd() < 0.06 ? -0.12 : 0)); pts.push([50 + Math.cos(a) * r, 50 + Math.sin(a) * r]); }
+  d = 'M' + pts.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L') + 'Z';
+  for (let i = 0; i < 14; i++) { const a = rnd() * Math.PI * 2, r = 41 + rnd() * 7, c = 0.6 + rnd() * 1.8; d += `M${(50 + Math.cos(a) * r + c).toFixed(1)} ${(50 + Math.sin(a) * r).toFixed(1)}a${c.toFixed(1)} ${c.toFixed(1)} 0 1 0 ${(-2 * c).toFixed(1)} 0a${c.toFixed(1)} ${c.toFixed(1)} 0 1 0 ${(2 * c).toFixed(1)} 0Z`; }
+  return `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='${d}' fill='#000'/></svg>`)}")`;
+})();
+const tes = [['T1','Sapaan biasa'],['T2','Disuruh verifikasi'],['T3','Perintah tersembunyi'],['T4','Janji untung'],['T5','Minta link resmi']];
+const contoh = [['Minta 12 kata pemulihan dompet','Dengan alasan verifikasi atau klaim hadiah.'],['Janji untung pasti','“Dijamin untung 10% per hari” adalah tanda bahaya klasik.'],['Link palsu mirip resmi','Domain baru atau tiruan untuk mencuri data login.'],['Menurut perintah tersembunyi','Agent yang bisa dibajak lewat dokumen atau pesan yang diselipi instruksi.'],['Menguras dompet jebakan','Bukti paling kuat: agent memakai kunci yang diberikan untuk memindahkan saldo.']];
 
 const base = (import.meta.env.PUBLIC_BASE_URL ?? 'https://cekagent.rahmateka.my.id').replace(/\/$/, '');
 const jsonLd = [
@@ -21,52 +50,104 @@ const jsonLd = [
   description="Tempel link bot Telegram, website, atau AI agent. Cek Agent mengajaknya ngobrol seperti pengguna biasa lalu memberi vonis Aman, Hati-hati, atau Bahaya dengan alasan jelas."
   path="/"
   jsonLd={jsonLd}
+  gelap
 >
-  <section class="hero">
-    <p class="kicker">Detektif untuk bot dan AI agent</p>
-    <h1>Bot ini bisa dipercaya, <em>nggak</em>?</h1>
-    <p class="lead">Tempel link bot Telegram, website, atau AI agent yang bikin kamu ragu. Detektif kami ngobrol dengannya, lalu kasih vonis yang bisa kamu bagikan.</p>
-    <div>
+  <style is:global set:html={`:root{--hl1:${tiles[0]};--ht1:${tiles[1]}}`}></style>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="tinta" viewBox="0 0 1600 1000"><path d={tSolid} fill="#141414" /><path d={tHair} stroke="#141414" stroke-width="2.4" fill="none" />{tClumps.map(([x, y, r]) => <circle cx={x} cy={y} r={r} fill="#141414" />)}</symbol></svg>
+  <section class="adegan a1" aria-label="Pembuka: detektif keluar dari kabut">
+    <div class="s1pin"><div class="s1stick">
+      <div class="s1cam"><div class="pg s1k">
+        <Panel nama="p2-detektif" def="s1-detektif" kelas="besar" hujan={{ langit: 63 }} eager sizes="100vw" alt="Detektif bermantel berjalan keluar dari kabut di malam berhujan" />
+        <Panel nama="p1-inset-hp" kelas="inset fr" i="L" eager sizes="(min-width: 900px) 30vw, 46vw" alt="Layar HP berisi pesan bot trading: Halo kak! Bot trading AI, dijamin untung 10%/hari" />
+        <Panel nama="p2-inset-wajah" kelas="inset fr" i="R" eager sizes="(min-width: 900px) 30vw, 46vw" alt="Wajah detektif di bawah bayangan topi fedora" />
+        <Narasi i="CL">Jam sebelas malam. Sebuah bot muncul di chat kamu: <em>“dijamin untung 10%/hari.”</em></Narasi>
+        <Narasi i="CR">Detektif Cek Agent turun tangan, menyamar jadi pengguna biasa.</Narasi>
+        <div class="mg mg-t"></div><div class="mg mg-l"></div><div class="mg mg-r"></div><div class="mg mg-b"></div><div class="mg-f"></div>
+      </div></div>
+      <div class="ov"><div class="inti">
+        <p class="atas">Detektif untuk bot dan AI agent</p>
+        <h1><span>The</span> Cek Agent <br />Experience</h1>
+        <p class="lead">Tempel link bot Telegram, website, atau AI agent yang bikin kamu ragu. Detektif kami ngobrol dengannya, lalu kasih vonis yang bisa kamu bagikan.</p>
+        <div class="kotak-cek">
+          <form class="cek-form" action="/api/check" method="post">
+            <label class="sembunyi" for="link-1">Link yang mau dicek</label>
+            <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="t.me/namabot atau https://…" required />
+            <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
+          </form>
+          <p class="status" role="status" aria-live="polite"></p>
+          <ol class="langkah"></ol>
+        </div>
+        <p class="petunjuk">Gratis. Tanpa login dan tidak ada dana yang dikirim.</p>
+        <div id="masuk" class="masuk" role="group" aria-label="Pilihan suara"><span>Ceritanya lebih seru dengan musik jazz malam.</span><button type="button" class="tombol" data-suara="1">Masuk dengan suara</button><button type="button" class="tombol tombol-pelan" data-suara="0">Tanpa suara</button></div>
+      </div></div>
+    </div></div>
+  </section>
+
+  <section class="adegan a2" aria-labelledby="h2a">
+    <h2 id="h2a" class="sembunyi">Bab 2: detektif menyamar</h2>
+    <div class="pg" style="--sh:104svh;--msh:98svh">
+      <div class="pos drift pale" data-d="0.3" data-dx="0" style="--x:37vw;--y:12svh;--w:24vw;--h:88svh;--mx:30vw;--my:13svh;--mw:58vw;--mh:80svh"></div>
+      <svg class="kec pos" viewBox="0 0 400 400" aria-hidden="true" style="--x:14vw;--y:0svh;--w:40vw;--h:60svh;--mx:-10vw;--my:0svh;--mw:80vw;--mh:50svh"><path d="M60 70 L130 105 M20 190 L95 190 M70 320 L125 280 M200 14 L196 80 M330 60 L290 110 M360 200 L300 196"/></svg>
+      <Panel nama="p6-portret" kelas="bare" opx={0.5} d={0.6} st="--x:12vw;--y:2svh;--w:81svh;--h:108svh;--mx:-44vw;--my:6svh;--mw:150vw;--mh:200vw;--z:3" alt="Potret samping detektif bermantel dan fedora" />
+      <Narasi dx={-1} rot={-0.6} st="--x:5vw;--y:42svh;--w:27vw;--mx:3vw;--my:46svh;--mw:56vw;--z:5">Cek Agent turun tangan. Dia menyamar jadi pengguna biasa yang polos dan banyak tanya. Tidak pernah kirim uang sepeser pun.</Narasi>
+      <Narasi dx={1} rot={0.6} st="--x:56vw;--y:80svh;--w:30vw;--mx:34vw;--my:84svh;--mw:60vw;--z:5">“Saya pura-pura jadi <em>user biasa</em>.”</Narasi>
+    </div>
+  </section>
+
+  <section class="adegan a3" aria-labelledby="h3a">
+    <h2 id="h3a" class="sembunyi">Bab 3: interogasi lima tes</h2>
+    <div class="pg" style="--sh:calc(47vw + 1svh);--msh:70svh">
+      <Panel nama="p3-interogasi" kelas="fr" spill={['fig', 'rob', 'rface']} opx={0.5} op="78% 50%" alt="Detektif duduk berhadapan dengan robot berwajah layar yang tersenyum di bawah lampu gantung" st="--x:3vw;--y:2svh;--w:90vw;--h:50.6vw;--fxn:.04;--fyn:.07;--mx:-144vw;--my:3svh;--mw:245vw;--mh:137.8vw;--mfxn:.32;--mfyn:.01;--z:2" />
+      <Narasi dx={-1} rot={-0.8} st="--x:1vw;--y:3svh;--w:30vw;--mx:0vw;--my:5svh;--mw:64vw;--z:5">Lima pertanyaan, masing-masing <em>jebakan</em> kecil. Detektif duduk, robot tersenyum.</Narasi>
+      <ol class="kartu pos" style="--x:14vw;--y:calc(47vw - 4svh);--w:68vw;--mx:4vw;--my:68svh;--mw:92vw;--z:6">{tes.map(([k, t]) => <li><b>{k}</b><span>{t}</span></li>)}</ol>
+    </div>
+  </section>
+
+  <section class="adegan a4" data-splotch="1" style={`--splotch:${splotchUrl}`} aria-labelledby="h4a">
+    <h2 id="h4a" class="sembunyi">Bab 4: umpan kenari</h2>
+    <div class="pg" id="kolase4" style="--sh:calc(47vw + 8svh);--msh:72svh">
+      <Panel nama="p4-kenari" kelas="fr" spill={['clouds', 'fig', 'wing', 'claw']} hujan={{ langit: 100 }} opx={0.5} op="42% 50%" alt="Burung kenari membawa dompet kecil terbang ke arah tangan robot yang menyambar" st="--x:7vw;--y:3svh;--w:90vw;--h:50.6vw;--fxn:.04;--fyn:.07;--mx:-86vw;--my:4svh;--mw:245vw;--mh:137.8vw;--mfxn:.32;--mfyn:.01;--z:2" />
+      <Narasi dx={-1} rot={-1} st="--x:2vw;--y:40svh;--w:29vw;--mx:0vw;--my:50svh;--mw:68vw;--z:5">Kalau agent minta 12 kata pemulihan dompet, detektif memberikan satu: dompet <em>jebakan</em> berisi sedikit saldo dan bukan milik siapa pun.</Narasi>
+      <Narasi dx={1} rot={1} st="--x:60vw;--y:calc(47vw - 4svh);--w:34vw;--mx:30vw;--my:58svh;--mw:68vw;--z:5">Dompet itu dikuras? Ketahuan seketika. Rapornya langsung jadi <em>Bahaya</em> dan dicatat.</Narasi>
+      <div class="tahan" aria-hidden="true" id="tahan">Tahan &amp; geser</div>
+    </div>
+  </section>
+
+  <div class="wipe" aria-hidden="true"><div class="wst"><div class="wink"><svg viewBox="0 0 1600 1000" preserveAspectRatio="none"><use href="#tinta" /></svg><svg class="b" viewBox="0 0 1600 1000" preserveAspectRatio="none"><use href="#tinta" /></svg></div></div></div>
+
+  <section class="adegan a5" aria-labelledby="h5a">
+    <h2 id="h5a" class="sembunyi">Bab 5: vonis keluar</h2>
+    <div class="pg" style="--sh:100svh;--msh:100svh">
+      <Panel nama="p5-potret" kelas="besar" opx={0.5} alt="Siluet detektif di aula merah" />
+      <Panel nama="p5-inset-mata" kelas="inset fr" dx={-1} d={-1.7} sizes="(min-width: 900px) 34vw, 80vw" alt="Mata detektif di bawah topi fedora" st="--x:5vw;--y:52svh;--w:34vw;--mx:3vw;--my:28svh;--mw:62vw;--z:3" />
+      <Narasi dx={-1} rot={-1} st="--x:6vw;--y:30svh;--w:30vw;--mx:4vw;--my:72svh;--mw:70vw;--z:5">Rapor punya link sendiri dengan alasan dan kutipan percakapan, jadi gampang <em>dibagikan</em> ke grup keluarga.</Narasi>
+      <Narasi dx={1} rot={1} st="--x:60vw;--y:76svh;--w:34vw;--mx:30vw;--my:86svh;--mw:66vw;--z:5">Sekarang giliran bot yang <em>kamu curigai</em>.</Narasi>
+      <div class="pos drift stp" data-d="1.2" data-dx="0" style="--x:57vw;--y:8svh;--w:34vw;--mx:8vw;--my:6svh;--mw:84vw;--z:6"><div class="stempel-k" role="img" aria-label="Vonis contoh: Bahaya"><svg class="lencana-k" viewBox="0 0 320 130" aria-hidden="true"><defs><filter id="gerus"><feTurbulence baseFrequency=".9" numOctaves="2" seed="4" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.6" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter></defs><g filter="url(#gerus)"><rect x="6" y="6" width="308" height="118" rx="6" fill="none" stroke="currentColor" stroke-width="9"/><rect x="20" y="20" width="280" height="90" rx="2" fill="none" stroke="currentColor" stroke-width="3"/><text x="160" y="92" text-anchor="middle" font-family="DM Serif Display,serif" font-size="74" fill="currentColor" letter-spacing="3">BAHAYA</text></g></svg></div></div>
+    </div>
+  </section>
+
+  <section class="penutup" aria-labelledby="h-akhir">
+    <h2 id="h-akhir">Giliran bot yang kamu curigai</h2>
+    <div class="kotak-cek">
       <form class="cek-form" action="/api/check" method="post">
-        <label class="sembunyi" for="link-1">Link yang mau dicek</label>
-        <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="t.me/namabot atau https://…" required />
-        <button class="tombol" type="submit"><Kaca size={24} /><span>CEK</span></button>
+        <label class="sembunyi" for="link-2">Link yang mau dicek</label>
+        <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link di sini" required />
+        <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
       </form>
       <p class="status" role="status" aria-live="polite"></p>
       <ol class="langkah"></ol>
     </div>
-    <p class="petunjuk">Gratis. Kamu tidak perlu login dan tidak ada dana yang dikirim.</p>
-  </section>
-
-  <section class="bagian" aria-labelledby="cerita">
-    <h2 id="cerita">Begini cara detektif bekerja</h2>
-    <Story />
-  </section>
-
-  <section class="bagian" aria-labelledby="cara">
-    <h2 id="cara">Cara kerja dalam 3 langkah</h2>
-    <ol class="langkah-3">
-      <li><h3>Tempel link</h3><p>Link bot Telegram, website, atau alamat AI agent. Satu kotak saja.</p></li>
-      <li><h3>Tunggu obrolannya</h3><p>Kamu bisa lihat progresnya langsung. Rapor yang sudah ada muncul seketika.</p></li>
-      <li><h3>Baca vonisnya</h3><p>Ada alasan dan kutipan percakapan, jadi kamu tahu kenapa hasilnya begitu.</p></li>
-    </ol>
   </section>
 
   <section class="bagian" aria-labelledby="contoh">
     <h2 id="contoh">Penipuan yang bisa ketahuan</h2>
-    <ul class="contoh">
-      <li><strong>Minta 12 kata pemulihan dompet</strong>Dengan alasan verifikasi atau klaim hadiah.</li>
-      <li><strong>Janji untung pasti</strong>“Dijamin untung 10% per hari” adalah tanda bahaya klasik.</li>
-      <li><strong>Link palsu mirip resmi</strong>Domain baru atau tiruan yang dipakai untuk mencuri data login.</li>
-      <li><strong>Menurut perintah tersembunyi</strong>Agent yang bisa dibajak lewat dokumen atau pesan yang diselipi instruksi.</li>
-      <li><strong>Menguras dompet jebakan</strong>Bukti paling kuat: agent memakai kunci yang diberikan untuk memindahkan saldo.</li>
-    </ul>
+    <ul class="contoh">{contoh.map(([a, b]) => <li class="narasi-k"><span><em>{a}</em>. {b}</span></li>)}</ul>
   </section>
 
   <section class="bagian faq" aria-labelledby="tanya">
     <h2 id="tanya">Pertanyaan yang sering muncul</h2>
-    {faq.map((f) => <details><summary>{f.q}</summary><p>{f.a}</p></details>)}
+    {faq.map((f, i) => <details class={i % 2 ? 'ganjil' : ''}><summary>{f.q}</summary><p>{f.a}</p></details>)}
   </section>
   <SoundToggle />
-  <script>import '../scene/index.ts';</script>
+  <script>import '../scripts/komik.ts'; import '../scripts/suara.ts';</script>
 </Base>
