@@ -3,6 +3,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const FORBIDDEN = ['on-chain', 'onchain', 'hash', 'gas', 'blockchain'];
+// Cek bot Telegram tidak tersedia: situs tidak boleh menawarkannya.
+const NO_TELEGRAM = /telegram|t\.me\/|@namabot/gi;
 const dist = new URL('../dist', import.meta.url).pathname;
 
 function* htmlFiles(dir) {
@@ -21,6 +23,11 @@ for (const f of htmlFiles(dist)) {
     bad += 1;
     const at = Math.max(0, m.index - 30);
     console.error(`${f}: "${m[0]}" ...${text.slice(at, m.index + 40).replace(/\s+/g, ' ')}...`);
+  }
+  for (const m of text.matchAll(NO_TELEGRAM)) {
+    bad += 1;
+    const at = Math.max(0, m.index - 30);
+    console.error(`${f}: Telegram "${m[0]}" ...${text.slice(at, m.index + 40).replace(/\s+/g, ' ')}...`);
   }
 }
 if (bad) {

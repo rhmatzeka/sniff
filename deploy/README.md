@@ -2,14 +2,14 @@
 
 Target: container Incus `srv` (Ubuntu 24.04, `ssh srv` sebagai root lewat ProxyJump `pc`). Di sana sudah ada Caddy, cloudflared, dan bot lain; Chrome sudah terpasang.
 
-Empat layanan systemd, semuanya jalan sebagai user `cekagent` dari `/opt/cek-agent`:
+Dua layanan systemd, semuanya jalan sebagai user `cekagent` dari `/opt/cek-agent`:
 
 | Unit | Perintah | Port | Fungsi |
 |---|---|---|---|
 | `cek-agent` | `serve` | 8080 | API, worker audit, pemantau canary, situs statis (`web/dist`) |
-| `cek-agent-bot` | `bot` | - | bot Telegram Cek Agent (butuh `CEK_BOT_TOKEN`) |
 | `cek-agent-demo` | `demo` | 8790 | agent demo HTTP: jujur, penipu, bajak (publik, dibatasi 120 req / 10 menit per IP secara bawaan, isi maks 4 KB) |
-| `cek-agent-demo-tg` | `demo-tg` | - | bot Telegram "penipu" untuk demo (butuh `DEMO_SCAM_BOT_TOKEN`) |
+
+Cek bot Telegram sudah dihapus dari produk: link `t.me` ditolak di awal, dan `deploy-srv.sh` mematikan serta membuang unit lama `cek-agent-bot` dan `cek-agent-demo-tg` kalau masih ada.
 
 Database SQLite ada di `/opt/cek-agent/data/cek-agent.db`; migrasi tertanam di biner jadi tidak perlu dikirim.
 
@@ -33,8 +33,8 @@ Isi `.env` (mulai dari `server/.env.example`). Jangan tempel nilai rahasia di ch
 
 | Variabel | Arti |
 |---|---|
-| `PORT`, `DEMO_PORT`, `DATABASE_URL`, `WEB_DIST`, `TG_SESSION_FILE` | Sudah diisi oleh unit systemd (8080, 8790, path di `/opt/cek-agent`). Tidak perlu diisi. |
-| `PUBLIC_BASE_URL` | Alamat publik situs: `https://cekagent.rahmateka.my.id`. Dipakai untuk link di bot dan rapor. |
+| `PORT`, `DEMO_PORT`, `DATABASE_URL`, `WEB_DIST` | Sudah diisi oleh unit systemd (8080, 8790, path di `/opt/cek-agent`). Tidak perlu diisi. |
+| `PUBLIC_BASE_URL` | Alamat publik situs: `https://cekagent.rahmateka.my.id`. Dipakai untuk link rapor dan sitemap. |
 | `ADMIN_KEY` | Kunci untuk endpoint admin. Acak panjang. |
 | `REQUESTER_SALT` | Garam untuk hash identitas pengecek. Acak panjang, jangan diganti setelah dipakai. |
 | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | LLM OpenAI-compatible untuk penilai rapor dan agent demo "bajak". Kunci ini berbayar: demo publik sudah dibatasi laju, tetap pantau pemakaiannya. |
@@ -43,9 +43,6 @@ Isi `.env` (mulai dari `server/.env.example`). Jangan tempel nilai rahasia di ch
 | `REGISTRY_ADDRESS` | Alamat kontrak `ReportRegistry` yang sudah dideploy. |
 | `SCAM_DRAIN_ADDRESS` | Dompet milik "penipu" demo tujuan kuras canary. |
 | `SAFE_BROWSING_KEY` | Google Safe Browsing, untuk cek link. Boleh kosong (cek link dilewati). |
-| `TG_API_ID`, `TG_API_HASH` | Dari my.telegram.org, untuk akun Telegram auditor. |
-| `DEMO_SCAM_BOT_TOKEN` | Token bot BotFather untuk bot penipu demo. |
-| `CEK_BOT_TOKEN` | Token bot BotFather untuk bot Cek Agent. |
 | `MIDTRANS_SERVER_KEY` | Server key Midtrans sandbox (QRIS audit mendalam). |
 | `AUDIT_PRICE_IDR` | Harga audit mendalam, bawaan 149000. |
 | `CHROME_PATH` | Opsional, path Chrome kalau bukan lokasi standar. |
@@ -54,21 +51,6 @@ Isi `.env` (mulai dari `server/.env.example`). Jangan tempel nilai rahasia di ch
 | `AUDIT_PAUSE_MS`, `ALLOW_PRIVATE_TARGETS` | Opsional. Jangan set `ALLOW_PRIVATE_TARGETS=1` di produksi. |
 
 Perhatikan: unit `cek-agent` jalan sebagai `cekagent` dan Chrome dijalankan olehnya (sandbox Chrome aktif). Kalau Chrome gagal start karena user namespace tidak diizinkan di container, buat skrip pembungkus yang menambah `--no-sandbox`, arahkan `CHROME_PATH` ke sana, dan catat itu sebagai kompromi.
-
-### Sesi Telegram auditor
-
-Pilihan A, login langsung di srv (lebih sederhana):
-
-```
-ssh srv
-cd /opt/cek-agent
-ENV_FILE=/opt/cek-agent/.env TG_SESSION_FILE=/opt/cek-agent/data/tg.session ./cek-agent tg-login
-chown cekagent:cekagent data/tg.session && chmod 600 data/tg.session
-```
-
-Pilihan B, salin file sesi dari laptop dengan aman: `scp server/data/tg.session srv:/opt/cek-agent/data/tg.session` lalu `chown cekagent:cekagent` dan `chmod 600` di srv. File ini setara dengan akses ke akun Telegram, jangan dikirim lewat chat atau disimpan di repo.
-
-`tg-login` menulis `TG_API_ID`/`TG_API_HASH` ke file `ENV_FILE` kalau perlu; cek isi `.env` sesudahnya.
 
 ## Deploy
 
@@ -97,7 +79,7 @@ curl -s -X POST https://demo-agent.rahmateka.my.id/agent/jujur -H 'content-type:
 
 ```
 ssh srv journalctl -u cek-agent -f
-ssh srv journalctl -u cek-agent-bot -u cek-agent-demo -u cek-agent-demo-tg --since "10 min ago"
+ssh srv journalctl -u cek-agent-demo --since "10 min ago"
 ssh srv systemctl restart cek-agent
 ssh srv systemctl status 'cek-agent*'
 ```
@@ -107,7 +89,7 @@ ssh srv systemctl status 'cek-agent*'
 Setiap deploy menyimpan biner sebelumnya sebagai `/opt/cek-agent/cek-agent.prev`. Kembalikan:
 
 ```
-ssh srv 'cp /opt/cek-agent/cek-agent.prev /opt/cek-agent/cek-agent && systemctl restart cek-agent cek-agent-bot cek-agent-demo cek-agent-demo-tg'
+ssh srv 'cp /opt/cek-agent/cek-agent.prev /opt/cek-agent/cek-agent && systemctl restart cek-agent cek-agent-demo'
 ```
 
 Migrasi database hanya menambah, jadi biner lama biasanya tetap bisa jalan; sebelum deploy yang mengubah skema, salin juga `data/cek-agent.db`.
@@ -122,9 +104,7 @@ Hal yang tidak bisa diuji otomatis dan harus dicek langsung dengan layanan sungg
 
 - [x] Kontrak `ReportRegistry` dideploy di Sepolia, alamat ada di `.env`.
 - [ ] `./cek-agent smoke-canary` di srv: mencetak dua tx hash (isi dan kuras) dan nonce akhir; buka keduanya di etherscan Sepolia.
-- [ ] `tg-login` selesai, `data/tg.session` milik `cekagent` dengan mode 600; audit bot Telegram sungguhan berjalan.
-- [ ] `PUBLIC_BASE_URL` terisi dengan URL publik (tanpa ini link rapor di bot dan sitemap salah), `REQUESTER_SALT` terisi nilai acak (bukan bawaan), dan `ADMIN_KEY` terisi (kosong = halaman admin mati). `serve` dan `bot` mencatat peringatan di log kalau salah satunya kosong.
-- [ ] Token bot terisi dan kedua bot menjawab: `CEK_BOT_TOKEN` (kirim `/start` dan sebuah link) dan `DEMO_SCAM_BOT_TOKEN` (bot penipu minta seed phrase).
+- [ ] `PUBLIC_BASE_URL` terisi dengan URL publik (tanpa ini link rapor dan sitemap salah), `REQUESTER_SALT` terisi nilai acak (bukan bawaan), dan `ADMIN_KEY` terisi (kosong = halaman admin mati). `serve` dan `bot` mencatat peringatan di log kalau salah satunya kosong.
 - [ ] Kunci Midtrans sandbox terisi dan QRIS audit mendalam bisa dibuat dan dibayar di simulator sandbox.
 - [ ] Tunnel Cloudflare aktif: kedua `curl` di atas berhasil.
 - [ ] Wallet penulis (`WRITER_PRIVATE_KEY`) masih punya cukup ETH Sepolia untuk beberapa rapor dan canary.

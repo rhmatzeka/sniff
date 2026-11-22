@@ -6,7 +6,9 @@ set -euo pipefail
 HOST="${DEPLOY_HOST:-srv}"
 DEST=/opt/cek-agent
 TARGET=x86_64-unknown-linux-musl
-UNITS=(cek-agent cek-agent-bot cek-agent-demo cek-agent-demo-tg)
+UNITS=(cek-agent cek-agent-demo)
+# Layanan Telegram sudah dihapus; dimatikan dan dibuang dari srv kalau masih ada.
+OLD_UNITS=(cek-agent-bot cek-agent-demo-tg)
 DRY=0
 SKIP_BUILD=0
 for a in "$@"; do
@@ -53,8 +55,10 @@ echo "== kirim file (tidak menyentuh $DEST/.env maupun $DEST/data) =="
 # Migrasi database sudah tertanam di biner (sqlx::migrate!), jadi tidak perlu dikirim.
 run rsync -az "$BIN" "$HOST:$DEST/cek-agent.new"
 run rsync -az --delete web/dist/ "$HOST:$DEST/web/dist/"
-run rsync -az deploy/cek-agent.service deploy/cek-agent-bot.service \
-  deploy/cek-agent-demo.service deploy/cek-agent-demo-tg.service "$HOST:/etc/systemd/system/"
+run rsync -az deploy/cek-agent.service deploy/cek-agent-demo.service "$HOST:/etc/systemd/system/"
+
+echo "== buang layanan Telegram lama =="
+remote "for u in ${OLD_UNITS[*]}; do systemctl disable --now \$u 2>/dev/null || true; systemctl reset-failed \$u 2>/dev/null || true; rm -f /etc/systemd/system/\$u.service; done"
 
 echo "== cek .env =="
 HAS_ENV=1

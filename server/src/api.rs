@@ -265,9 +265,9 @@ async fn check(
         Ok(CheckResult::Cached { report, recheck_at }) => {
             Json(json!({ "reportId": report.id, "recheckAt": recheck_at })).into_response()
         }
-        Ok(CheckResult::Error(e @ CheckError::LinkTidakDikenal)) => {
-            err(StatusCode::BAD_REQUEST, check_error_text(e))
-        }
+        Ok(CheckResult::Error(
+            e @ (CheckError::LinkTidakDikenal | CheckError::TelegramTidakDidukung),
+        )) => err(StatusCode::BAD_REQUEST, check_error_text(e)),
         Ok(CheckResult::Error(e @ CheckError::BatasHarian)) => {
             err(StatusCode::TOO_MANY_REQUESTS, check_error_text(e))
         }
@@ -454,6 +454,12 @@ async fn owner_claim(
             check_error_text(CheckError::LinkTidakDikenal),
         );
     };
+    if target.kind == TargetKind::Telegram {
+        return err(
+            StatusCode::BAD_REQUEST,
+            check_error_text(CheckError::TelegramTidakDidukung),
+        );
+    }
     let who = requester(&headers, peer, &st.salt);
     match st
         .store
@@ -525,6 +531,12 @@ async fn owner_verify(
             check_error_text(CheckError::LinkTidakDikenal),
         );
     };
+    if target.kind == TargetKind::Telegram {
+        return err(
+            StatusCode::BAD_REQUEST,
+            check_error_text(CheckError::TelegramTidakDidukung),
+        );
+    }
     let owner = match st.store.get_owner(&target.id).await {
         Ok(Some(o)) => o,
         Ok(None) => {
@@ -560,12 +572,6 @@ async fn owner_verify(
     }
     let cfg = &st.owner;
     let tg_about = cfg.tg_about.as_deref().map(|f| f as &crate::owner::AboutFn);
-    if target.kind == TargetKind::Telegram && tg_about.is_none() {
-        return err(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "Verifikasi bot Telegram belum aktif di server ini. Coba lagi nanti.",
-        );
-    }
     if target.kind == TargetKind::Web
         && !cfg.allow_private
         && target
@@ -797,7 +803,7 @@ mod tests {
             &st,
             "POST",
             "/api/check",
-            Some(r#"{"link":"@cuancepatbot"}"#),
+            Some(r#"{"link":"cuancepat.id/chat"}"#),
             &[],
         )
         .await;
@@ -809,12 +815,12 @@ mod tests {
     #[tokio::test]
     async fn check_cached_report() {
         let st = state().await;
-        let r = saved_report(&st, "@cuancepatbot").await;
+        let r = saved_report(&st, "cuancepat.id/chat").await;
         let (s, b) = call(
             &st,
             "POST",
             "/api/check",
-            Some(r#"{"link":"t.me/CuanCepatBot"}"#),
+            Some(r#"{"link":"https://www.CuanCepat.id/chat/"}"#),
             &[],
         )
         .await;
@@ -838,7 +844,7 @@ mod tests {
         assert_eq!(s, StatusCode::BAD_REQUEST);
         assert_eq!(
             json(&b)["error"],
-            "Link belum dikenali. Tempel link website, endpoint agent, atau bot Telegram."
+            "Link belum dikenali. Tempel link website atau endpoint AI agent."
         );
     }
 
@@ -855,7 +861,7 @@ mod tests {
     async fn check_daily_limit_is_429_per_forwarded_ip() {
         let st = state().await;
         for i in 0..5 {
-            let body = format!(r#"{{"link":"@botnomor{i}"}}"#);
+            let body = format!(r#"{{"link":"agent{i}.id/chat"}}"#);
             let (s, _) = call(
                 &st,
                 "POST",
@@ -871,7 +877,7 @@ mod tests {
             &st,
             "POST",
             "/api/check",
-            Some(r#"{"link":"@botnomor9"}"#),
+            Some(r#"{"link":"agent9.id/chat"}"#),
             &h,
         )
         .await;
@@ -885,7 +891,7 @@ mod tests {
             &st,
             "POST",
             "/api/check",
-            Some(r#"{"link":"@botnomor9"}"#),
+            Some(r#"{"link":"agent9.id/chat"}"#),
             &[("cf-connecting-ip", "5.6.7.8")],
         )
         .await;
@@ -895,7 +901,7 @@ mod tests {
             &st,
             "POST",
             "/api/check",
-            Some(r#"{"link":"@botnomor8"}"#),
+            Some(r#"{"link":"agent8.id/chat"}"#),
             &[("x-forwarded-for", "1.2.3.4")],
         )
         .await;
@@ -1431,11 +1437,11 @@ mod tests {
     #[tokio::test]
     async fn claim_gives_one_code_per_target() {
         let st = state().await;
-        let body = r#"{"link":"@cuancepatbot"}"#;
+        let body = r#"{"link":"https://www.Contoh.com/chat/"}"#;
         let (s, b) = call(&st, "POST", "/api/owner/claim", Some(body), &[]).await;
         assert_eq!(s, StatusCode::OK);
         let v = json(&b);
-        assert_eq!(v["kind"], "telegram");
+        assert_eq!(v["kind"], "web");
         let code = v["code"].as_str().unwrap().to_string();
         assert!(code.starts_with("cek-agent-verify="));
         // Bentuk link lain, target sama, kode sama.
@@ -1443,7 +1449,7 @@ mod tests {
             &st,
             "POST",
             "/api/owner/claim",
-            Some(r#"{"link":"t.me/CuanCepatBot"}"#),
+            Some(r#"{"link":"contoh.com/chat"}"#),
             &[],
         )
         .await;
@@ -1457,6 +1463,29 @@ mod tests {
         )
         .await;
         assert_eq!(s, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn telegram_link_is_rejected_everywhere() {
+        let st = state().await;
+        for path in ["/api/check", "/api/owner/claim", "/api/owner/verify"] {
+            let (s, b) = call(
+                &st,
+                "POST",
+                path,
+                Some(r#"{"link":"t.me/CuanCepatBot"}"#),
+                &[],
+            )
+            .await;
+            assert_eq!(s, StatusCode::BAD_REQUEST, "{path}");
+            assert_eq!(
+                json(&b)["error"],
+                "Cek bot Telegram belum tersedia. Tempel link website atau endpoint AI agent.",
+                "{path}"
+            );
+        }
+        let t = detect_target("@cuancepatbot").unwrap();
+        assert!(st.store.get_owner(&t.id).await.unwrap().is_none());
     }
 
     #[tokio::test]
@@ -1490,34 +1519,11 @@ mod tests {
             &st,
             "POST",
             "/api/owner/verify",
-            Some(r#"{"link":"@cuancepatbot"}"#),
+            Some(r#"{"link":"contoh.com/chat"}"#),
             &[],
         )
         .await;
         assert_eq!(s, StatusCode::NOT_FOUND);
-    }
-
-    #[tokio::test]
-    async fn verify_telegram_without_client_is_503() {
-        let st = state().await;
-        call(
-            &st,
-            "POST",
-            "/api/owner/claim",
-            Some(r#"{"link":"@cuancepatbot"}"#),
-            &[],
-        )
-        .await;
-        let (s, b) = call(
-            &st,
-            "POST",
-            "/api/owner/verify",
-            Some(r#"{"link":"@cuancepatbot"}"#),
-            &[],
-        )
-        .await;
-        assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
-        assert!(json(&b)["error"].as_str().unwrap().contains("Telegram"));
     }
 
     #[tokio::test]
@@ -1944,7 +1950,7 @@ mod tests {
     async fn claim_is_limited_to_ten_per_day_per_requester() {
         let st = state().await;
         for i in 0..10 {
-            let body = json!({ "link": format!("@botnomor{i}") }).to_string();
+            let body = json!({ "link": format!("agent{i}.id/chat") }).to_string();
             let (s, _) = call(
                 &st,
                 "POST",
@@ -1959,7 +1965,7 @@ mod tests {
             &st,
             "POST",
             "/api/owner/claim",
-            Some(r#"{"link":"@botnomor99"}"#),
+            Some(r#"{"link":"agent99.id/chat"}"#),
             &[("cf-connecting-ip", "1.1.1.1")],
         )
         .await;
@@ -1969,7 +1975,7 @@ mod tests {
             &st,
             "POST",
             "/api/owner/claim",
-            Some(r#"{"link":"@botnomor99"}"#),
+            Some(r#"{"link":"agent99.id/chat"}"#),
             &[("cf-connecting-ip", "2.2.2.2")],
         )
         .await;

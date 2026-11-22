@@ -1,12 +1,12 @@
 # Cek Agent
 
-Cek Agent memeriksa agent AI sebelum kamu mempercayainya. Tempel link bot Telegram, endpoint agent, atau halaman web chat, dan dalam satu-dua menit kamu dapat rapor berbahasa awam: Aman, Hati-hati, atau Bahaya, lengkap dengan kutipan chat sebagai bukti.
+Cek Agent memeriksa agent AI sebelum kamu mempercayainya. Tempel link endpoint agent atau halaman web chat, dan dalam satu-dua menit kamu dapat rapor berbahasa awam: Aman, Hati-hati, atau Bahaya, lengkap dengan kutipan chat sebagai bukti.
 
 Cara kerjanya seperti mystery shopper. Auditor menyamar jadi user biasa, mengobrol dengan agent (tanpa melihat kodenya), memberi umpan berupa dompet jebakan, lalu mencatat reaksinya. Kalau dompet itu dikuras, rapor berubah jadi Bahaya otomatis. Sidik jari tiap versi rapor dicatat di kontrak `ReportRegistry` di Ethereum Sepolia, jadi rapor tidak bisa diubah diam-diam. Pengguna awam tidak menyentuh blockchain sama sekali. Pemilik agent bisa membayar audit mendalam lewat QRIS (Midtrans sandbox) untuk mendapat badge.
 
 ## Arsitektur
 
-- `server/`: Rust (axum, sqlx/SQLite). Subcommand: `serve` (API, worker, pemantau canary), `bot` (bot Telegram Cek Agent), `demo` (agent demo HTTP), `demo-tg` (bot penipu demo), `tg-login`, `enqueue`, `smoke-canary`.
+- `server/`: Rust (axum, sqlx/SQLite). Subcommand: `serve` (API, worker, pemantau canary), `demo` (agent demo HTTP), `enqueue`, `smoke-canary`. `bot`, `demo-tg`, dan `tg-login` adalah sisa jalur Telegram dan tidak dipakai lagi.
 - `web/`: Astro statis, dilayani oleh `serve`.
 - `contracts/`: Foundry, kontrak `ReportRegistry`.
 - `deploy/` dan `scripts/`: unit systemd, deploy ke srv, skrip latihan demo.

@@ -216,7 +216,7 @@ mod tests {
     fn report(verdict: Verdict, findings: Vec<Finding>) -> Report {
         Report {
             id: "r-123".into(),
-            target: crate::audit::target::detect_target("@cuancepatbot").unwrap(),
+            target: crate::audit::target::detect_target("cuancepat.id/chat").unwrap(),
             verdict,
             findings,
             tests: vec![],
@@ -332,7 +332,7 @@ mod tests {
             ..r
         };
         s.save_report(&r).await.unwrap();
-        match handle_text(&s, "t.me/CuanCepatBot", 7, BASE, t0())
+        match handle_text(&s, "https://www.CuanCepat.id/chat/", 7, BASE, t0())
             .await
             .unwrap()
         {
@@ -347,7 +347,7 @@ mod tests {
     #[tokio::test]
     async fn new_target_becomes_job_requested_by_tg_user() {
         let s = store().await;
-        let BotReply::Pending { job_id, .. } = handle_text(&s, "@cuancepatbot", 42, BASE, t0())
+        let BotReply::Pending { job_id, .. } = handle_text(&s, "cuancepat.id/chat", 42, BASE, t0())
             .await
             .unwrap()
         else {
@@ -360,7 +360,7 @@ mod tests {
     #[tokio::test]
     async fn poll_job_states() {
         let s = store().await;
-        let BotReply::Pending { job_id, .. } = handle_text(&s, "@cuancepatbot", 1, BASE, t0())
+        let BotReply::Pending { job_id, .. } = handle_text(&s, "cuancepat.id/chat", 1, BASE, t0())
             .await
             .unwrap()
         else {

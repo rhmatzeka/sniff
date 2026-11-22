@@ -46,8 +46,8 @@ const jsonLd = [
 ];
 ---
 <Base
-  title="Cek Agent: Cek Bot Telegram dan AI Agent Penipu Sebelum Dipercaya"
-  description="Tempel link bot Telegram, website, atau AI agent. Cek Agent mengajaknya ngobrol seperti pengguna biasa lalu memberi vonis Aman, Hati-hati, atau Bahaya dengan alasan jelas."
+  title="Cek Agent: Cek Chatbot dan AI Agent Penipu Sebelum Dipercaya"
+  description="Tempel link website chatbot atau endpoint AI agent. Cek Agent mengajaknya ngobrol seperti pengguna biasa lalu memberi vonis Aman, Hati-hati, atau Bahaya dengan alasan jelas."
   path="/"
   jsonLd={jsonLd}
   gelap
@@ -67,11 +67,11 @@ const jsonLd = [
       <div class="ov"><div class="inti">
         <p class="atas">Detektif untuk bot dan AI agent</p>
         <h1><span>The</span> Cek Agent <br />Experience</h1>
-        <p class="lead">Tempel link bot Telegram, website, atau AI agent yang bikin kamu ragu. Detektif kami ngobrol dengannya, lalu kasih vonis yang bisa kamu bagikan.</p>
+        <p class="lead">Tempel link website chatbot atau AI agent yang bikin kamu ragu. Detektif kami ngobrol dengannya, lalu kasih vonis yang bisa kamu bagikan.</p>
         <div class="kotak-cek">
           <form class="cek-form" action="/api/check" method="post">
             <label class="sembunyi" for="link-1">Link yang mau dicek</label>
-            <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="t.me/namabot atau https://…" required />
+            <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://situs-agent.id atau endpoint agent" required />
             <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
           </form>
           <p class="status" role="status" aria-live="polite"></p>

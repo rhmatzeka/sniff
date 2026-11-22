@@ -1,7 +1,7 @@
 export const faq: { q: string; a: string }[] = [
   {
-    q: 'Bagaimana cara cek bot Telegram penipu?',
-    a: 'Tempel link bot (misalnya t.me/namabot atau @namabot) di kotak di atas, lalu tekan CEK. Cek Agent akan ngobrol dengan bot itu seperti pengguna biasa, lalu memberi vonis lengkap dengan alasan dan kutipan percakapannya. Cara yang sama berlaku untuk website dan endpoint AI agent. Biasanya selesai dalam beberapa menit.',
+    q: 'Bagaimana cara cek chatbot atau AI agent penipu?',
+    a: 'Tempel link website yang punya kotak chat, atau alamat endpoint AI agent, di kotak di atas, lalu tekan CEK. Cek Agent akan ngobrol dengan agent itu seperti pengguna biasa, lalu memberi vonis lengkap dengan alasan dan kutipan percakapannya. Biasanya selesai dalam beberapa menit.',
   },
   {
     q: 'Apakah Cek Agent mengirim uang atau data saya ke bot yang dicek?',
