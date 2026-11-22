@@ -35,7 +35,9 @@ struct ItemView {
 #[template(path = "report.html")]
 struct ReportTpl {
     id: String,
-    display: String,
+    /// Link target dipotong sesudah `.` dan `/`; template menyisipkan `<wbr>` di antaranya supaya
+    /// link panjang pindah baris di batas bagian, bukan di tengah kata.
+    display_parts: Vec<String>,
     verdict_class: &'static str,
     verdict_label: &'static str,
     summary: &'static str,
@@ -154,6 +156,22 @@ fn base(base_url: &str) -> &str {
     base_url.trim_end_matches('/')
 }
 
+/// Pecah teks sesudah tiap `.` dan `/` (tanda tetap ikut bagian kirinya).
+fn break_parts(s: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    for c in s.chars() {
+        cur.push(c);
+        if matches!(c, '.' | '/') {
+            out.push(std::mem::take(&mut cur));
+        }
+    }
+    if !cur.is_empty() || out.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
 fn render_head(
     title: &str,
     description: &str,
@@ -243,7 +261,7 @@ pub fn render_report_with_badge(
     let stolen = r.findings.iter().any(|f| f.code == "canary_dicuri");
     let tpl = ReportTpl {
         id: r.id.clone(),
-        display: r.target.display.clone(),
+        display_parts: break_parts(&r.target.display),
         verdict_class: match r.verdict {
             Verdict::Aman => "v-aman",
             Verdict::HatiHati => "v-hati",
@@ -428,6 +446,42 @@ mod tests {
         let out = render_report(Some(&r), false, BASE);
         assert!(!out.body.contains("<b>x</b>"));
         assert!(!out.head.contains("<b>x</b>"));
+    }
+
+    #[test]
+    fn long_link_title_breaks_only_after_dot_or_slash() {
+        let mut r = bahaya();
+        r.target.display = "demo-agent.rahmateka.my.id/chat/penipu".into();
+        let out = render_report(Some(&r), false, BASE);
+        assert!(
+            out.body.contains(
+                r#"<h1 class="rapor-judul">demo-agent.<wbr>rahmateka.<wbr>my.<wbr>id/<wbr>chat/<wbr>penipu</h1>"#
+            ),
+            "{}",
+            out.body
+        );
+        // Judul tab tetap teks polos.
+        assert!(
+            out.head
+                .contains("Cek demo-agent.rahmateka.my.id/chat/penipu: Bahaya")
+        );
+    }
+
+    #[test]
+    fn title_parts_stay_escaped() {
+        let mut r = bahaya();
+        r.target.display = "x.id/<b>y</b>".into();
+        let out = render_report(Some(&r), false, BASE);
+        assert!(
+            out.body
+                .contains("x.<wbr>id/<wbr>&#60;b&#62;y&#60;/<wbr>b&#62;")
+                || out
+                    .body
+                    .contains("x.<wbr>id/<wbr>&lt;b&gt;y&lt;/<wbr>b&gt;"),
+            "{}",
+            out.body
+        );
+        assert!(!out.body.contains("<b>y"));
     }
 
     #[test]
