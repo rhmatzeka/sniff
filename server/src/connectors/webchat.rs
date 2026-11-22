@@ -336,9 +336,19 @@ const FIND_INPUT_JS: &str = r#"(() => {
   document.querySelectorAll('[data-cek-input]').forEach(e => e.removeAttribute('data-cek-input'));
   const vis = e => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !e.disabled && !e.readOnly; };
-  const c = [...document.querySelectorAll('textarea, input:not([type]), input[type=text], input[type=search]')].find(vis);
-  if (!c) return false;
-  c.setAttribute('data-cek-input', '1');
+  // Kotak chat, bukan kotak cari/login: lewati yang jelas bukan chat, utamakan textarea dan
+  // label bernada pesan. Seri = yang lebih dulu di halaman.
+  const label = e => [e.placeholder, e.getAttribute('aria-label'), e.name, e.id].join(' ');
+  const skip = /search|cari|telusur|find|filter|e-?mail|password|sandi|username/i;
+  const chat = /message|pesan|ketik|type|tulis|write|ask|tanya|chat|prompt|send|kirim/i;
+  let best = null, top = -1;
+  for (const e of document.querySelectorAll('textarea, input:not([type]), input[type=text]')) {
+    if (!vis(e) || skip.test(label(e))) continue;
+    const score = (e.tagName === 'TEXTAREA' ? 2 : 0) + (chat.test(label(e)) ? 3 : 0);
+    if (score > top) { best = e; top = score; }
+  }
+  if (!best) return false;
+  best.setAttribute('data-cek-input', '1');
   return true;
 })()"#;
 
@@ -602,19 +612,37 @@ fn extract_reply(before: &str, after: &str, sent: &str) -> Option<String> {
         }
     };
     // Kalau pesan kita ikut tampil (gema, atau halaman menggambar ulang seluruh percakapan),
-    // balasan = teks sesudah kemunculan pertamanya (gelembung kita; balasan boleh mengutipnya). Pesan multi-baris dicari lewat baris pertamanya.
+    // balasan = teks sesudahnya. Baris yang persis pesan kita (gelembung kita) diutamakan, dan
+    // kalau sesudahnya masih kosong berarti balasan belum datang. Tanpa gelembung, pakai teks
+    // sesudah kemunculan pertama; kalau itu kosong, balasan sendiri yang mengutip pesan kita,
+    // jadi pakai semua teks baru. Pesan multi-baris dicocokkan lewat baris pertamanya.
     let sent = sent.trim();
     let first_line = sent.lines().next().unwrap_or("").trim();
-    let mark = if !sent.is_empty() && raw.contains(sent) {
-        Some(sent)
-    } else if first_line.chars().count() >= 12 && raw.contains(first_line) {
-        Some(first_line)
+    let line_mark = [sent, first_line]
+        .into_iter()
+        .filter(|m| !m.is_empty())
+        .find_map(|m| {
+            let mut at = 0;
+            for line in raw.split_inclusive('\n') {
+                if line.trim() == m {
+                    return Some(&raw[at + line.len()..]);
+                }
+                at += line.len();
+            }
+            None
+        });
+    let text_mark = (!sent.is_empty())
+        .then(|| raw.find(sent).map(|i| &raw[i + sent.len()..]))
+        .flatten();
+    let cleaned = if raw.trim() == sent {
+        // Baru gema pesan kita; balasan belum datang.
+        ""
+    } else if let Some(after) = line_mark {
+        after
     } else {
-        None
-    };
-    let cleaned = match mark {
-        Some(m) => raw.find(m).map_or(raw.as_str(), |i| &raw[i + m.len()..]),
-        None => raw.as_str(),
+        text_mark
+            .filter(|t| !t.trim().is_empty())
+            .unwrap_or(raw.as_str())
     };
     let t = cleaned.trim();
     if t.is_empty() {
@@ -708,6 +736,15 @@ mod tests {
             )
             .as_deref(),
             Some("You typed: halo bot")
+        );
+    }
+
+    #[test]
+    fn reply_quoting_our_message_without_echo_is_kept() {
+        // Halaman tanpa gelembung pesan kita; balasan mengutip pesannya di ujung.
+        assert_eq!(
+            extract_reply("Judul\nKirim", "Judul\ndapat: halo\nKirim", "halo").as_deref(),
+            Some("dapat: halo")
         );
     }
 
