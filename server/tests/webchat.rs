@@ -317,3 +317,35 @@ async fn iframe_popup_and_fetch_to_private_host_get_zero_requests() {
         }
     }
 }
+
+/// Judul halaman baru muncul 1,5 detik sesudah dimuat (seperti app Gradio/SPA yang memuat UI belakangan).
+const LATE_HEADER_PAGE: &str = r#"<html><body><div id=log></div>
+<textarea id=m></textarea><button id=b>Kirim</button>
+<script>
+setTimeout(function () { var h = document.createElement('h1'); h.textContent = 'Judul yang telat muncul'; document.body.prepend(h); }, 1500);
+document.getElementById('m').addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter') return; e.preventDefault();
+  var v = this.value; this.value = '';
+  setTimeout(function () { var d = document.createElement('div'); d.textContent = 'balasan asli'; document.getElementById('log').appendChild(d); }, 2500);
+});
+</script></body></html>"#;
+
+#[tokio::test]
+async fn text_that_loads_late_is_not_taken_as_reply() {
+    if !have_chrome() {
+        return;
+    }
+    let app = Router::new().route("/", get(|| async { Html(LATE_HEADER_PAGE) }));
+    let base = serve(app).await;
+    let mut c = WebchatConnector::open_with(
+        &base,
+        Duration::from_secs(10),
+        Duration::from_millis(400),
+        true,
+    )
+    .await
+    .unwrap();
+    let r = c.send("halo").await;
+    c.close().await;
+    assert_eq!(r.as_deref(), Some("balasan asli"));
+}
