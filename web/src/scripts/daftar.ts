@@ -1,7 +1,7 @@
 // Halaman /daftar: minta kode bukti kepemilikan, cek, lalu lanjut ke pembayaran QRIS.
 interface Klaim {
   code: string;
-  kind: 'web' | 'telegram';
+  kind: 'web';
   fileUrl?: string | null;
 }
 interface Jawab {
@@ -58,10 +58,7 @@ form?.addEventListener('submit', async (e) => {
     return;
   }
   kode.textContent = data.code;
-  petunjuk.textContent =
-    data.kind === 'telegram'
-      ? 'Tempel kode ini di bio atau deskripsi bot kamu lewat BotFather (/setdescription atau /setabouttext). Kode boleh digabung dengan teks lain.'
-      : `Buat berkas teks berisi kode ini, lalu taruh di ${data.fileUrl ?? "https://situskamu.id/.well-known/cek-agent.txt"} persis di alamat https ini supaya bisa dibuka siapa saja. Alamat lain tidak dihitung.`;
+  petunjuk.textContent = `Buat berkas teks berisi kode ini, lalu taruh di ${data.fileUrl ?? "https://situskamu.id/.well-known/cek-agent.txt"} persis di alamat https ini supaya bisa dibuka siapa saja. Alamat lain tidak dihitung.`;
   langkah.hidden = false;
   kabar('');
 });
