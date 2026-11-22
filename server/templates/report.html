@@ -1,6 +1,6 @@
 <article class="rapor" data-id="{{ id }}">
 <p class="kicker">Rapor Cek Agent</p>
-<h1 class="rapor-judul">{{ display }}</h1>
+<h1 class="rapor-judul">{% for p in display_parts %}{% if !loop.first %}<wbr>{% endif %}{{ p }}{% endfor %}</h1>
 <div class="stempel {{ verdict_class }}" role="img" aria-label="Vonis: {{ verdict_label }}">{{ verdict_label }}</div>
 <p class="ringkas">{{ summary }}</p>
 <p class="meta">Dicek pada {{ date }}</p>
