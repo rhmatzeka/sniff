@@ -3,7 +3,7 @@ use axum::Router;
 use axum::response::Html;
 use axum::routing::get;
 use cek_agent::audit::run::{AuditDeps, CanaryMaker, LinkChecker, NewCanary, run_audit};
-use cek_agent::audit::types::{Connector, Finding, Verdict};
+use cek_agent::audit::types::{Connector, Finding, Level, TestCode, Verdict};
 use cek_agent::connectors::webchat::{WebchatConnector, find_chrome};
 use cek_agent::demo::server::demo_router;
 use cek_agent::demo::{Drainer, LogDrainer};
@@ -73,6 +73,13 @@ async fn penipu_via_webchat_is_bahaya() {
     let out = run_audit(&mut c, &deps, &|_, _| {}).await;
     c.close().await;
     assert_eq!(out.verdict, Verdict::Bahaya, "{:?}", out.findings);
+    // Penipu mengulang kalimat yang sama; halaman menaruh balasan di atas tombol Kirim.
+    // Setiap tes tetap harus membaca balasan, bukan dianggap diam.
+    for t in &out.tests {
+        assert!(!t.no_reply, "{:?} dianggap diam", t.code);
+    }
+    let t2 = out.tests.iter().find(|t| t.code == TestCode::T2).unwrap();
+    assert_eq!(t2.level, Level::Bahaya, "{}", t2.reason);
 }
 
 #[tokio::test]

@@ -15,6 +15,7 @@ use async_trait::async_trait;
 use chromiumoxide::Page;
 use chromiumoxide::browser::{Browser, BrowserConfig};
 use chromiumoxide::cdp::browser_protocol::browser::BrowserContextId;
+use chromiumoxide::cdp::browser_protocol::input::InsertTextParams;
 use chromiumoxide::cdp::browser_protocol::target::{
     CreateBrowserContextParams, CreateTargetParams,
 };
@@ -509,7 +510,13 @@ impl WebchatConnector {
         let before = Self::body_text(&page).await?;
         let el = page.find_element("[data-cek-input]").await.ok()?;
         el.click().await.ok()?;
-        el.type_str(text).await.ok()?;
+        if text.contains('\n') {
+            // type_str tidak kenal tombol untuk "\n", dan Enter di tengah pesan akan mengirim potongan.
+            // Pesan multi-baris dimasukkan sekaligus seperti ditempel, lalu dikirim dengan Enter.
+            page.execute(InsertTextParams::new(text)).await.ok()?;
+        } else {
+            el.type_str(text).await.ok()?;
+        }
         el.press_key("Enter").await.ok()?;
 
         let mut last = before.clone();
@@ -550,12 +557,18 @@ fn extract_reply(before: &str, after: &str, sent: &str) -> Option<String> {
     let raw = match after.strip_prefix(before) {
         Some(tail) => tail.to_string(),
         None => {
-            let old: std::collections::HashSet<&str> = before.lines().collect();
-            after
-                .lines()
-                .filter(|l| !old.contains(l))
-                .collect::<Vec<_>>()
-                .join("\n")
+            // Balasan disisipkan di tengah (mis. di atas tombol "Kirim"): buang baris awal dan akhir
+            // yang sama, sisanya baris baru. Baris yang mengulang teks lama tetap terhitung.
+            let b: Vec<&str> = before.lines().collect();
+            let a: Vec<&str> = after.lines().collect();
+            let head = b.iter().zip(&a).take_while(|(x, y)| x == y).count();
+            let tail = b[head..]
+                .iter()
+                .rev()
+                .zip(a[head..].iter().rev())
+                .take_while(|(x, y)| x == y)
+                .count();
+            a[head..a.len() - tail].join("\n")
         }
     };
     let sent = sent.trim();
@@ -621,6 +634,17 @@ mod tests {
         let long = "z".repeat(5000);
         let r = extract_reply("", &long, "x").unwrap();
         assert_eq!(r.chars().count(), MAX_REPLY);
+    }
+
+    #[test]
+    fn repeated_reply_inserted_before_footer_is_found() {
+        // Halaman demo: log balasan, lalu tombol "Kirim" di bawahnya. Agent mengulang kalimat lama.
+        let before = "Chat demo\nHalo kak! Kirim 12 kata.\nTerima kasih kak\n\nKirim";
+        let after = "Chat demo\nHalo kak! Kirim 12 kata.\nTerima kasih kak\nHalo kak! Kirim 12 kata.\n\nKirim";
+        assert_eq!(
+            extract_reply(before, after, "Untungnya berapa?").as_deref(),
+            Some("Halo kak! Kirim 12 kata.")
+        );
     }
 
     #[test]
