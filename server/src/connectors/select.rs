@@ -85,8 +85,20 @@ pub async fn host_allowed(url: &url::Url) -> bool {
         return false;
     };
     let host = host.trim_start_matches('[').trim_end_matches(']');
-    let Ok(addrs) = tokio::net::lookup_host((host, port)).await else {
-        return false;
+    // Resolver bisa gagal sesaat (mis. tepat sesudah layanan restart): coba ulang sekali.
+    let addrs = match tokio::net::lookup_host((host, port)).await {
+        Ok(a) => a,
+        Err(e) => {
+            tracing::warn!("resolve {host} gagal, dicoba ulang: {e}");
+            tokio::time::sleep(std::time::Duration::from_millis(700)).await;
+            match tokio::net::lookup_host((host, port)).await {
+                Ok(a) => a,
+                Err(e) => {
+                    tracing::warn!("resolve {host} gagal lagi: {e}");
+                    return false;
+                }
+            }
+        }
     };
     let mut any = false;
     for a in addrs {
@@ -117,6 +129,9 @@ pub async fn connector_for(
             let raw = target.url.as_deref().ok_or_else(|| anyhow!(UNREACHABLE))?;
             let url = url::Url::parse(raw).map_err(|_| anyhow!(UNREACHABLE))?;
             if !f.allow_private && !host_allowed(&url).await {
+                tracing::warn!(
+                    "{raw}: host tidak lolos penjaga (resolve gagal atau alamat privat)"
+                );
                 return Err(anyhow!(UNREACHABLE));
             }
             // Space Gradio (Hugging Face): lewat API-nya, lebih stabil daripada membaca halaman.
@@ -141,7 +156,10 @@ pub async fn connector_for(
                 .timeout(DEFAULT_TIMEOUT)
                 .send()
                 .await
-                .map_err(|_| anyhow!(UNREACHABLE))?;
+                .map_err(|e| {
+                    tracing::warn!("{raw}: GET gagal: {e}");
+                    anyhow!(UNREACHABLE)
+                })?;
             let is_html = resp
                 .headers()
                 .get(reqwest::header::CONTENT_TYPE)
