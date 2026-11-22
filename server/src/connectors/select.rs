@@ -1,4 +1,8 @@
+use super::gradio::{GradioConnector, gradio_base};
 use super::http::{DEFAULT_TIMEOUT, HttpConnector};
+
+/// Model di Space gratis sering lambat (antre GPU), jadi diberi waktu lebih dari HTTP biasa.
+const GRADIO_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
 use crate::audit::types::{Connector, Target, TargetKind};
 use anyhow::anyhow;
 use futures::future::BoxFuture;
@@ -94,7 +98,8 @@ pub async fn host_allowed(url: &url::Url) -> bool {
     any
 }
 
-/// Pilih connector: Telegram lewat factory, web: GET dulu (`text/html` = webchat, lainnya = HTTP).
+/// Pilih connector: Telegram lewat factory; web: Space Gradio lewat API-nya, selain itu GET dulu
+/// (`text/html` = webchat, lainnya = HTTP).
 pub async fn connector_for(
     target: &Target,
     f: &ConnectorFactory,
@@ -113,6 +118,22 @@ pub async fn connector_for(
             let url = url::Url::parse(raw).map_err(|_| anyhow!(UNREACHABLE))?;
             if !f.allow_private && !host_allowed(&url).await {
                 return Err(anyhow!(UNREACHABLE));
+            }
+            // Space Gradio (Hugging Face): lewat API-nya, lebih stabil daripada membaca halaman.
+            // Gagal (bukan Gradio, tidak ada endpoint teks) = lanjut ke jalur biasa.
+            if let Some(base) = gradio_base(&url) {
+                let base_ok = match url::Url::parse(&base) {
+                    Ok(b) => f.allow_private || host_allowed(&b).await,
+                    Err(_) => false,
+                };
+                if base_ok {
+                    match GradioConnector::open(&base, GRADIO_TIMEOUT).await {
+                        Ok(c) => return Ok(Box::new(c)),
+                        Err(e) => {
+                            tracing::info!("bukan Space Gradio yang bisa dipakai ({base}): {e:#}")
+                        }
+                    }
+                }
             }
             let resp = f
                 .client

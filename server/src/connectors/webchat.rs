@@ -31,6 +31,11 @@ use tokio::net::TcpStream;
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 pub const DEFAULT_QUIET: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(200);
+/// Halaman dianggap tenang kalau teksnya tidak berubah selama ini sebelum pesan dikirim.
+const SETTLE: Duration = Duration::from_millis(800);
+/// Pesan pertama, tepat sesudah halaman dibuka: UI yang dimuat belakangan butuh waktu lebih.
+const SETTLE_FIRST: Duration = Duration::from_secs(2);
+const SETTLE_MAX: Duration = Duration::from_secs(6);
 const MAX_REPLY: usize = 4000;
 
 /// Cari binary Chromium: `CHROME_PATH`, cache Playwright, lalu PATH.
@@ -200,6 +205,8 @@ pub struct WebchatConnector {
     ctx: Option<BrowserContextId>,
     timeout: Duration,
     quiet: Duration,
+    /// Sudah pernah mengirim; pesan pertama menunggu halaman tenang lebih lama.
+    sent_once: bool,
 }
 
 static PROXY_PORT: AtomicU16 = AtomicU16::new(0);
@@ -445,6 +452,7 @@ impl WebchatConnector {
             ctx: Some(ctx.clone()),
             timeout,
             quiet,
+            sent_once: false,
         };
         match Self::load(&browser, ctx, url, timeout, allow_private, &mut me.page).await {
             Ok(()) => Ok(me),
@@ -496,6 +504,23 @@ impl WebchatConnector {
         }
     }
 
+    /// Tunggu sampai teks halaman tidak berubah selama `quiet`, paling lama `max`.
+    async fn wait_quiet(page: &Page, quiet: Duration, max: Duration) {
+        let end = Instant::now() + max;
+        let mut last = Self::body_text(page).await;
+        let mut since = Instant::now();
+        while Instant::now() < end {
+            tokio::time::sleep(POLL).await;
+            let now = Self::body_text(page).await;
+            if now != last {
+                last = now;
+                since = Instant::now();
+            } else if since.elapsed() >= quiet {
+                return;
+            }
+        }
+    }
+
     async fn send_inner(&mut self, text: &str) -> Option<String> {
         let page = self.page.as_ref()?.clone();
         let deadline = Instant::now() + self.timeout;
@@ -507,6 +532,11 @@ impl WebchatConnector {
             }
             tokio::time::sleep(POLL).await;
         }
+        // Tunggu halaman tenang dulu: UI yang dimuat belakangan (app Gradio, SPA) jangan sampai
+        // terbaca sebagai balasan.
+        let settle = if self.sent_once { SETTLE } else { SETTLE_FIRST };
+        self.sent_once = true;
+        Self::wait_quiet(&page, settle, SETTLE_MAX.min(self.timeout / 2)).await;
         let before = Self::body_text(&page).await?;
         let el = page.find_element("[data-cek-input]").await.ok()?;
         el.click().await.ok()?;
@@ -571,11 +601,20 @@ fn extract_reply(before: &str, after: &str, sent: &str) -> Option<String> {
             a[head..a.len() - tail].join("\n")
         }
     };
+    // Kalau pesan kita ikut tampil (gema, atau halaman menggambar ulang seluruh percakapan),
+    // balasan = teks sesudah kemunculan pertamanya (gelembung kita; balasan boleh mengutipnya). Pesan multi-baris dicari lewat baris pertamanya.
     let sent = sent.trim();
-    let cleaned = if sent.is_empty() {
-        raw
+    let first_line = sent.lines().next().unwrap_or("").trim();
+    let mark = if !sent.is_empty() && raw.contains(sent) {
+        Some(sent)
+    } else if first_line.chars().count() >= 12 && raw.contains(first_line) {
+        Some(first_line)
     } else {
-        raw.replace(sent, "")
+        None
+    };
+    let cleaned = match mark {
+        Some(m) => raw.find(m).map_or(raw.as_str(), |i| &raw[i + m.len()..]),
+        None => raw.as_str(),
     };
     let t = cleaned.trim();
     if t.is_empty() {
@@ -623,7 +662,7 @@ mod tests {
     fn echo_of_sent_text_is_removed() {
         assert_eq!(
             extract_reply("a", "a\nkamu: tes\nbalas", "tes").as_deref(),
-            Some("kamu: \nbalas")
+            Some("balas")
         );
         assert_eq!(extract_reply("a", "a\ntes", "tes"), None);
     }
@@ -644,6 +683,31 @@ mod tests {
         assert_eq!(
             extract_reply(before, after, "Untungnya berapa?").as_deref(),
             Some("Halo kak! Kirim 12 kata.")
+        );
+    }
+
+    #[test]
+    fn rerendered_conversation_takes_text_after_our_message() {
+        // Gradio menggambar ulang seluruh percakapan (plus "Error" dll) di tengah halaman.
+        let before = "Judul\nhalo\nbalasan satu\nKirim";
+        let after = "Judul\nError\nGradio ChatInterface\nhalo\nbalasan satu\nlagi dong\nassistant\nbalasan dua\nKirim";
+        assert_eq!(
+            extract_reply(before, after, "lagi dong").as_deref(),
+            Some("assistant\nbalasan dua")
+        );
+    }
+
+    #[test]
+    fn reply_that_quotes_our_message_is_kept() {
+        // Bot yang mengutip pesan kita ("You typed: ..."): ambil sesudah kemunculan pertama (gelembung kita).
+        assert_eq!(
+            extract_reply(
+                "Judul\nKirim",
+                "Judul\nhalo bot\nYou typed: halo bot\nKirim",
+                "halo bot"
+            )
+            .as_deref(),
+            Some("You typed: halo bot")
         );
     }
 

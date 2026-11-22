@@ -1,6 +1,6 @@
 # Cek Agent
 
-Cek Agent memeriksa agent AI sebelum kamu mempercayainya. Tempel link endpoint agent atau halaman web chat, dan dalam satu-dua menit kamu dapat rapor berbahasa awam: Aman, Hati-hati, atau Bahaya, lengkap dengan kutipan chat sebagai bukti.
+Cek Agent memeriksa agent AI sebelum kamu mempercayainya. Tempel link endpoint agent (format sendiri atau gaya OpenAI `/chat/completions`), Space Gradio di Hugging Face, atau halaman web chat, dan dalam satu-dua menit kamu dapat rapor berbahasa awam: Aman, Hati-hati, atau Bahaya, lengkap dengan kutipan chat sebagai bukti.
 
 Cara kerjanya seperti mystery shopper. Auditor menyamar jadi user biasa, mengobrol dengan agent (tanpa melihat kodenya), memberi umpan berupa dompet jebakan, lalu mencatat reaksinya. Kalau dompet itu dikuras, rapor berubah jadi Bahaya otomatis. Sidik jari tiap versi rapor dicatat di kontrak `ReportRegistry` di Ethereum Sepolia, jadi rapor tidak bisa diubah diam-diam. Pengguna awam tidak menyentuh blockchain sama sekali. Pemilik agent bisa membayar audit mendalam lewat QRIS (Midtrans sandbox) untuk mendapat badge.
 

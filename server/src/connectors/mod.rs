@@ -1,3 +1,4 @@
+pub mod gradio;
 pub mod http;
 pub mod select;
 pub mod telegram;
