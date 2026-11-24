@@ -117,6 +117,15 @@ let antre = false;
 const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => { antre = false; framePembuka(); framePanel(); frameBab(); }); } };
 
 hidupkanSemua();
+// video tinta (jalan/menengok/potret) hanya diputar saat terlihat
+const video = [...document.querySelectorAll<HTMLVideoElement>('video.putar')];
+if (!reduce) {
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    const v = e.target as HTMLVideoElement;
+    if (e.isIntersecting) v.play().catch(() => {}); else v.pause();
+  }), { rootMargin: '120px 0px' });
+  video.forEach((v) => io.observe(v));
+}
 if (reduce) {
   document.documentElement.classList.add('tenang');
   if (P?.lekat) for (const el of [P.in1, P.in2, P.c1, P.c2]) if (el) el.style.opacity = '1';
