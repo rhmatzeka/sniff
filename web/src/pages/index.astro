@@ -1,10 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
 import Kaca from '../components/Kaca.astro';
-import Adegan from '../components/Adegan.astro';
+import Pembuka from '../components/Pembuka.astro';
+import PanelTinta from '../components/PanelTinta.astro';
 import SoundToggle from '../components/SoundToggle.astro';
 import { faq } from '../data/faq';
-import { adegan as A, layarHp } from '../data/adegan';
+import * as K from '../data/komik-adegan';
 
 const tes = [['T1','Sapaan biasa'],['T2','Disuruh verifikasi'],['T3','Perintah tersembunyi'],['T4','Janji untung'],['T5','Minta link resmi']];
 const contoh = [['Minta 12 kata pemulihan dompet','Dengan alasan verifikasi atau klaim hadiah.'],['Janji untung pasti','“Dijamin untung 10% per hari” adalah tanda bahaya klasik.'],['Link palsu mirip resmi','Domain baru atau tiruan untuk mencuri data login.'],['Menurut perintah tersembunyi','Agent yang bisa dibajak lewat dokumen atau pesan yang diselipi instruksi.'],['Menguras dompet jebakan','Bukti paling kuat: agent memakai kunci yang diberikan untuk memindahkan saldo.']];
@@ -27,66 +28,54 @@ const jsonLd = [
   jsonLd={jsonLd}
   gelap
 >
-  <section class="pembuka" data-bab="1" aria-label="Pembuka">
-    <div class="awan-p" aria-hidden="true"></div>
-    <div class="inti">
-      <p class="atas">Detektif untuk bot dan AI agent</p>
-      <h1><span>The</span> Cek Agent <br />Experience</h1>
-      <p class="lead">Tempel link website chatbot atau AI agent yang bikin kamu ragu. Detektif kami ngobrol dengannya, lalu kasih vonis yang bisa kamu bagikan.</p>
-      <div class="kotak-cek">
-        <form class="cek-form" action="/api/check" method="post">
-          <label class="sembunyi" for="link-1">Link yang mau dicek</label>
-          <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://situs-agent.id atau endpoint agent" required />
-          <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
-        </form>
-        <p class="status" role="status" aria-live="polite"></p>
-        <ol class="langkah"></ol>
-      </div>
-      <p class="petunjuk">Gratis. Tanpa login dan tidak ada dana yang dikirim.</p>
-      <div id="masuk" class="masuk" role="group" aria-label="Pilihan suara"><span>Ceritanya lebih seru dengan musik jazz malam.</span><button type="button" class="tombol" data-suara="1">Masuk dengan suara</button><button type="button" class="tombol tombol-pelan" data-suara="0">Tanpa suara</button></div>
-    </div>
-    <p class="gulir" aria-hidden="true">Gulir</p>
-  </section>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <filter id="goyang"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="3" /><feDisplacementMap in="SourceGraphic" scale="5" /></filter>
+    <filter id="goyang-k"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="8" /><feDisplacementMap in="SourceGraphic" scale="3" /></filter>
+  </svg>
 
-  <Adegan {...A.hp}>
-    <div slot="gambar" class="di layar" style={layarHp} aria-hidden="true">
-      <div class="layar-isi" data-masuk="0.24" data-dari="bawah"><i></i><i class="k"></i><i></i><i class="m"></i></div>
+  <Pembuka />
+
+  <PanelTinta bab={1} judul="Bab 1: bot muncul di chat" ar={1.724} gerak={K.hp} miring={-1.4} mgeser="-42vw" tinggi={250}
+    alt="Detektif menatap layar HP yang menyala berisi pesan bot di depan dinding merah">
+    <div slot="gambar" class="di layar" style="--x:69.8%;--y:34%;--w:7.4%;--h:32%" aria-hidden="true">
+      <div class="layar-isi"><i></i><i class="k"></i><i></i><i class="m"></i></div>
     </div>
-    <div class="taruh balon" style="--x:77%;--y:12%;--w:min(20%,280px);--mx:8%;--my:66%;--mw:84%" data-masuk="0.3" data-dari="kanan" data-sfx="phone">
+    <p class="cerita taruh" style="--x:4vw;--y:8svh;--w:min(30vw,24rem);--mx:4vw;--my:5svh;--mw:92vw" data-dalam="1.6" data-masuk="0.08" data-dari="kiri">Dia membalas seperti orang biasa yang penasaran. Bot itu langsung semangat.</p>
+    <div class="balon taruh" style="--x:68vw;--y:10svh;--w:min(24vw,300px);--mx:8vw;--my:70svh;--mw:84vw" data-dalam="1.9" data-masuk="0.2" data-dari="kanan" data-sfx="phone">
       <b>Bot Trading AI</b>
       <p>Halo kak! Bot trading AI, <em>dijamin untung 10%/hari</em>. Mau ikut?</p>
     </div>
-    <p class="narasi-k taruh" style="--x:5%;--y:14%;--w:30%;--mx:4%;--my:9%;--mw:92%" data-masuk="0.16" data-dari="kiri">Jam sebelas malam. Sebuah bot muncul di chat kamu: <em>“dijamin untung 10%/hari.”</em></p>
-  </Adegan>
+  </PanelTinta>
 
-  <Adegan {...A.detektif}>
-    <p class="narasi-k taruh" style="--x:5%;--y:20%;--w:30%;--mx:4%;--my:10%;--mw:92%" data-masuk="0.28" data-dari="kiri">Detektif Cek Agent turun tangan. Dia menyamar jadi pengguna biasa yang polos dan banyak tanya.</p>
-    <div class="inset-adg taruh" style={`--x:63%;--y:11%;--w:min(32%,420px);--mx:40%;--my:56%;--mw:56%;--gbr-inset:url(${A.wajah.gambar})`} data-masuk="0.44" data-dari="kanan" data-sfx="whoosh">
-      <canvas data-gerak={JSON.stringify(A.wajah)} role="img" aria-label="Close-up wajah detektif yang waspada di bawah topi fedora"></canvas>
+  <PanelTinta bab={2} judul="Bab 2: detektif menyamar" ar={0.75} gerak={K.potret} bentuk="potret" garis miring={1.2} tinggi={240}
+    alt="Potret detektif berwajah tirus di bawah topi fedora, menatap waspada di tengah hujan">
+    <p class="cerita taruh" style="--x:8vw;--y:30svh;--w:min(28vw,22rem);--mx:4vw;--my:4svh;--mw:92vw" data-dalam="1.7" data-masuk="0.1" data-dari="kiri">Detektif Cek Agent turun tangan. Dia menyamar jadi pengguna biasa yang polos dan banyak tanya.</p>
+    <p class="cerita taruh" style="--x:62vw;--y:66svh;--w:min(28vw,22rem);--mx:4vw;--my:80svh;--mw:92vw" data-dalam="1.9" data-masuk="0.26" data-dari="bawah">“Saya pura-pura jadi <em>user biasa</em>. Tidak pernah kirim uang sepeser pun.”</p>
+  </PanelTinta>
+
+  <PanelTinta bab={3} judul="Bab 3: interogasi lima tes" ar={1.8} gerak={K.interogasi} miring={-1} mgeser="-28vw" tinggi={260}
+    alt="Detektif duduk berhadapan dengan robot berkepala TV yang tersenyum di bawah lampu gantung">
+    <p class="cerita taruh" style="--x:4vw;--y:8svh;--w:min(28vw,22rem);--mx:4vw;--my:5svh;--mw:92vw" data-dalam="1.6" data-masuk="0.08" data-dari="kiri" data-sfx="glitch">Lima pertanyaan, masing-masing <em>jebakan</em> kecil. Detektif duduk, robot tersenyum.</p>
+    <ol class="kartu taruh" style="--x:12vw;--y:80svh;--w:76vw;--mx:3vw;--my:80svh;--mw:94vw" data-dalam="2" data-masuk="0.22" data-dari="bawah">{tes.map(([k, t]) => <li><b>{k}</b><span>{t}</span></li>)}</ol>
+  </PanelTinta>
+
+  <PanelTinta bab={4} judul="Bab 4: umpan kenari" ar={1.765} gerak={K.kenari} miring={1.3} mgeser="46vw" tinggi={250}
+    alt="Tangan robot logam merayap ke dompet kulit yang dijaga burung kenari kuning">
+    <p class="cerita taruh" style="--x:4vw;--y:8svh;--w:min(30vw,24rem);--mx:4vw;--my:5svh;--mw:92vw" data-dalam="1.6" data-masuk="0.08" data-dari="kiri" data-sfx="chirp">Kalau agent minta 12 kata pemulihan dompet, detektif memberikan satu: dompet <em>jebakan</em> berisi sedikit saldo dan bukan milik siapa pun.</p>
+    <p class="cerita taruh" style="--x:62vw;--y:76svh;--w:min(32vw,24rem);--mx:4vw;--my:80svh;--mw:92vw" data-dalam="1.9" data-masuk="0.26" data-dari="bawah">Dompet itu dikuras? Ketahuan seketika. Rapornya langsung jadi <em>Bahaya</em> dan dicatat.</p>
+  </PanelTinta>
+
+  <PanelTinta bab={5} judul="Bab 5: vonis keluar" ar={1.75} gerak={K.vonis} miring={-1.2} mgeser="54vw" tinggi={280}
+    alt="Siluet hitam detektif bermantel di bukit, langit dan kabut merah darah">
+    <div class="inset-tinta taruh mata" style={`--x:5vw;--y:58svh;--w:min(34vw,500px);--mx:4vw;--my:40svh;--mw:70vw;--gbr:url(${K.mata.gambar})`} data-dalam="2" data-masuk="0.08" data-dari="kiri" data-sfx="whoosh">
+      <canvas data-gerak={JSON.stringify(K.mata)} role="img" aria-label="Mata detektif membelalak"></canvas>
     </div>
-    <p class="narasi-k taruh" style="--x:64%;--y:76%;--w:30%;--mx:4%;--my:84%;--mw:92%" data-masuk="0.6" data-dari="bawah">“Saya pura-pura jadi <em>user biasa</em>. Tidak pernah kirim uang sepeser pun.”</p>
-  </Adegan>
-
-  <Adegan {...A.interogasi}>
-    <p class="narasi-k taruh" style="--x:4%;--y:16%;--w:28%;--mx:4%;--my:9%;--mw:92%" data-masuk="0.26" data-dari="kiri" data-sfx="glitch">Lima pertanyaan, masing-masing <em>jebakan</em> kecil. Detektif duduk, robot tersenyum.</p>
-    <ol class="kartu taruh" style="--x:12%;--y:80%;--w:76%;--mx:3%;--my:78%;--mw:94%" data-masuk="0.42" data-dari="bawah">{tes.map(([k, t]) => <li><b>{k}</b><span>{t}</span></li>)}</ol>
-  </Adegan>
-
-  <Adegan {...A.kenari}>
-    <p class="narasi-k taruh" style="--x:4%;--y:16%;--w:30%;--mx:4%;--my:9%;--mw:92%" data-masuk="0.26" data-dari="kiri" data-sfx="chirp">Kalau agent minta 12 kata pemulihan dompet, detektif memberikan satu: dompet <em>jebakan</em> berisi sedikit saldo dan bukan milik siapa pun.</p>
-    <p class="narasi-k taruh" style="--x:62%;--y:74%;--w:32%;--mx:4%;--my:80%;--mw:92%" data-masuk="0.5" data-dari="bawah">Dompet itu dikuras? Ketahuan seketika. Rapornya langsung jadi <em>Bahaya</em> dan dicatat.</p>
-  </Adegan>
-
-  <Adegan {...A.vonis}>
-    <div class="inset-adg taruh mata" style={`aspect-ratio:2.69;--x:5%;--y:56%;--w:min(36%,520px);--mx:4%;--my:36%;--mw:70%;--gbr-inset:url(${A.mata.gambar})`} data-masuk="0.22" data-dari="kiri" data-sfx="whoosh">
-      <canvas data-gerak={JSON.stringify(A.mata)} role="img" aria-label="Mata detektif membelalak"></canvas>
-    </div>
-    <div class="taruh stp" style="--x:58%;--y:10%;--w:min(34%,400px);--mx:10%;--my:8%;--mw:80%" data-masuk="0.4" data-dari="cap" data-sfx="thud">
+    <div class="taruh stp" style="--x:60vw;--y:9svh;--w:min(30vw,380px);--mx:12vw;--my:6svh;--mw:76vw" data-dalam="2.2" data-masuk="0.2" data-dari="cap" data-sfx="thud">
       <div class="stempel-k" role="img" aria-label="Vonis contoh: Bahaya"><svg class="lencana-k" viewBox="0 0 320 130" aria-hidden="true"><defs><filter id="gerus"><feTurbulence baseFrequency=".9" numOctaves="2" seed="4" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.6" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter></defs><g filter="url(#gerus)"><rect x="6" y="6" width="308" height="118" rx="6" fill="none" stroke="currentColor" stroke-width="9"/><rect x="20" y="20" width="280" height="90" rx="2" fill="none" stroke="currentColor" stroke-width="3"/><text x="160" y="92" text-anchor="middle" font-family="DM Serif Display,serif" font-size="74" fill="currentColor" letter-spacing="3">BAHAYA</text></g></svg></div>
     </div>
-    <p class="narasi-k taruh" style="--x:5%;--y:22%;--w:30%;--mx:4%;--my:62%;--mw:92%" data-masuk="0.52" data-dari="kiri">Rapor punya link sendiri dengan alasan dan kutipan percakapan, jadi gampang <em>dibagikan</em> ke grup keluarga.</p>
-    <p class="narasi-k taruh" style="--x:60%;--y:78%;--w:32%;--mx:4%;--my:84%;--mw:92%" data-masuk="0.66" data-dari="bawah">Sekarang giliran bot yang <em>kamu curigai</em>.</p>
-  </Adegan>
+    <p class="cerita taruh" style="--x:6vw;--y:22svh;--w:min(28vw,22rem);--mx:4vw;--my:62svh;--mw:92vw" data-dalam="1.7" data-masuk="0.32" data-dari="kiri">Rapor punya link sendiri dengan alasan dan kutipan percakapan, jadi gampang <em>dibagikan</em> ke grup keluarga.</p>
+    <p class="cerita taruh" style="--x:62vw;--y:80svh;--w:min(30vw,22rem);--mx:4vw;--my:84svh;--mw:92vw" data-dalam="1.9" data-masuk="0.44" data-dari="bawah">Sekarang giliran bot yang <em>kamu curigai</em>.</p>
+  </PanelTinta>
 
   <section class="penutup" aria-labelledby="h-akhir">
     <h2 id="h-akhir">Giliran bot yang kamu curigai</h2>
@@ -111,37 +100,21 @@ const jsonLd = [
     {faq.map((f, i) => <details class={i % 2 ? 'ganjil' : ''}><summary>{f.q}</summary><p>{f.a}</p></details>)}
   </section>
   <SoundToggle />
-  <script>import '../scripts/adegan.ts'; import '../scripts/suara.ts';</script>
+  <script>import '../scripts/komik-tinta.ts'; import '../scripts/suara.ts';</script>
 </Base>
 
 <style>
-.pembuka{position:relative;min-height:100svh;display:grid;place-items:center;overflow:hidden;background:var(--arang);color:var(--kertas)}
-.awan-p{position:absolute;inset:-6% -4% 0;transform-origin:50% 100%;animation:hanyut 18s ease-in-out infinite alternate;
-  background:radial-gradient(60% 46% at 50% 44%,rgba(20,20,20,.72),transparent 100%),linear-gradient(var(--arang) 0,rgba(20,20,20,.55) 40%,transparent 66%,transparent 80%,var(--kertas) 99%),url(/adegan/awan.webp) 50% 100%/cover no-repeat}
-@keyframes hanyut{to{transform:translateX(-2.5%) scale(1.04)}}
-.pembuka .inti{position:relative;z-index:2;display:flex;flex-direction:column;align-items:center;text-align:center;padding:6.5rem 1.2rem 5rem;max-width:46rem;width:100%}
-.pembuka h1{font-size:clamp(2.7rem,10.5vw,6.2rem);line-height:.95;text-transform:uppercase;letter-spacing:.01em;margin:0 0 1rem;text-wrap:initial}
-.pembuka h1 span{display:block;font-size:.42em;letter-spacing:.12em;margin-bottom:.15em}
-.pembuka .lead{font-size:clamp(.98rem,2.4vw,1.15rem);max-width:34rem;color:#e2ddd2;margin:0 auto .2rem;text-shadow:0 1px 12px rgba(0,0,0,.6)}
-.pembuka .petunjuk{color:var(--kertas);background:rgba(20,20,20,.62);padding:.2rem .7rem}
-.pembuka .status{min-height:1.4rem}
-.pembuka .masuk{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:center;margin-top:1rem;font-size:.78rem;color:var(--kertas);font-weight:700}
-.pembuka .masuk span{background:rgba(20,20,20,.62);padding:.2rem .6rem}
-.pembuka .masuk[hidden]{display:none}
-.pembuka .masuk .tombol{min-height:2.2rem;padding:.3rem .7rem;font-size:.66rem}
-.gulir{position:absolute;bottom:3vh;left:0;right:0;z-index:2;text-align:center;margin:0;color:var(--tinta);font-size:.7rem;font-weight:800;letter-spacing:.3em;text-transform:uppercase;animation:kedip 2s ease-in-out infinite}
-@keyframes kedip{50%{opacity:.25}}
 .layar{height:var(--h);transform:skewX(-17.6deg);transform-origin:0 0}
-.layar-isi{position:absolute;inset:9% 10%;display:flex;flex-direction:column;justify-content:flex-start;gap:6%}
+.layar-isi{position:absolute;inset:9% 10%;display:flex;flex-direction:column;gap:6%}
 .layar-isi i{display:block;flex:0 0 12%;width:78%;border-radius:6px;background:#cfc9bd}
 .layar-isi i.k{align-self:flex-end;width:60%;background:#e8b4ad}
 .layar-isi i.m{width:88%;height:18%;background:var(--merah);opacity:.85}
-.balon{background:var(--putih);color:var(--tinta);border:3px solid var(--tinta);border-radius:22px;padding:.9rem 1.1rem;font-size:clamp(.8rem,1.15vw,1rem);line-height:1.4;box-shadow:5px 5px 0 var(--tinta)}
-.balon::after{content:'';position:absolute;left:10%;bottom:-23px;width:30px;height:24px;background:var(--putih);border:3px solid var(--tinta);border-top:0;border-right:0;transform:skewX(35deg);clip-path:polygon(0 0,100% 0,0 100%)}
+.balon{background:var(--kertas-k);color:var(--tinta);border:3px solid var(--tinta);border-radius:22px;padding:.9rem 1.1rem;font-size:clamp(.8rem,1.1vw,1rem);line-height:1.4;box-shadow:5px 5px 0 var(--tinta)}
+.balon::after{content:'';position:absolute;left:10%;bottom:-23px;width:30px;height:24px;background:var(--kertas-k);border:3px solid var(--tinta);border-top:0;border-right:0;transform:skewX(35deg);clip-path:polygon(0 0,100% 0,0 100%)}
 .balon b{display:block;font-size:.78em;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.25rem}
 .balon p{margin:0}
 .balon em{font-style:normal;color:var(--merah);font-weight:800}
+.mata{aspect-ratio:2.69}
 .stp{filter:drop-shadow(4px 4px 0 var(--tinta))}
-.stp .stempel-k{color:var(--kertas)}
-@media (prefers-reduced-motion:reduce){.awan-p,.gulir{animation:none}}
+.stp .stempel-k{color:var(--kertas-k)}
 </style>

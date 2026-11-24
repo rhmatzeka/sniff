@@ -1,0 +1,133 @@
+// Mesin gulir + parallax pointer untuk beranda komik tinta.
+//   .pmb  : pembuka — bingkai menyusut, judul naik, awan naik, tokoh muncul dari bawah, panel kecil masuk
+//   .pt   : panel komik — panel naik masuk sambil miring, isi ditarik mundur, [data-masuk] meluncur
+//   [data-dalam] : bergeser mengikuti pointer, makin besar makin dekat ke penonton (properti CSS `translate`,
+//                  jadi tidak bentrok dengan `transform` milik animasi gulir)
+// Event cek:scene (data-bab) untuk musik dan cek:sfx untuk elemen ber-data-sfx.
+import { hidupkanSemua } from './gerak';
+
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const klem = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
+const seg = (p: number, a: number, b: number): number => klem((p - a) / (b - a));
+const ease = (t: number): number => 1 - Math.pow(1 - t, 3);
+const $ = <T extends Element>(r: ParentNode, s: string): T | null => r.querySelector<T>(s);
+
+// ---------- pembuka ----------
+const pmb = $<HTMLElement>(document, '.pmb');
+const P = pmb && {
+  lekat: $<HTMLElement>(pmb, '.pmb-lekat'), judul: $<HTMLElement>(pmb, '.pmb-judul'),
+  awanD: $<SVGElement>(pmb, '.pmb-awan.depan'), awanB: $<SVGElement>(pmb, '.pmb-awan.belakang'),
+  tanah: $<SVGElement>(pmb, '.pmb-tanah'), tokoh: $<HTMLElement>(pmb, '.pmb-tokoh'), isi: $<HTMLElement>(pmb, '.pmb-isi'),
+  in1: $<HTMLElement>(pmb, '.pmb-in1'), in2: $<HTMLElement>(pmb, '.pmb-in2'), c1: $<HTMLElement>(pmb, '.pmb-c1'), c2: $<HTMLElement>(pmb, '.pmb-c2'),
+};
+const bunyi = new Set<string>();
+function sfxSekali(kunci: string, nama: string, k: number): void {
+  if (k > 0.9 && !bunyi.has(kunci)) { bunyi.add(kunci); dispatchEvent(new CustomEvent('cek:sfx', { detail: nama })); }
+  if (k < 0.1) bunyi.delete(kunci);
+}
+function masuk(el: HTMLElement | null | undefined, k: number, dx: number, dy: number, rot = 0): void {
+  if (!el) return;
+  el.style.opacity = String(k);
+  el.style.transform = `translate(${dx * (1 - k)}px, ${dy * (1 - k)}px) rotate(${rot * (1 - k)}deg)`;
+}
+function framePembuka(): void {
+  if (!pmb || !P?.lekat) return;
+  const r = pmb.getBoundingClientRect();
+  if (r.bottom < 0 || r.top > innerHeight) return;
+  const p = klem(-r.top / Math.max(1, r.height - innerHeight));
+  const hp = innerWidth < 700;
+  // 1) layar penuh menyusut jadi panel berbingkai di atas kertas
+  const b = ease(seg(p, 0.02, 0.16));
+  const sisi = (hp ? 3 : 6.5) * b, atas = (hp ? 9 : 10) * b, bawah = (hp ? 3 : 5) * b;
+  P.lekat.style.setProperty('--t', `${atas}svh`); P.lekat.style.setProperty('--b', `${bawah}svh`);
+  P.lekat.style.setProperty('--l', `${sisi}vw`); P.lekat.style.setProperty('--r', `${sisi}vw`);
+  P.lekat.style.setProperty('--tepi', String(b));
+  // 2) judul + form naik dan memudar
+  const j = ease(seg(p, 0.03, 0.2));
+  if (P.judul) { P.judul.style.transform = `translateY(${-38 * j}svh)`; P.judul.style.opacity = String(1 - j); P.judul.style.visibility = j > 0.98 ? 'hidden' : 'visible'; }
+  // 3) awan naik dari bawah memenuhi separuh panel
+  const a = ease(seg(p, 0.04, 0.34));
+  if (P.awanD) P.awanD.style.transform = `translateY(${(1 - a) * 62}%) scale(${1 + a * 0.08})`;
+  if (P.awanB) P.awanB.style.transform = `translateY(${(1 - a) * 56 + 2}%) scale(${1 + a * 0.05})`;
+  if (P.tanah) P.tanah.style.opacity = String(ease(seg(p, 0.3, 0.42)));
+  // 4) detektif muncul dari bawah panel, lalu kamera mendorong pelan
+  const t = ease(seg(p, 0.28, 0.55));
+  if (P.tokoh) P.tokoh.style.transform = `translateY(${(1 - t) * 105}%)`;
+  if (P.isi) P.isi.style.transform = `scale(${1 + 0.06 * ease(seg(p, 0.55, 1))})`;
+  // 5) panel kecil dan kotak cerita
+  const k1 = ease(seg(p, 0.5, 0.6)), k2 = ease(seg(p, 0.58, 0.68)), k3 = ease(seg(p, 0.66, 0.76)), k4 = ease(seg(p, 0.74, 0.84));
+  masuk(P.in1, k1, -40, innerHeight * 0.5, -3); sfxSekali('in1', 'whoosh', k1);
+  masuk(P.c1, k2, -60, 0);
+  masuk(P.in2, k3, 80, -30, 3); sfxSekali('in2', 'phone', k3);
+  masuk(P.c2, k4, 0, 40);
+}
+
+// ---------- panel komik ----------
+interface Pt { el: HTMLElement; panel: HTMLElement | null; lensa: HTMLElement | null; miring: number; m: { el: HTMLElement; a: number; dari: string; sfx: string }[] }
+const panel: Pt[] = [...document.querySelectorAll<HTMLElement>('.pt')].map((el) => ({
+  el, panel: $<HTMLElement>(el, '.pt-panel'), lensa: $<HTMLElement>(el, '.pt-lensa'), miring: Number(el.dataset['miring'] ?? -1.2),
+  m: [...el.querySelectorAll<HTMLElement>('[data-masuk]')].map((x) => ({ el: x, a: Number(x.dataset['masuk']), dari: x.dataset['dari'] ?? 'bawah', sfx: x.dataset['sfx'] ?? '' })),
+}));
+const arah: Record<string, [number, number, number]> = { kiri: [-70, 0, -2], kanan: [80, -16, 3], atas: [0, -50, 0], bawah: [0, 50, 0] };
+function framePanel(): void {
+  panel.forEach((a, i) => {
+    const r = a.el.getBoundingClientRect();
+    if (r.bottom < -innerHeight || r.top > innerHeight * 1.5) return;
+    const p = klem(-r.top / Math.max(1, r.height - innerHeight));
+    // masuk mulai sebelum panggung menempel: pakai jarak dari bawah layar
+    const datang = klem(1 - r.top / innerHeight);
+    const k = ease(seg(datang, 0.15, 1));
+    if (a.panel) {
+      a.panel.style.opacity = String(klem(k * 1.4));
+      a.panel.style.transform = `translateY(${(1 - k) * 30}svh) rotate(${a.miring * (1 - k) * 2 + a.miring * 0.25}deg) scale(${0.94 + 0.06 * k})`;
+    }
+    if (a.lensa) a.lensa.style.transform = `scale(${1.14 - 0.12 * ease(p)}) translateY(${(0.5 - p) * 3}%)`;
+    a.m.forEach((m, j) => {
+      const km = ease(seg(p, m.a, m.a + 0.12));
+      if (m.dari === 'cap') { m.el.style.opacity = String(km); m.el.style.transform = `scale(${1 + 1.4 * (1 - km)}) rotate(${-8 + 4 * (1 - km)}deg)`; }
+      else { const [dx, dy, rot] = arah[m.dari] ?? [0, 50, 0]; masuk(m.el, km, dx, dy, rot); }
+      if (m.sfx) sfxSekali(`p${i}-${j}`, m.sfx, km);
+    });
+  });
+}
+
+// ---------- bab untuk musik ----------
+const bab = [...document.querySelectorAll<HTMLElement>('[data-bab]')];
+let babAktif = 0;
+function frameBab(): void {
+  let terbanyak = 0, baru = babAktif;
+  for (const el of bab) {
+    const r = el.getBoundingClientRect();
+    const tampak = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+    if (tampak > terbanyak) { terbanyak = tampak; baru = Number(el.dataset['bab']); }
+  }
+  if (baru !== babAktif) { babAktif = baru; dispatchEvent(new CustomEvent('cek:scene', { detail: babAktif })); }
+}
+
+// ---------- parallax pointer ----------
+const lapis = [...document.querySelectorAll<HTMLElement>('[data-dalam]')].map((el) => ({ el, d: Number(el.dataset['dalam']) }));
+let tx = 0, ty = 0, x = 0, y = 0, jalanPtr = false;
+function framePointer(): void {
+  x += (tx - x) * 0.07; y += (ty - y) * 0.07;
+  for (const l of lapis) l.el.style.translate = `${(-x * l.d * 34).toFixed(2)}px ${(-y * l.d * 22).toFixed(2)}px`;
+  if (Math.abs(tx - x) + Math.abs(ty - y) > 0.001) requestAnimationFrame(framePointer); else jalanPtr = false;
+}
+
+let antre = false;
+const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => { antre = false; framePembuka(); framePanel(); frameBab(); }); } };
+
+hidupkanSemua();
+if (reduce) {
+  document.documentElement.classList.add('tenang');
+  if (P?.lekat) for (const el of [P.in1, P.in2, P.c1, P.c2]) if (el) el.style.opacity = '1';
+} else {
+  addEventListener('scroll', gulir, { passive: true });
+  addEventListener('resize', gulir);
+  gulir();
+  if (matchMedia('(pointer: fine)').matches) {
+    addEventListener('pointermove', (e) => {
+      tx = (e.clientX / innerWidth) * 2 - 1; ty = (e.clientY / innerHeight) * 2 - 1;
+      if (!jalanPtr) { jalanPtr = true; requestAnimationFrame(framePointer); }
+    }, { passive: true });
+  }
+}

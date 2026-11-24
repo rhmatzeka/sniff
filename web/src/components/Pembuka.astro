@@ -1,0 +1,110 @@
+---
+// Pembuka gaya komik tinta: layar judul gelap (sapuan kuas) menyusut jadi panel berbingkai di atas kertas,
+// awan putih naik, detektif muncul dari bawah panel, panel kecil dan kotak cerita masuk. Gulir digerakkan
+// komik-tinta.ts (variabel --p..), parallax pointer lewat data-dalam.
+import Kaca from './Kaca.astro';
+import { sapuan, awan, angin, tanah, bayangan } from '../data/tinta';
+import type { Gerak } from '../scripts/gerak';
+const aw = awan(1600, 700, 5), aw2 = awan(1600, 700, 23, 0.5);
+const tokoh: Gerak = { gambar: '/komik/detektif.webp', efek: [
+  { tipe: 'angin', kotak: [0, 0.3, 0.9, 0.93], kuat: 0.012, laju: 1.5, warna: [0.11, 0.08, 0.2] },
+] };
+const wajah: Gerak = { gambar: '/komik/inset-wajah.webp', efek: [
+  { tipe: 'hujan', kotak: [0, 0, 1, 1], kuat: 0.35, laju: 2.4 },
+  { tipe: 'kedip', kotak: [0.4, 0.4, 0.55, 0.5], laju: 4.2 },
+] };
+const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
+  { tipe: 'kelip', kotak: [0.25, 0.08, 0.72, 0.85], kuat: 0.05, laju: 6 },
+  { tipe: 'hujan', kotak: [0, 0, 1, 1], kuat: 0.25, laju: 2 },
+] };
+---
+<section class="pmb" data-bab="1" aria-label="Pembuka">
+  <div class="pmb-lekat">
+    <div class="pmb-isi">
+      <svg class="pmb-langit" data-dalam="0.25" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="1600" height="900" fill="#272727" /><g class="sapu" set:html={sapuan()} /></svg>
+      <div class="pmb-judul" data-dalam="0.5">
+        <p class="atas">Detektif untuk bot dan AI agent</p>
+        <h1><span>The</span> Cek Agent <br />Experience</h1>
+        <p class="lead">Tempel link website chatbot atau AI agent yang bikin kamu ragu. Detektif kami ngobrol dengannya, lalu kasih vonis yang bisa kamu bagikan.</p>
+        <div class="kotak-cek">
+          <form class="cek-form" action="/api/check" method="post">
+            <label class="sembunyi" for="link-1">Link yang mau dicek</label>
+            <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://situs-agent.id atau endpoint agent" required />
+            <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
+          </form>
+          <p class="status" role="status" aria-live="polite"></p>
+          <ol class="langkah"></ol>
+        </div>
+        <p class="petunjuk">Gratis. Tanpa login dan tidak ada dana yang dikirim.</p>
+        <div id="masuk" class="masuk" role="group" aria-label="Pilihan suara"><span>Ceritanya lebih seru dengan musik jazz malam.</span><button type="button" class="tombol" data-suara="1">Masuk dengan suara</button><button type="button" class="tombol tombol-pelan" data-suara="0">Tanpa suara</button></div>
+      </div>
+      <svg class="pmb-awan belakang" data-dalam="0.45" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d={aw2.badan} fill="#d9d6cd" /></svg>
+      <svg class="pmb-awan depan" data-dalam="0.7" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d={aw.badan} fill="#efede6" /><path class="bintik" d={aw.bintik} fill="#efede6" /></svg>
+      <svg class="pmb-tanah" data-dalam="0.8" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true" set:html={tanah() + angin()}></svg>
+      <div class="pmb-lapis" data-dalam="1.05"><div class="pmb-tokoh">
+        <svg class="bayang" viewBox="0 0 400 60" aria-hidden="true" set:html={bayangan()}></svg>
+        <canvas data-gerak={JSON.stringify(tokoh)} role="img" aria-label="Detektif bermantel coklat dan topi fedora berjalan menembus kabut"></canvas>
+      </div></div>
+    </div>
+    <div class="pmb-tepi" aria-hidden="true"></div>
+    <div class="inset-tinta pmb-in1" data-dalam="1.7"><canvas style={`--gbr:url(${wajah.gambar})`} data-gerak={JSON.stringify(wajah)} role="img" aria-label="Close-up wajah detektif yang waspada di bawah hujan"></canvas></div>
+    <p class="cerita pmb-c1" data-dalam="1.9">Di tengah kabut malam, seorang detektif berjalan sendirian.<br />Tugasnya membongkar bot penipu sebelum kamu kena.</p>
+    <div class="inset-tinta pmb-in2" data-dalam="1.5"><canvas style={`--gbr:url(${hp.gambar})`} data-gerak={JSON.stringify(hp)} role="img" aria-label="Tangan memegang HP yang layarnya menyala"></canvas></div>
+    <p class="cerita pmb-c2" data-dalam="1.8">Jam sebelas malam. Sebuah bot muncul di chat kamu: <em>“dijamin untung 10%/hari.”</em></p>
+  </div>
+</section>
+
+<style is:global>
+.pmb{position:relative;height:460svh;background:var(--kertas-k)}
+.pmb-lekat{position:sticky;top:0;height:100svh;overflow:hidden;--t:0px;--r:0px;--b:0px;--l:0px}
+/* isi panel dipotong oleh bingkai yang menyusut (--t/--r/--b/--l diisi saat gulir) */
+.pmb-isi{position:absolute;inset:0;clip-path:inset(var(--t) var(--r) var(--b) var(--l));background:#272727}
+.pmb-tepi{position:absolute;top:var(--t);right:var(--r);bottom:var(--b);left:var(--l);border:calc(3px * var(--tepi,0)) solid var(--tinta);filter:url(#goyang);pointer-events:none;z-index:3}
+.pmb-langit{position:absolute;inset:-4%;width:108%;height:108%}
+.pmb-langit .sapu{animation:sapu 26s ease-in-out infinite alternate}
+@keyframes sapu{to{transform:translateX(-60px)}}
+.pmb-judul{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5.5rem 1.2rem 9rem;color:var(--kertas)}
+.pmb-judul h1{font-size:clamp(2.7rem,10.5vw,7rem);line-height:.92;text-transform:uppercase;letter-spacing:.01em;margin:0 0 1rem;text-wrap:initial}
+.pmb-judul h1 span{display:block;font-size:.4em;letter-spacing:.12em;margin-bottom:.1em}
+.pmb-judul .lead{font-size:clamp(.98rem,2.2vw,1.12rem);max-width:34rem;color:#dcd7cc;margin:0 auto .3rem}
+.pmb-judul .kotak-cek{max-width:40rem}
+.pmb-judul .petunjuk{color:#b9b4a9}
+.pmb-judul .status{min-height:1.4rem}
+.pmb-judul .masuk{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:center;margin-top:.8rem;font-size:.78rem;color:#cfc9bd}
+.pmb-judul .masuk[hidden]{display:none}
+.pmb-judul .masuk .tombol{min-height:2.2rem;padding:.3rem .7rem;font-size:.66rem}
+.pmb-awan{position:absolute;left:-6%;width:112%;bottom:0;height:70%;z-index:1;pointer-events:none;overflow:visible}
+.pmb-awan.belakang path{animation:didih 9s ease-in-out infinite alternate}
+.pmb-awan.depan path{animation:didih 7s ease-in-out infinite alternate-reverse}
+.pmb-awan .bintik{animation:bintik 5s ease-in-out infinite alternate}
+@keyframes didih{to{transform:translate(-18px,6px) scale(1.012)}}
+@keyframes bintik{to{transform:translate(10px,-14px)}}
+.pmb-tanah{position:absolute;inset:auto 0 0 0;width:100%;height:100%;z-index:1;opacity:0;pointer-events:none}
+.pmb-lapis{position:absolute;inset:0;z-index:2;pointer-events:none}
+.pmb-tokoh{position:absolute;left:0;right:0;margin-inline:auto;bottom:6%;height:72%;aspect-ratio:760/1399;transform-origin:50% 100%}
+.pmb-tokoh canvas{width:100%;height:100%;display:block;animation:napas 5s ease-in-out infinite;transform-origin:50% 100%}
+.pmb-tokoh canvas.diam{background:url(/komik/detektif.webp) 50% 50%/contain no-repeat}
+.pmb-tokoh .bayang{position:absolute;left:-20%;width:140%;bottom:-3%;height:9%;opacity:.85}
+@keyframes napas{50%{transform:rotate(.6deg) scaleY(1.006)}}
+.inset-tinta{position:absolute;z-index:5;background:var(--tinta)}
+.inset-tinta::after,.cerita::after{content:'';position:absolute;inset:0;border:3px solid var(--tinta);filter:url(#goyang-k);pointer-events:none}
+.cerita::after{border-width:2px}
+.inset-tinta canvas{width:100%;height:100%;display:block;object-fit:cover}
+.inset-tinta canvas.diam{background:var(--gbr) 50% 50%/cover no-repeat}
+.pmb-in1{left:3vw;top:20%;width:min(24vw,360px);aspect-ratio:4/3;opacity:0}
+.pmb-in2{right:3vw;top:40%;width:min(24vw,360px);aspect-ratio:4/3;opacity:0}
+.cerita{position:absolute;z-index:6;margin:0;background:var(--kertas-k);color:var(--tinta);padding:.9rem 1.2rem;font-size:clamp(.64rem,.95vw,.82rem);font-weight:700;letter-spacing:.04em;line-height:1.75;text-transform:uppercase;max-width:min(30vw,26rem);opacity:0}
+.cerita em{font-style:normal;color:var(--merah)}
+.pmb-c1{left:9vw;top:calc(20% + min(18vw,270px) + 4vh)}
+.pmb-c2{right:8vw;bottom:9%}
+@media (max-width:700px){
+  .pmb-tokoh{height:56%;bottom:7%}
+  .pmb-in1{left:4vw;top:12%;width:42vw}
+  .pmb-in2{right:4vw;top:12%;width:42vw}
+  .cerita{max-width:none;font-size:.62rem;padding:.55rem .75rem;line-height:1.6}
+  .pmb-c1{left:4vw;right:4vw;top:auto;bottom:calc(4% + 5.6rem)}
+  .pmb-c2{left:4vw;right:4vw;top:auto;bottom:4%}
+  .pmb-judul .petunjuk,.pmb-judul .masuk span{background:rgba(22,21,20,.72);padding:.15rem .5rem}
+}
+@media (prefers-reduced-motion:reduce){.pmb-langit .sapu,.pmb-awan path,.pmb-tokoh canvas{animation:none}}
+</style>
