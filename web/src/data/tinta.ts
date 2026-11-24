@@ -96,3 +96,32 @@ export function bayangan(w = 400, h = 60, benih = 17): string {
   }
   return out;
 }
+
+/** Lantai berjalan: goresan putus-putus mendatar, makin tebal/panjang ke bawah (perspektif).
+ *  Pola berulang tiap w px dan digambar dua kali (viewBox 2w) supaya bisa digeser -50% tanpa sambungan. */
+export function lantai(w = 1600, h = 400, baris = 9, benih = 21, dari = 0, sampai = 1): string {
+  S = benih;
+  let out = '';
+  for (let r = 0; r < baris; r++) {
+    const t = dari + (sampai - dari) * (r / Math.max(1, baris - 1));
+    const y = h * Math.pow(t, 1.5), k = 0.25 + t;
+    const n = 4 + Math.floor(acak() * 4);
+    for (let i = 0; i < n; i++) {
+      const x = acak() * w, pj = (30 + acak() * 140) * k, tb = (1 + acak() * 1.6) * k * 1.4;
+      for (const g of [0, w]) out += `<path d="M${f(x + g)} ${f(y)}h${f(pj)}" stroke="#161616" stroke-width="${f(tb)}" stroke-linecap="round"/>`;
+    }
+  }
+  return out;
+}
+
+/** Garis angin berulang (viewBox 2w x h) untuk dialirkan terus ke kiri. */
+export function anginJalan(w = 1600, h = 600, n = 14, benih = 31): string {
+  S = benih;
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const y = acak() * h, x = acak() * w, pj = 140 + acak() * 360, l = (acak() - 0.5) * 36;
+    const tb = 1.1 + acak() * 1.8;
+    for (const g of [0, w]) out += `<path d="M${f(x + g)} ${f(y)}q${f(pj / 2)} ${f(l)} ${f(pj)} ${f(l * 0.3)}" stroke="#161616" stroke-width="${f(tb)}" fill="none" stroke-linecap="round"/>`;
+  }
+  return out;
+}
