@@ -1,4 +1,4 @@
-// Membuat public/fonts/dmserif-display.woff2 dari TTF DM Serif Display (OFL):
+// Membuat public/fonts/dmserif-display.v2.woff2 dari TTF DM Serif Display (OFL):
 // membuang tabel yang tidak dipakai (GPOS, GSUB, kern, dll) lalu membungkus WOFF2 (tanpa transform glyf).
 // Pakai: node scripts/mkfont.mjs /path/DMSerifDisplay-Regular.ttf
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -42,5 +42,5 @@ head.writeUInt32BE(comp.length, 20);
 head.writeUInt16BE(1, 24);
 let out = Buffer.concat([head, d, comp]);
 out = Buffer.concat([out, Buffer.alloc((4 - (out.length % 4)) % 4)]);
-writeFileSync(new URL('../public/fonts/dmserif-display.woff2', import.meta.url), out);
+writeFileSync(new URL('../public/fonts/dmserif-display.v2.woff2', import.meta.url), out);
 console.log(out.length, 'byte');
