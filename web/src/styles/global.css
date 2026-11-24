@@ -1,4 +1,4 @@
-@font-face{font-family:"DM Serif Display";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/dmserif-display.woff2) format("woff2")}
+@font-face{font-family:"DM Serif Display";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/dmserif-display.v2.woff2) format("woff2")}
 :root{
   --kertas:#EFEDE8;--kertas-2:#E4E1DA;--putih:#FBFAF7;--tinta:#141414;--ochre:#A68A5B;--merah:#9E1B1B;--arang:#1F1F1F;
   --hijau:#2F5D44;--abu:#55524C;--kuning:#A68A5B;--darah:#7A1414;

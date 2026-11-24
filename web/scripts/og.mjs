@@ -6,7 +6,7 @@ import sharp from 'sharp';
 
 const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
-const font = 'data:font/woff2;base64,' + readFileSync(new URL('../public/fonts/dmserif-display.woff2', import.meta.url)).toString('base64');
+const font = 'data:font/woff2;base64,' + readFileSync(new URL('../public/fonts/dmserif-display.v2.woff2', import.meta.url)).toString('base64');
 const out = new URL('../public/og/', import.meta.url).pathname;
 mkdirSync(out, { recursive: true });
 
