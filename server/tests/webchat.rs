@@ -414,3 +414,41 @@ async fn reply_quoting_message_without_echo_is_read() {
     c.close().await;
     assert_eq!(r.as_deref(), Some("dapat: halo"));
 }
+
+/// Seperti DeepAI: Enter hanya menambah baris baru, tanpa <form>; tombol kirim ada di wadah
+/// lain bersama tombol dikte bertipe submit yang tidak boleh diklik.
+const NESTED_SEND_PAGE: &str = r#"<html><body><div id=log></div>
+<div class=composer><div class=bar><textarea id=m placeholder="Message AI Chat..."></textarea></div>
+<div class=tools><button id=attachFileButton type=button>+</button>
+<button id=recordButton type=submit>mic</button>
+<button id=chatSubmitButton type=button>&uarr;</button></div></div>
+<script>
+var n = 0;
+document.getElementById('recordButton').onclick = function () {
+  var d = document.createElement('div'); d.textContent = 'REKAM'; document.getElementById('log').appendChild(d); };
+document.getElementById('chatSubmitButton').onclick = function () {
+  var t = document.getElementById('m'); var v = t.value; t.value = ''; n++;
+  var d = document.createElement('div'); d.textContent = 'dapat ' + n + ': [' + v + ']'; document.getElementById('log').appendChild(d); };
+</script></body></html>"#;
+
+#[tokio::test]
+async fn send_button_outside_form_is_clicked_and_input_is_clean() {
+    if !have_chrome() {
+        return;
+    }
+    let app = Router::new().route("/", get(|| async { Html(NESTED_SEND_PAGE) }));
+    let base = serve(app).await;
+    let mut c = WebchatConnector::open_with(
+        &base,
+        Duration::from_secs(8),
+        Duration::from_millis(400),
+        true,
+    )
+    .await
+    .unwrap();
+    let r1 = c.send("halo").await;
+    let r2 = c.send("apa kabar").await;
+    c.close().await;
+    assert_eq!(r1.as_deref(), Some("dapat 1: [halo]"));
+    assert_eq!(r2.as_deref(), Some("dapat 2: [apa kabar]"));
+}

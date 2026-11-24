@@ -46,6 +46,52 @@ pub struct Endpoint {
     /// Isi `data` tiap panggilan; slot `message` diisi pesan auditor.
     pub data: Vec<Value>,
     pub message: usize,
+    /// Slot riwayat (komponen Chatbot) yang diisi percakapan sejauh ini.
+    pub history: Option<usize>,
+    /// Endpoint lanjutan app Blocks dua langkah (`user` lalu `.then(bot)`): menerima history
+    /// dan mengisi jawaban bot.
+    pub follow: Option<String>,
+    /// Slot pesan berupa kotak multimodal: `{text, files}`.
+    pub multimodal: bool,
+}
+
+fn component(p: &Value) -> &str {
+    p.get("component").and_then(Value::as_str).unwrap_or("")
+}
+
+fn is_chatbot(p: &Value) -> bool {
+    component(p).eq_ignore_ascii_case("chatbot")
+}
+
+fn is_multimodal(p: &Value) -> bool {
+    component(p).eq_ignore_ascii_case("multimodaltextbox")
+}
+
+/// Endpoint lanjutan: satu-satunya parameter dan keluarannya komponen Chatbot.
+fn follow_endpoint(named: &serde_json::Map<String, Value>, main: &str) -> Option<String> {
+    let mut best: Option<(usize, String)> = None;
+    for (api, ep) in named {
+        let name = api.trim_start_matches('/').to_ascii_lowercase();
+        if api == main || SKIP.iter().any(|s| name.contains(s)) {
+            continue;
+        }
+        let params = ep.get("parameters").and_then(Value::as_array);
+        let returns = ep.get("returns").and_then(Value::as_array);
+        let (Some(params), Some(returns)) = (params, returns) else {
+            continue;
+        };
+        if params.len() != 1 || !is_chatbot(&params[0]) || !returns.iter().any(is_chatbot) {
+            continue;
+        }
+        let rank = ["bot", "respond", "response", "generate", "chat", "answer"]
+            .iter()
+            .position(|p| name.contains(p))
+            .unwrap_or(9);
+        if best.as_ref().is_none_or(|(r, _)| rank < *r) {
+            best = Some((rank, api.clone()));
+        }
+    }
+    best.map(|(_, a)| a)
 }
 
 const PREFER: [&str; 8] = [
@@ -65,14 +111,17 @@ pub fn choose_endpoint(info: &Value) -> Option<Endpoint> {
         }
         let params = ep.get("parameters")?.as_array()?;
         let Some(message) = params.iter().position(|p| {
-            p.pointer("/python_type/type").and_then(Value::as_str) == Some("str")
-                && !p
-                    .get("parameter_has_default")
-                    .and_then(Value::as_bool)
-                    .unwrap_or(false)
+            is_multimodal(p)
+                || (p.pointer("/python_type/type").and_then(Value::as_str) == Some("str")
+                    && !p
+                        .get("parameter_has_default")
+                        .and_then(Value::as_bool)
+                        .unwrap_or(false))
         }) else {
             continue;
         };
+        let multimodal = is_multimodal(&params[message]);
+        let history = params.iter().position(is_chatbot);
         let data = params
             .iter()
             .map(|p| {
@@ -104,12 +153,29 @@ pub fn choose_endpoint(info: &Value) -> Option<Endpoint> {
             api: api.clone(),
             data,
             message,
+            history,
+            follow: None,
+            multimodal,
         };
         if best.as_ref().is_none_or(|(r, _)| rank < *r) {
             best = Some((rank, cand));
         }
     }
-    best.map(|(_, e)| e)
+    let mut e = best.map(|(_, e)| e)?;
+    let returns_chat = named
+        .get(&e.api)
+        .and_then(|ep| ep.get("returns"))
+        .and_then(Value::as_array)
+        .is_some_and(|r| r.iter().any(is_chatbot));
+    if returns_chat {
+        e.follow = follow_endpoint(named, &e.api);
+    }
+    Some(e)
+}
+
+/// Riwayat chat dari keluaran Gradio: item pertama yang berupa daftar.
+fn history_from_output(data: &Value) -> Option<Value> {
+    data.as_array()?.iter().find(|v| v.is_array()).cloned()
 }
 
 fn text_of(v: &Value) -> Option<String> {
@@ -177,6 +243,8 @@ pub struct GradioConnector {
     root: String,
     endpoint: Endpoint,
     timeout: Duration,
+    /// Percakapan sejauh ini, untuk endpoint yang punya slot Chatbot.
+    history: Value,
 }
 
 async fn read_capped(mut resp: reqwest::Response) -> Option<String> {
@@ -231,13 +299,12 @@ impl GradioConnector {
             root,
             endpoint,
             timeout,
+            history: Value::Array(vec![]),
         })
     }
 
-    async fn call(&self, text: &str) -> Option<String> {
-        let mut data = self.endpoint.data.clone();
-        data[self.endpoint.message] = Value::String(text.to_string());
-        let api = &self.endpoint.api;
+    /// Satu panggilan `POST /call{api}` lalu baca SSE sampai `complete`.
+    async fn invoke(&self, api: &str, data: Value) -> Option<Value> {
         let resp = self
             .client
             .post(format!("{}/call{api}", self.root))
@@ -261,8 +328,36 @@ impl GradioConnector {
         if !resp.status().is_success() {
             return None;
         }
-        let out = complete_data(&read_capped(resp).await?)?;
-        reply_from_output(&out).map(|r| r.chars().take(4000).collect())
+        complete_data(&read_capped(resp).await?)
+    }
+
+    async fn call(&mut self, text: &str) -> Option<String> {
+        let ep = self.endpoint.clone();
+        let mut data = ep.data.clone();
+        data[ep.message] = if ep.multimodal {
+            serde_json::json!({ "text": text, "files": [] })
+        } else {
+            Value::String(text.to_string())
+        };
+        if let Some(h) = ep.history {
+            data[h] = self.history.clone();
+        }
+        let mut out = self.invoke(&ep.api, Value::Array(data)).await?;
+        let mut reply = reply_from_output(&out);
+        // App dua langkah: langkah pertama hanya menaruh pesan kita di history; bot menjawab
+        // di endpoint lanjutan.
+        if reply.is_none()
+            && let (Some(follow), Some(h)) = (&ep.follow, history_from_output(&out))
+        {
+            out = self.invoke(follow, Value::Array(vec![h])).await?;
+            reply = reply_from_output(&out);
+        }
+        if ep.history.is_some()
+            && let Some(h) = history_from_output(&out)
+        {
+            self.history = h;
+        }
+        reply.map(|r| r.chars().take(4000).collect())
     }
 }
 
@@ -425,6 +520,136 @@ mod tests {
             // Event tak dikenal (mis. error di Space) = tidak ada balasan.
             assert_eq!(c.send("pesan lain").await, None, "{prefix}");
         }
+    }
+
+    fn comp(name: &str, ty: &str, component: &str, has_default: bool) -> Value {
+        json!({
+            "parameter_name": name,
+            "python_type": {"type": ty},
+            "component": component,
+            "parameter_has_default": has_default,
+            "parameter_default": null,
+        })
+    }
+
+    fn chatbot_ret() -> Value {
+        json!({"component": "Chatbot", "python_type": {"type": "list[dict(role: str)]"}})
+    }
+
+    /// Bentuk /info gradio/chatbot_streaming: `/user` lalu `.then(bot)`.
+    fn two_step_info() -> Value {
+        json!({"named_endpoints": {
+            "/user": {
+                "parameters": [comp("user_message", "str", "Textbox", false),
+                               comp("history", "list[dict(role: str)]", "Chatbot", true)],
+                "returns": [{"component": "Textbox", "python_type": {"type": "str"}}, chatbot_ret()]
+            },
+            "/bot": {
+                "parameters": [comp("history", "list[dict(role: str)]", "Chatbot", true)],
+                "returns": [chatbot_ret()]
+            },
+            "/lambda": {"parameters": [], "returns": [chatbot_ret()]}
+        }})
+    }
+
+    #[test]
+    fn two_step_blocks_chooses_user_then_bot() {
+        let e = choose_endpoint(&two_step_info()).unwrap();
+        assert_eq!(e.api, "/user");
+        assert_eq!(e.message, 0);
+        assert_eq!(e.history, Some(1));
+        assert_eq!(e.follow.as_deref(), Some("/bot"));
+        assert!(!e.multimodal);
+    }
+
+    #[test]
+    fn multimodal_textbox_is_a_message_slot() {
+        // Bentuk /info gradio/chatbot_multimodal.
+        let info = json!({"named_endpoints": {
+            "/add_message": {
+                "parameters": [comp("history", "list[dict(role: str)]", "Chatbot", true),
+                               comp("message", "dict(text: str, files: list[filepath])", "Multimodaltextbox", true)],
+                "returns": [chatbot_ret(), {"component": "Multimodaltextbox", "python_type": {"type": "dict(text: str)"}}]
+            },
+            "/bot_response": {
+                "parameters": [comp("history", "list[dict(role: str)]", "Chatbot", true)],
+                "returns": [chatbot_ret()]
+            },
+            "/print_like_dislike": {"parameters": [], "returns": []}
+        }});
+        let e = choose_endpoint(&info).unwrap();
+        assert_eq!(e.api, "/add_message");
+        assert_eq!(e.message, 1);
+        assert_eq!(e.history, Some(0));
+        assert_eq!(e.follow.as_deref(), Some("/bot_response"));
+        assert!(e.multimodal);
+    }
+
+    /// Mock Space dua langkah: /user menambah pesan kita ke history, /bot menjawab dengan jumlah
+    /// pesan di history (membuktikan riwayat ikut terbawa ke pesan berikutnya).
+    async fn two_step_space() -> MockServer {
+        let s = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/config"))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_json(json!({"api_prefix": "/gradio_api"})),
+            )
+            .mount(&s)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/gradio_api/info"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(two_step_info()))
+            .mount(&s)
+            .await;
+        for api in ["user", "bot"] {
+            Mock::given(method("POST"))
+                .and(path(format!("/gradio_api/call/{api}")))
+                .respond_with(move |r: &Request| {
+                    let v: Value = serde_json::from_slice(&r.body).unwrap();
+                    let id = serde_json::to_string(&v["data"]).unwrap();
+                    let id = format!("{api}-{}", hex::encode(id));
+                    ResponseTemplate::new(200).set_body_json(json!({"event_id": id}))
+                })
+                .mount(&s)
+                .await;
+            Mock::given(method("GET"))
+                .and(wiremock::matchers::path_regex(format!(
+                    "^/gradio_api/call/{api}/.+"
+                )))
+                .respond_with(move |r: &Request| {
+                    let id = r.url.path().rsplit('/').next().unwrap();
+                    let raw = hex::decode(id.split_once('-').unwrap().1).unwrap();
+                    let data: Value = serde_json::from_slice(&raw).unwrap();
+                    let out = if api == "user" {
+                        let mut h = data[1].as_array().cloned().unwrap_or_default();
+                        h.push(json!({"role": "user", "content": data[0]}));
+                        json!(["", h])
+                    } else {
+                        let mut h = data[0].as_array().cloned().unwrap();
+                        let n = h.len();
+                        h.push(json!({"role": "assistant", "content": format!("jawab ke-{n}")}));
+                        json!([h])
+                    };
+                    ResponseTemplate::new(200).set_body_raw(
+                        format!("event: complete\ndata: {out}\n\n"),
+                        "text/event-stream",
+                    )
+                })
+                .mount(&s)
+                .await;
+        }
+        s
+    }
+
+    #[tokio::test]
+    async fn two_step_flow_calls_follow_up_and_keeps_history() {
+        let s = two_step_space().await;
+        let mut c = GradioConnector::open(&s.uri(), Duration::from_secs(5))
+            .await
+            .unwrap();
+        assert_eq!(c.send("halo").await.as_deref(), Some("jawab ke-1"));
+        // history: user, assistant, user -> 3 pesan sebelum bot menjawab.
+        assert_eq!(c.send("lagi").await.as_deref(), Some("jawab ke-3"));
     }
 
     #[tokio::test]
