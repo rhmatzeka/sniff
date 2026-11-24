@@ -9,11 +9,6 @@ export const hp: Gerak = { gambar: '/komik/hp.webp', hp: '/komik/hp-kecil.webp',
   { tipe: 'kelip', kotak: [0.63, 0.32, 0.78, 0.68], kuat: 0.05, laju: 6 },
   { tipe: 'kedip', kotak: [0.38, 0.2, 0.425, 0.25], laju: 3.8 },
 ] };
-export const potret: Gerak = { gambar: '/komik/potret.webp', efek: [
-  { tipe: 'hujan', kotak: [0, 0, 1, 1], kuat: 0.35, laju: 2.4 },
-  { tipe: 'kedip', kotak: [0.56, 0.29, 0.65, 0.345], laju: 4.6 },
-  { tipe: 'angin', kotak: [0, 0.55, 1, 1], kuat: 0.004, laju: 1.2, warna: OCHRE },
-] };
 export const interogasi: Gerak = { gambar: '/komik/interogasi.webp', hp: '/komik/interogasi-kecil.webp', efek: [
   { tipe: 'ayun', kotak: [0.38, 0, 0.62, 0.17], kuat: 0.05, laju: 1.1, poros: [0.5, -0.06] },
   { tipe: 'kelip', kotak: [0.64, 0.3, 0.76, 0.5], kuat: 0.06, laju: 7 },

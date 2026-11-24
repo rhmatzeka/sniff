@@ -3,6 +3,7 @@ import Base from '../layouts/Base.astro';
 import Kaca from '../components/Kaca.astro';
 import Pembuka from '../components/Pembuka.astro';
 import PanelTinta from '../components/PanelTinta.astro';
+import PanelPotret from '../components/PanelPotret.astro';
 import SoundToggle from '../components/SoundToggle.astro';
 import { faq } from '../data/faq';
 import * as K from '../data/komik-adegan';
@@ -47,11 +48,11 @@ const jsonLd = [
     </div>
   </PanelTinta>
 
-  <PanelTinta bab={2} judul="Bab 2: detektif menyamar" ar={0.75} gerak={K.potret} bentuk="potret" garis miring={1.2} tinggi={240}
-    alt="Potret detektif berwajah tirus di bawah topi fedora, menatap waspada di tengah hujan">
+  <PanelPotret bab={2} judul="Bab 2: detektif menyamar" video="/komik/potret-gerak" poster="/komik/potret-gerak.jpg" tinggi={240}
+    alt="Detektif bertopi fedora mengangkat dagu, menatap ke atas dengan tekad">
     <p class="cerita taruh" style="--x:8vw;--y:30svh;--w:min(28vw,22rem);--mx:4vw;--my:4svh;--mw:92vw" data-dalam="1.7" data-masuk="0.1" data-dari="kiri">Detektif Cek Agent turun tangan. Dia menyamar jadi pengguna biasa yang polos dan banyak tanya.</p>
     <p class="cerita taruh" style="--x:62vw;--y:66svh;--w:min(28vw,22rem);--mx:4vw;--my:80svh;--mw:92vw" data-dalam="1.9" data-masuk="0.26" data-dari="bawah">“Saya pura-pura jadi <em>user biasa</em>. Tidak pernah kirim uang sepeser pun.”</p>
-  </PanelTinta>
+  </PanelPotret>
 
   <PanelTinta bab={3} judul="Bab 3: interogasi lima tes" ar={1.8} gerak={K.interogasi} miring={-1} mgeser="-28vw" tinggi={260}
     alt="Detektif duduk berhadapan dengan robot berkepala TV yang tersenyum di bawah lampu gantung">
