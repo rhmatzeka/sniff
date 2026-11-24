@@ -11,3 +11,4 @@ contracts/cache
 /data/
 /server/data/
 shots-komik/
+*.recovery.lock

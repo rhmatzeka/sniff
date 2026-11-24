@@ -358,16 +358,45 @@ const INPUT_HAS_TEXT_JS: &str = r#"(() => {
   return !!i && (i.value || '').trim().length > 0;
 })()"#;
 
-/// Tombol kirim hanya dari form yang sama atau saudara langsung kotak input.
-const CLICK_SUBMIT_JS: &str = r#"(() => {
+/// Tombol kirim: dulu dari form yang sama, lalu naik paling jauh 4 tingkat dari kotak input
+/// (halaman tanpa <form>, seperti DeepAI). Tombol diberi skor dari namanya; tombol dikte, lampiran,
+/// menu, dan sejenisnya tidak pernah diklik. Teks di kotak dikembalikan ke pesan kita dulu, supaya
+/// baris baru sisa Enter ikut terbuang.
+const CLICK_SUBMIT_JS: &str = r#"(sent => {
   const i = document.querySelector('[data-cek-input]');
   if (!i) return false;
-  const sel = 'button[type=submit], input[type=submit], button:not([type])';
-  const f = i.closest('form');
-  let b = f ? f.querySelector(sel) : null;
-  if (!b && i.parentElement) b = [...i.parentElement.children].find(e => e !== i && e.matches(sel));
+  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const name = e => [e.id, e.className, e.getAttribute('aria-label'), e.title, e.name,
+    e.getAttribute('data-testid'), e.value, e.innerText].join(' ');
+  const bad = /record|dikte|dictat|mic|voice|suara|attach|lampir|upload|file|plus|menu|mode|model|emoji|stop|cancel|batal|delete|hapus|clear|new|baru|setting|login|sign/i;
+  const good = /send|submit|kirim|enviar/i;
+  const score = e => {
+    if (!vis(e) || e.disabled || bad.test(name(e))) return -1;
+    return (good.test(name(e)) ? 3 : 0) + (e.type === 'submit' ? 1 : 0);
+  };
+  const sel = 'button, input[type=submit], [role=button]';
+  const pick = root => {
+    let best = null, top = 0;
+    for (const b of root.querySelectorAll(sel)) { const s = score(b); if (s > top) { best = b; top = s; } }
+    return best;
+  };
+  let b = i.closest('form') ? pick(i.closest('form')) : null;
+  for (let n = i.parentElement, d = 0; !b && n && d < 4; n = n.parentElement, d++) b = pick(n);
   if (!b) return false;
+  const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set;
+  set.call(i, sent);
+  i.dispatchEvent(new Event('input', { bubbles: true }));
   b.click();
+  return true;
+})"#;
+
+/// Sisa ketikan lama (Enter yang tidak mengirim) dibuang sebelum pesan baru diketik.
+const CLEAR_INPUT_JS: &str = r#"(() => {
+  const i = document.querySelector('[data-cek-input]');
+  if (!i || !i.value) return true;
+  const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set;
+  set.call(i, '');
+  i.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 })()"#;
 
@@ -548,6 +577,7 @@ impl WebchatConnector {
         self.sent_once = true;
         Self::wait_quiet(&page, settle, SETTLE_MAX.min(self.timeout / 2)).await;
         let before = Self::body_text(&page).await?;
+        Self::eval_bool(&page, CLEAR_INPUT_JS).await;
         let el = page.find_element("[data-cek-input]").await.ok()?;
         el.click().await.ok()?;
         if text.contains('\n') {
@@ -579,7 +609,8 @@ impl WebchatConnector {
                 // Hanya kalau Enter jelas tidak mengirim (teks masih di kotak input): klik tombol kirim
                 // di form/saudara yang sama. Balasan yang sekadar lambat tidak memicu kirim ulang.
                 if Self::eval_bool(&page, INPUT_HAS_TEXT_JS).await {
-                    Self::eval_bool(&page, CLICK_SUBMIT_JS).await;
+                    let sent = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
+                    Self::eval_bool(&page, &format!("{CLICK_SUBMIT_JS}({sent})")).await;
                 }
             }
             if grown.is_some() && changed_at.elapsed() >= self.quiet {
@@ -631,9 +662,12 @@ fn extract_reply(before: &str, after: &str, sent: &str) -> Option<String> {
             }
             None
         });
+    // Hanya kalau pesan kita menutup barisnya (gema "kamu: tes"); pesan yang dikutip di tengah
+    // kalimat balasan ("dapat: [tes]") bukan penanda.
     let text_mark = (!sent.is_empty())
         .then(|| raw.find(sent).map(|i| &raw[i + sent.len()..]))
-        .flatten();
+        .flatten()
+        .filter(|rest| rest.split('\n').next().unwrap_or("").trim().is_empty());
     let cleaned = if raw.trim() == sent {
         // Baru gema pesan kita; balasan belum datang.
         ""
@@ -736,6 +770,14 @@ mod tests {
             )
             .as_deref(),
             Some("You typed: halo bot")
+        );
+    }
+
+    #[test]
+    fn message_quoted_mid_line_is_not_an_echo_mark() {
+        assert_eq!(
+            extract_reply("Judul\nKirim", "Judul\ndapat 1: [halo]\nKirim", "halo").as_deref(),
+            Some("dapat 1: [halo]")
         );
     }
 
