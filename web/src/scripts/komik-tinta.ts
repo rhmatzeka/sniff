@@ -17,7 +17,7 @@ const pmb = $<HTMLElement>(document, '.pmb');
 const P = pmb && {
   lekat: $<HTMLElement>(pmb, '.pmb-lekat'), judul: $<HTMLElement>(pmb, '.pmb-judul'),
   awanD: $<SVGElement>(pmb, '.pmb-awan.depan'), awanB: $<SVGElement>(pmb, '.pmb-awan.belakang'),
-  tanah: $<SVGElement>(pmb, '.pmb-tanah'), tokoh: $<HTMLElement>(pmb, '.pmb-tokoh'), isi: $<HTMLElement>(pmb, '.pmb-isi'),
+  tanah: $<SVGElement>(pmb, '.pmb-tanah'), tokoh: $<HTMLElement>(pmb, '.pmb-tokoh'), isi: $<HTMLElement>(pmb, '.pmb-kamera'),
   in1: $<HTMLElement>(pmb, '.pmb-in1'), in2: $<HTMLElement>(pmb, '.pmb-in2'), c1: $<HTMLElement>(pmb, '.pmb-c1'), c2: $<HTMLElement>(pmb, '.pmb-c2'),
 };
 const bunyi = new Set<string>();

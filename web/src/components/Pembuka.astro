@@ -20,7 +20,7 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
 ---
 <section class="pmb" data-bab="1" aria-label="Pembuka">
   <div class="pmb-lekat">
-    <div class="pmb-isi">
+    <div class="pmb-isi"><div class="pmb-kamera">
       <svg class="pmb-langit" data-dalam="0.25" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="1600" height="900" fill="#272727" /><g class="sapu" set:html={sapuan()} /></svg>
       <div class="pmb-judul" data-dalam="0.5">
         <p class="atas">Detektif untuk bot dan AI agent</p>
@@ -45,7 +45,7 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
         <svg class="bayang" viewBox="0 0 400 60" aria-hidden="true" set:html={bayangan()}></svg>
         <canvas data-gerak={JSON.stringify(tokoh)} role="img" aria-label="Detektif bermantel coklat dan topi fedora berjalan menembus kabut"></canvas>
       </div></div>
-    </div>
+    </div></div>
     <div class="pmb-tepi" aria-hidden="true"></div>
     <div class="inset-tinta pmb-in1" data-dalam="1.7"><canvas style={`--gbr:url(${wajah.gambar})`} data-gerak={JSON.stringify(wajah)} role="img" aria-label="Close-up wajah detektif yang waspada di bawah hujan"></canvas></div>
     <p class="cerita pmb-c1" data-dalam="1.9">Di tengah kabut malam, seorang detektif berjalan sendirian.<br />Tugasnya membongkar bot penipu sebelum kamu kena.</p>
@@ -59,6 +59,7 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
 .pmb-lekat{position:sticky;top:0;height:100svh;overflow:hidden;--t:0px;--r:0px;--b:0px;--l:0px}
 /* isi panel dipotong oleh bingkai yang menyusut (--t/--r/--b/--l diisi saat gulir) */
 .pmb-isi{position:absolute;inset:0;clip-path:inset(var(--t) var(--r) var(--b) var(--l));background:#272727}
+.pmb-kamera{position:absolute;inset:0;transform-origin:50% 62%;will-change:transform}
 .pmb-tepi{position:absolute;top:var(--t);right:var(--r);bottom:var(--b);left:var(--l);border:calc(3px * var(--tepi,0)) solid var(--tinta);filter:url(#goyang);pointer-events:none;z-index:3}
 .pmb-langit{position:absolute;inset:-4%;width:108%;height:108%}
 .pmb-langit .sapu{animation:sapu 26s ease-in-out infinite alternate}
