@@ -89,7 +89,7 @@ const R = '/komik/rig-';
 @keyframes bintik{to{transform:translate(10px,-14px)}}
 /* lantai + angin mengalir terus ke kiri: detektif menghadap kanan jadi terlihat terus berjalan */
 .pmb-tanah{position:absolute;inset:0;z-index:1;opacity:0;pointer-events:none;overflow:hidden}
-.lantai{position:absolute;left:0;width:200%;animation:alir linear infinite}
+.lantai{position:absolute;left:0;width:200%}
 .lantai.jauh{top:63%;height:14%;animation-duration:9s;opacity:.75}
 .lantai.dekat{top:74%;height:26%;animation-duration:4.2s}
 .angin-jalan{position:absolute;left:0;top:26%;width:200%;height:46%;animation:alir 3.4s linear infinite;-webkit-mask:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent);mask:linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)}
@@ -97,10 +97,11 @@ const R = '/komik/rig-';
 .pmb-lapis{position:absolute;inset:0;z-index:2;pointer-events:none}
 .pmb-tokoh{position:absolute;left:0;right:0;margin-inline:auto;bottom:6%;height:72%;aspect-ratio:760/1399;transform-origin:50% 100%}
 /* rig potongan kertas: satu siklus langkah 1.1 dtk */
-.rig{position:absolute;inset:0;animation:goyang-badan 1.1s ease-in-out infinite;transform-origin:60% 100%}
+.rig{position:absolute;inset:0;animation:napas 4.5s ease-in-out infinite;transform-origin:60% 100%}
+@keyframes napas{50%{transform:scaleY(1.008) rotate(.4deg)}}
 .rig img{position:absolute;inset:0;width:100%;height:100%;display:block}
-.rig .kb{transform-origin:57.9% 54.3%;animation:kaki-b 1.1s ease-in-out infinite}
-.rig .kd{transform-origin:68.4% 54.3%;animation:kaki-d 1.1s ease-in-out infinite}
+.rig .kb{transform-origin:57.9% 54.3%}
+.rig .kd{transform-origin:68.4% 54.3%}
 .rig .ek{transform-origin:47% 57%;animation:ekor .55s ease-in-out infinite alternate}
 .rig .bd{animation:mantel 2.2s ease-in-out infinite}
 @keyframes kaki-b{0%,100%{transform:rotate(0)}50%{transform:rotate(-22deg)}}
@@ -108,7 +109,7 @@ const R = '/komik/rig-';
 @keyframes goyang-badan{0%,50%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-1.6%) rotate(.8deg)}75%{transform:translateY(-1.6%) rotate(-.4deg)}}
 @keyframes ekor{from{transform:rotate(0) skewX(0)}to{transform:rotate(-4deg) skewX(-5deg)}}
 @keyframes mantel{0%,100%{transform:skewX(0)}50%{transform:skewX(-.8deg)}}
-.pmb-tokoh .bayang{position:absolute;left:-20%;width:140%;bottom:-3%;height:9%;opacity:.85;animation:bayang 1.1s ease-in-out infinite}
+.pmb-tokoh .bayang{position:absolute;left:-20%;width:140%;bottom:-3%;height:9%;opacity:.85}
 @keyframes bayang{0%,50%,100%{transform:scaleX(1)}25%,75%{transform:scaleX(.86)}}
 /* panel kecil hidup: kamera pelan di wajah, chat bermunculan di layar HP */
 .inset-tinta .ken{animation:ken 9s ease-in-out infinite alternate;transform-origin:55% 40%}
