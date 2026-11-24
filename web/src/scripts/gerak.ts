@@ -69,8 +69,8 @@ void main(){
       float m=inRect(u,r,0.);float cy=(r.y+r.w)*.5;off.y+=m*(cy-u.y)*c*-1.6;
     }
   }
-  vec3 col=texture2D(img,clamp(u+off,0.,1.)).rgb+bright;
-  gl_FragColor=vec4(mix(col,vec3(.95,.93,.86),rain),1.);
+  vec4 tx=texture2D(img,clamp(u+off,0.,1.));vec3 col=tx.rgb+bright;
+  gl_FragColor=vec4(mix(col,vec3(.95,.93,.86),rain),tx.a);
 }`;
 const TIPE: Record<Efek['tipe'], number> = { angin: 1, awan: 2, hujan: 3, ayun: 4, kelip: 5, kedip: 6 };
 
@@ -129,7 +129,7 @@ function hidupkan(canvas: HTMLCanvasElement, reduce: boolean): void {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, img);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
     canvas.width = img.naturalWidth;
     canvas.height = img.naturalHeight;
     gl.viewport(0, 0, canvas.width, canvas.height);

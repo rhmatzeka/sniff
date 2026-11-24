@@ -1,0 +1,98 @@
+// Elemen tinta prosedural gaya komik flat (dirender saat build, deterministik):
+// langit sapuan kuas kering, awan putih polos + cipratan, garis angin, garis tanah perspektif, garis kecepatan.
+
+let S = 7;
+const acak = (): number => { S = (S * 1664525 + 1013904223) >>> 0; return S / 4294967296; };
+const f = (n: number): string => n.toFixed(1);
+
+/** Sapuan kuas kering mendatar untuk langit arang (viewBox w x h). */
+export function sapuan(w = 1600, h = 900, n = 60, benih = 11): string {
+  S = benih;
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const y = acak() * h, x0 = -200 + acak() * w * 0.7, pj = 300 + acak() * 1100;
+    const tebal = 3 + Math.pow(acak(), 2) * 34, gel = (acak() - 0.5) * 40;
+    const gelap = acak() < 0.55;
+    const warna = gelap ? '#161616' : '#3b3b3b', op = (0.35 + acak() * 0.5).toFixed(2);
+    const putus = `${f(pj * (0.3 + acak() * 0.5))} ${f(8 + acak() * 60)} ${f(pj * 0.3)} ${f(20 + acak() * 90)}`;
+    out += `<path d="M${f(x0)} ${f(y)} C${f(x0 + pj * 0.3)} ${f(y + gel)} ${f(x0 + pj * 0.7)} ${f(y - gel)} ${f(x0 + pj)} ${f(y + gel * 0.4)}" stroke="${warna}" stroke-opacity="${op}" stroke-width="${f(tebal)}" stroke-linecap="round" stroke-dasharray="${putus}" fill="none"/>`;
+  }
+  return out;
+}
+
+/** Tepi awan: punggung lingkaran yang meninggi di tengah, dasar rata, cipratan bintik di atasnya. */
+export function awan(w = 1600, h = 700, benih = 5, dasar = 0.62): { badan: string; bintik: string } {
+  S = benih;
+  const bump = (x: number, cy: number, r: number): string => `M${f(x - r)} ${f(cy)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
+  const tinggi = (x: number): number => Math.exp(-Math.pow((x - w * 0.52) / (w * 0.22), 2));
+  let badan = `M0 ${h}V${f(h * dasar)}H${w}V${h}Z`;
+  // baris dasar: tonjolan kecil-sedang yang rapat
+  for (let x = -60; x < w + 60; x += 22 + acak() * 34) {
+    const t = tinggi(x), r = 22 + t * 40 + acak() * 34;
+    badan += bump(x, h * dasar - t * h * 0.16 + (acak() - 0.5) * 24, r);
+  }
+  // menara tengah: tumpukan tonjolan yang makin kecil ke atas, tepi bergerigi seperti kumulus tinta
+  for (let lapis = 1; lapis <= 4; lapis++) {
+    for (let x = w * 0.2; x < w * 0.84; x += 26 + acak() * 40) {
+      const t = tinggi(x);
+      if (t < 0.25 + lapis * 0.12) continue;
+      const r = 18 + t * (60 - lapis * 9) + acak() * 26;
+      badan += bump(x + (acak() - 0.5) * 30, h * dasar - t * h * (0.16 + lapis * 0.1) + (acak() - 0.5) * 30, r);
+    }
+  }
+  let bintik = '';
+  for (let i = 0; i < 38; i++) {
+    const x = w * (0.22 + acak() * 0.6), t = tinggi(x);
+    const y = h * dasar - t * h * 0.56 - 30 - acak() * 170, r = 3 + Math.pow(acak(), 2) * 20;
+    bintik += `M${f(x - r)} ${f(y)}a${f(r)} ${f(r * 0.9)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r * 0.9)} 0 1 0 ${f(-2 * r)} 0Z`;
+  }
+  return { badan, bintik };
+}
+
+/** Garis angin tipis melengkung melintasi kabut. */
+export function angin(w = 1600, h = 900, n = 18, benih = 9): string {
+  S = benih;
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const y = h * (0.3 + acak() * 0.5), x = acak() * w * 0.9, pj = 120 + acak() * 380, l = (acak() - 0.5) * 50;
+    out += `<path d="M${f(x)} ${f(y)} q${f(pj / 2)} ${f(l)} ${f(pj)} ${f(l * 0.2)}" stroke="#161616" stroke-width="${f(1.2 + acak() * 2)}" fill="none" stroke-linecap="round"/>`;
+  }
+  return out;
+}
+
+/** Garis tanah perspektif putus-putus dari titik hilang ke bawah. */
+export function tanah(w = 1600, h = 900, n = 22, benih = 3): string {
+  S = benih;
+  const vx = w * 0.5, vy = h * 0.42;
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const tx = -w * 0.4 + (i / (n - 1)) * w * 1.8 + (acak() - 0.5) * 60;
+    const a = 0.5 + acak() * 0.3, b = Math.min(1, a + 0.15 + acak() * 0.3);
+    out += `<path d="M${f(vx + (tx - vx) * a)} ${f(vy + (h - vy) * a)}L${f(vx + (tx - vx) * b)} ${f(vy + (h - vy) * b)}" stroke="#161616" stroke-width="${f(1.4 + acak() * 1.6)}" stroke-dasharray="${f(20 + acak() * 60)} ${f(10 + acak() * 40)}" fill="none"/>`;
+  }
+  return out;
+}
+
+/** Garis kecepatan pendek memancar dari pusat (untuk panel potret). */
+export function kecepatan(w = 1000, h = 1000, n = 26, benih = 13): string {
+  S = benih;
+  const cx = w / 2, cy = h / 2;
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + (acak() - 0.5) * 0.2, r0 = 0.42 + acak() * 0.06, r1 = r0 + 0.04 + acak() * 0.08;
+    out += `<path d="M${f(cx + Math.cos(a) * w * r0)} ${f(cy + Math.sin(a) * h * r0)}L${f(cx + Math.cos(a) * w * r1)} ${f(cy + Math.sin(a) * h * r1)}" stroke="#161616" stroke-width="${f(1.5 + acak() * 2)}" stroke-dasharray="${acak() < 0.4 ? '14 8' : 'none'}"/>`;
+  }
+  return out;
+}
+
+/** Bayangan arsir di bawah kaki. */
+export function bayangan(w = 400, h = 60, benih = 17): string {
+  S = benih;
+  let out = '';
+  for (let i = 0; i < 70; i++) {
+    const y = h * (0.2 + acak() * 0.7), lebar = w * (0.4 + acak() * 0.5) * (1 - Math.abs(y / h - 0.5));
+    const x = w / 2 - lebar / 2 + (acak() - 0.5) * 30;
+    out += `<path d="M${f(x)} ${f(y)}h${f(lebar * (0.3 + acak() * 0.7))}" stroke="#161616" stroke-width="${f(1 + acak() * 2.4)}"/>`;
+  }
+  return out;
+}
