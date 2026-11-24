@@ -26,7 +26,7 @@ for (const tag of ORDER) {
   const idx = KNOWN.indexOf(tag);
   const glyfLoca = tag === 'glyf' || tag === 'loca';
   dir.push(Buffer.from([idx | (glyfLoca ? 3 << 6 : 0)]), base128(t.length));
-  if (glyfLoca) dir.push(base128(t.length));
+  // glyf/loca tanpa transform (versi 3): spesifikasi WOFF2 melarang transformLength di sini.
   data.push(t);
   total += (t.length + 3) & ~3;
 }
