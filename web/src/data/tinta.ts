@@ -85,14 +85,18 @@ export function kecepatan(w = 1000, h = 1000, n = 26, benih = 13): string {
   return out;
 }
 
-/** Bayangan arsir di bawah kaki. */
+/** Bayangan arsir di bawah kaki: elips goresan mendatar, rapat di tengah, sedikit memanjang ke belakang. */
 export function bayangan(w = 400, h = 60, benih = 17): string {
   S = benih;
+  const cx = w * 0.47, cy = h * 0.5;
   let out = '';
-  for (let i = 0; i < 70; i++) {
-    const y = h * (0.2 + acak() * 0.7), lebar = w * (0.4 + acak() * 0.5) * (1 - Math.abs(y / h - 0.5));
-    const x = w / 2 - lebar / 2 + (acak() - 0.5) * 30;
-    out += `<path d="M${f(x)} ${f(y)}h${f(lebar * (0.3 + acak() * 0.7))}" stroke="#161616" stroke-width="${f(1 + acak() * 2.4)}"/>`;
+  for (let i = 0; i < 46; i++) {
+    const t = (i + 0.5) / 46, y = h * (0.08 + t * 0.84);
+    const e = Math.sqrt(Math.max(0, 1 - Math.pow((y - cy) / (h * 0.46), 2)));
+    const kiri = cx - w * 0.5 * e * (0.8 + acak() * 0.2), kanan = cx + w * 0.34 * e * (0.7 + acak() * 0.3);
+    if (kanan - kiri < 6) continue;
+    const tb = (0.9 + e * 1.6) * (0.85 + acak() * 0.3), op = (0.45 + e * 0.5).toFixed(2);
+    out += `<path d="M${f(kiri)} ${f(y)}H${f(kanan)}" stroke="#161616" stroke-opacity="${op}" stroke-width="${f(tb)}" stroke-linecap="round"/>`;
   }
   return out;
 }
