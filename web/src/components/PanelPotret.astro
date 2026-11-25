@@ -27,7 +27,10 @@ const aw = awan(1600, 700, 41, 0.55), aw2 = awan(1600, 700, 57, 0.7);
 <style is:global>
 .pp .pt-panel.pp-panel{background:#ebe8df;aspect-ratio:.62;height:min(72svh,120vw);width:auto}
 .pp .pt-panel.pp-panel::after{content:none}
-.pp-dalam{position:absolute;inset:0;overflow:hidden}
+/* panel = kelompok terisolasi: beri latar kertas di area tempat tokoh keluar bingkai supaya multiply
+   video berlatar putih menyatu dengan halaman (putih x kertas = kertas) */
+.pp .pt-panel.pp-panel::before{content:'';position:absolute;inset:-24% -27% 0 -27%;background:var(--kertas-k)}
+.pp-dalam{position:absolute;inset:0;overflow:hidden;background:#ebe8df}
 .pp-awan{position:absolute;left:0;width:200%;animation:alir linear infinite}
 .pp-awan.a1{bottom:18%;height:46%;animation-duration:38s;opacity:.9}
 .pp-awan.a2{bottom:-6%;height:40%;animation-duration:24s}
@@ -38,13 +41,15 @@ const aw = awan(1600, 700, 41, 0.55), aw2 = awan(1600, 700, 57, 0.7);
 .pp-tepi.bawah{left:-2px;right:-2px;bottom:-2px;height:4px}
 .pp-tepi.atas{left:-2px;right:-2px;top:-2px;height:4px}
 /* tokoh lebih besar dari panel: kepala keluar di atas, terpotong di garis bawah */
-.pp-tokoh{position:absolute;left:-24%;right:-24%;bottom:0;aspect-ratio:560/728;clip-path:inset(-60% -60% 0 -60%);z-index:3;pointer-events:none}
-.pp-tokoh video{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 100%;mix-blend-mode:multiply}
-.pp-garis{position:absolute;inset:0;margin:auto;width:min(110vw,1100px);height:min(96svh,1000px);animation:denyut 1.6s ease-in-out infinite}
-.pp-garis path{animation:kelip 2.4s steps(2) infinite}
-.pp-garis path:nth-child(3n){animation-delay:.6s}.pp-garis path:nth-child(3n+1){animation-delay:1.2s}
-@keyframes denyut{50%{transform:scale(1.035)}}
-@keyframes kelip{50%{opacity:.25}}
+/* multiply di wadah (bukan di video): clip-path membuat wadah terisolasi, jadi blend harus di sini. Ujung bawah
+   gambar yang bergerigi diturunkan di bawah garis bingkai lalu dipotong. */
+.pp-tokoh{position:absolute;left:-24%;right:-24%;bottom:-12%;aspect-ratio:560/728;clip-path:inset(-60% -60% 10% -60%);z-index:3;pointer-events:none;mix-blend-mode:multiply}
+.pp-tokoh video{width:100%;height:100%;display:block;object-fit:cover;object-position:50% 100%}
+.pp-garis{position:absolute;inset:0;margin:auto;width:min(110vw,1100px);height:min(96svh,1000px);animation:denyut 5s ease-in-out infinite}
+.pp-garis path{animation:redup 3.6s ease-in-out infinite alternate}
+.pp-garis path:nth-child(3n){animation-delay:-1.2s}.pp-garis path:nth-child(3n+1){animation-delay:-2.4s}
+@keyframes denyut{50%{transform:scale(1.02)}}
+@keyframes redup{from{opacity:.95}to{opacity:.45}}
 @media (max-width:700px){.pp .pt-panel.pp-panel{height:56svh}}
 @media (prefers-reduced-motion:reduce){.pp-awan,.pp-garis,.pp-garis path{animation:none}}
 </style>

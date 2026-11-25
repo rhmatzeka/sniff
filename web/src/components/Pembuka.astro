@@ -89,8 +89,7 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
 .pmb-tokoh{position:absolute;left:0;right:0;margin-inline:auto;bottom:6%;height:70%;aspect-ratio:429/620;transform-origin:50% 100%}
 /* siklus jalan asli: 22 frame, 1,375 dtk (2 langkah) */
 .pmb-tokoh .jalan{position:absolute;inset:0;width:100%;height:100%;display:block}
-.pmb-tokoh .bayang{position:absolute;left:-30%;width:150%;bottom:-2.5%;height:8%;opacity:.9;animation:bayang .6875s ease-in-out infinite;transform-origin:45% 50%}
-@keyframes bayang{0%,100%{transform:scaleX(1)}50%{transform:scaleX(.82)}}
+.pmb-tokoh .bayang{position:absolute;left:-28%;width:150%;bottom:-3%;height:7%}
 /* panel kecil hidup: kamera pelan di wajah, chat bermunculan di layar HP */
 .inset-tinta video{width:100%;height:100%;display:block;object-fit:cover}
 .hp-layar{position:absolute;left:39%;top:21%;width:28%;height:78%;transform:skewX(-11deg);transform-origin:0 0;display:flex;flex-direction:column;gap:5%;padding:10% 8%}
@@ -124,5 +123,5 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
   .pmb-c2{left:4vw;right:4vw;top:auto;bottom:4%}
   .pmb-judul .petunjuk,.pmb-judul .masuk span{background:rgba(22,21,20,.72);padding:.15rem .5rem}
 }
-@media (prefers-reduced-motion:reduce){.pmb-langit .sapu,.pmb-awan path,.lantai,.angin-jalan,.bayang,.hp-layar i{animation:none}.hp-layar i{opacity:1}}
+@media (prefers-reduced-motion:reduce){.pmb-langit .sapu,.pmb-awan path,.lantai,.angin-jalan,.hp-layar i{animation:none}.hp-layar i{opacity:1}}
 </style>
