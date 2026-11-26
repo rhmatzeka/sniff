@@ -327,13 +327,6 @@ html.lenis,html.lenis body{height:auto}
    p = --a .. --a + --w dengan ease-out kubik. Hanya aktif kalau didukung (kelas .stl dipasang JS); selain itu JS. */
 @supports (animation-timeline: view()) {
   .stl .pmb,.stl .pt{view-timeline-name:--bagian;view-timeline-axis:block}
-  .stl .pt [data-masuk],.stl .masuk-css{animation:masuk-g linear both;animation-timeline:--bagian;
-    animation-range:contain calc(var(--a,0) * 100%) contain calc(var(--a,0) * 100% + var(--w,12%))}
-  .stl .pt [data-masuk][data-dari=cap]{animation-name:masuk-cap}
-  .stl .pt [data-dari=kiri]{--dx:-70px;--dy:0px;--rot:-2deg}
-  .stl .pt [data-dari=kanan]{--dx:80px;--dy:-16px;--rot:3deg}
-  .stl .pt [data-dari=atas]{--dx:0px;--dy:-50px;--rot:0deg}
-  .stl .pt [data-dari=bawah]{--dx:0px;--dy:50px;--rot:0deg}
   /* panel naik masuk sebelum panggung menempel (datang 15% -> 100%) lalu lensa ditarik mundur sepanjang bagian */
   .stl .pt-panel{animation:panel-g linear both;animation-timeline:--bagian;animation-range:cover 0% contain 0%}
   .stl .pt-lensa{animation:lensa-g linear both;animation-timeline:--bagian;animation-range:contain 0% contain 100%}
@@ -354,3 +347,15 @@ html.lenis,html.lenis body{height:auto}
   }
 }
 @keyframes panel-hp{from{translate:0 17svh}to{translate:0 -13svh}}
+
+/* Komponen kecil: masuk sekali (transisi waktu, compositor) saat .tampil dipasang komik-tinta.ts, lalu diam. */
+.pt [data-masuk],.masuk-css{opacity:0;transform:translate(var(--dx,0px),var(--dy,50px)) rotate(var(--rot,0deg));
+  transition:opacity .55s ease-out,transform .8s cubic-bezier(.22,1,.36,1);will-change:transform,opacity}
+.pt [data-dari=kiri]{--dx:-70px;--dy:0px;--rot:-2deg}
+.pt [data-dari=kanan]{--dx:80px;--dy:-16px;--rot:3deg}
+.pt [data-dari=atas]{--dx:0px;--dy:-50px;--rot:0deg}
+.pt [data-dari=bawah]{--dx:0px;--dy:50px;--rot:0deg}
+.pt [data-dari=cap]{transform:scale(2.4) rotate(-4deg);transition:opacity .25s ease-out,transform .45s cubic-bezier(.34,1.4,.64,1)}
+.pt [data-masuk].tampil,.masuk-css.tampil{opacity:1;transform:none}
+.pt [data-dari=cap].tampil{transform:scale(1) rotate(-8deg)}
+.pmb-in1.masuk-css{--dy:25vh}
