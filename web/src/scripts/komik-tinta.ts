@@ -92,12 +92,13 @@ function framePanel(): void {
 }
 
 // ---------- bab tangga ----------
-// awan membelah, bulan naik keluar layar, kamera mendorong masuk (HP: menggeser ke monolit). Detektif tetap berdiri
-// di tempatnya (hanya ikut kamera) supaya tidak terlihat melayang; langkahnya ditunjukkan panel kaki.
+// Panel lebih tinggi dari layar: panel naik pelan memperlihatkan bagian bawahnya sambil kamera mendorong jauh ke
+// kaki detektif (HP: sedikit menggeser ke monolit). Awan membelah; bulan bergeser lebih pelan dari panel supaya
+// tetap terlihat. Detektif diam di anak tangganya (hanya ikut kamera), langkahnya ditunjukkan panel kaki.
 const tg = $<HTMLElement>(document, '.tg');
 const T = tg && {
   kiri: $<SVGElement>(tg, '.tg-awan.kiri'), kanan: $<SVGElement>(tg, '.tg-awan.kanan'), bulan: $<HTMLElement>(tg, '.tg-bulan'),
-  kamera: $<HTMLElement>(tg, '.tg-kamera'),
+  kamera: $<HTMLElement>(tg, '.tg-kamera'), geser: $<HTMLElement>(tg, '.tg-geser'), panel: $<HTMLElement>(tg, '.tg-panel'),
 };
 function frameTangga(): void {
   if (!tg || !T) return;
@@ -105,13 +106,19 @@ function frameTangga(): void {
   if (r.bottom < -innerHeight || r.top > innerHeight * 1.5) return;
   const p = klem(-r.top / Math.max(1, r.height - innerHeight));
   const hp = innerWidth < 700;
-  const a = ease(seg(p, 0.02, 0.62));
-  if (T.kiri) T.kiri.style.transform = `translate(${-36 * a}%, ${6 * a}%) scale(${1.12 - 0.1 * a})`;
-  if (T.kanan) T.kanan.style.transform = `translate(${34 * a}%, ${10 * a}%) scale(${1.1 - 0.08 * a})`;
-  const b = ease(seg(p, 0.1, 0.6));
-  if (T.bulan) T.bulan.style.transform = `translateY(${-70 * b}svh) rotate(${-14 * b}deg)`;
-  const k = ease(seg(p, 0.06, 0.96));
-  if (T.kamera) T.kamera.style.transform = `translate(${hp ? -17 * k : 0}%, ${2 * k}%) scale(${1 + 0.1 * k})`;
+  const vh = innerHeight / 100;
+  const tinggiPanel = (T.panel?.offsetHeight ?? 0) / vh;
+  // posisi atas panel (svh): mulai agak ke bawah layar, akhir: dasar panel di 92% layar
+  const awal = hp ? 20 : 16, akhir = Math.min(awal, (hp ? 96 : 92) - tinggiPanel);
+  const g = ease(seg(p, 0.04, 0.9));
+  if (T.geser) T.geser.style.transform = `translateY(${((awal + (akhir - awal) * g) * vh).toFixed(1)}px)`;
+  const a = ease(seg(p, 0.02, 0.6));
+  if (T.kiri) T.kiri.style.transform = `translate(${-38 * a}%, ${6 * a}%) scale(${1.12 - 0.1 * a})`;
+  if (T.kanan) T.kanan.style.transform = `translate(${36 * a}%, ${10 * a}%) scale(${1.1 - 0.08 * a})`;
+  // bulan tertinggal dari panel yang naik (tetap di layar), sedikit membesar dan berputar
+  if (T.bulan) T.bulan.style.transform = `translateY(${(hp ? 10 : 22) * g * vh}px) rotate(${-10 * g}deg) scale(${1 + 0.08 * g})`;
+  const k = ease(seg(p, 0.1, 1));
+  if (T.kamera) T.kamera.style.transform = `translateX(${hp ? -10 * k : 0}%) scale(${1 + (hp ? 0.2 : 0.42) * k})`;
 }
 
 // ---------- bab untuk musik ----------
