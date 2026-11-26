@@ -159,6 +159,7 @@ function framePanel(): void {
       gaya(a.panel, 'opacity', String(klem(k * 1.4)));
       gaya(a.panel, 'transform', `translateY(${(1 - k) * 30}svh) rotate(${a.miring * (1 - k) * 2 + a.miring * 0.25}deg) scale(${0.94 + 0.06 * k})`);
     }
+    if (!stl && a.el.classList.contains('pt-lebar') && innerWidth < 700) gaya(a.panel, 'translate', `0 ${(17 - 30 * p).toFixed(2)}svh`);
     if (a.lensa && !stl) gaya(a.lensa, 'transform', `scale(${1.14 - 0.12 * ease(p)}) translateY(${(0.5 - p) * 3}%)`);
     a.m.forEach((m, j) => {
       const km = ease(seg(p, m.a, m.a + 0.12));
@@ -204,7 +205,7 @@ function frameTangga(): void {
   const sMaks = Math.max(1, (akhir * vh + 0.92 * H - 10 * vh) / ((0.92 - atasTokoh) * H));
   const k = ease(seg(p, 0.1, 1));
   const s = Math.min(1 + (hp ? 0.2 : 0.42) * k, sMaks);
-  if (T.kamera) gaya(T.kamera, 'transform', `translateX(${hp ? -18 * k : 0}%) scale(${s.toFixed(4)})`);
+  if (T.kamera) gaya(T.kamera, 'transform', `translateX(${hp ? -50 * ease(seg(p, 0.5, 1)) : 0}%) scale(${s.toFixed(4)})`);
 }
 
 // ---------- bab untuk musik ----------
