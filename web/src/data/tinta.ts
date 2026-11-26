@@ -279,15 +279,29 @@ export function anginData(w: number, h: number, kelompok: { garis?: [number, num
   return out;
 }
 
-/** Arsiran lantai depan portal: goresan tinta memusat ke titik hilang di tengah (viewBox 1000 x 170). */
-export function lantaiPortal(n = 70, benih = 71): string {
+/**
+ * Arsiran lantai depan portal (viewBox 1000 x h): goresan tinta yang memusat ke kaki portal (500, 0), makin tebal
+ * dan rapat makin dekat ke penonton, ditambah garis melintang tipis seperti papan lantai di referensi.
+ */
+export function lantaiPortal(n = 70, benih = 71, h = 170, _ = 0): string {
   S = benih;
   let out = '';
   for (let i = 0; i < n; i++) {
-    const u = (i + acak() * 0.6) / n, x0 = 500 + (u - 0.5) * 2600, y0 = 175;
-    const pj = 0.25 + acak() * 0.5, x1 = x0 + (500 - x0) * pj, y1 = y0 - (y0 - 4) * pj;
-    const tb = 0.8 + acak() * 2.6 * (1 - Math.abs(u - 0.5));
-    out += `<path d="M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}" stroke="#161616" stroke-opacity="${(0.35 + acak() * 0.5).toFixed(2)}" stroke-width="${f(tb)}" stroke-linecap="round" stroke-dasharray="${f(20 + acak() * 80)} ${f(4 + acak() * 16)}"/>`;
+    const u = (i + acak() * 0.7) / n, x0 = 500 + (u - 0.5) * 3400, y0 = h + 4;
+    // goresan putus-putus sepanjang garis menuju titik hilang
+    let t = 0;
+    while (t < 0.92) {
+      const pj = 0.04 + acak() * 0.16, t1 = Math.min(0.95, t + pj);
+      const xa = x0 + (500 - x0) * t, ya = y0 - y0 * t, xb = x0 + (500 - x0) * t1, yb = y0 - y0 * t1;
+      const dekat = 1 - t, tb = (0.6 + acak() * 1.4) * (0.4 + dekat * dekat * 5.5) * (0.5 + (1 - Math.abs(u - 0.5) * 2) * 0.7);
+      if (acak() < 0.78) out += `<path d="M${f(xa)} ${f(ya)}L${f(xb)} ${f(yb)}" stroke="#161616" stroke-opacity="${(0.45 + acak() * 0.5).toFixed(2)}" stroke-width="${f(tb)}" stroke-linecap="round"/>`;
+      t = t1 + 0.01 + acak() * 0.08;
+    }
+  }
+  // garis melintang (perspektif: makin rapat ke atas)
+  for (let i = 0; i < 16; i++) {
+    const y = h * Math.pow(acak(), 1.8), x = 80 + acak() * 840, pj = 30 + acak() * 260 * (y / h + 0.2);
+    out += `<path d="M${f(x)} ${f(y)}h${f(pj)}" stroke="#161616" stroke-opacity=".55" stroke-width="${f(0.8 + (y / h) * 2.2)}" stroke-linecap="round"/>`;
   }
   return out;
 }

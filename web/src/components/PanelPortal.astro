@@ -1,0 +1,59 @@
+---
+// Bab portal (koreografi meniru santionispirits): panel TINGGI mengerucut ke atas. Bagian atas = ilustrasi dinding
+// monolit + lingkaran merah, di bawahnya lantai berarsir panjang yang memusat ke kaki portal. Desktop: panel lebih
+// tinggi dari layar, naik pelan memperlihatkan lantai sambil kamera mendorong masuk ke detektif (komik-tinta.ts
+// framePortal). HP: tidak menempel, bergulir biasa. Kotak cerita menempel ke panel (slot di dalam .po-geser).
+import type { Gerak } from '../scripts/gerak';
+import { anginData, lantaiPortal } from '../data/tinta';
+interface Props { bab: number; judul: string; alt: string; gerak: Gerak; tinggi?: number }
+const { bab, judul, alt, gerak, tinggi = 230 } = Astro.props;
+const id = `po-${bab}`;
+---
+<section class="pt po" data-bab={bab} data-miring="-0.6" style={`--tinggi:${tinggi}svh`} aria-labelledby={id}>
+  <h2 id={id} class="sembunyi">{judul}</h2>
+  <div class="pt-lekat">
+    <div class="po-geser">
+      <div class="pt-panel po-panel" data-dalam="0.5" data-bingkai="0.07,0 0.93,0 1,1 0,1">
+        <div class="po-klip">
+          <div class="po-kamera">
+            <div class="po-dinding">
+              <canvas data-gerak={JSON.stringify(gerak)} role="img" aria-label={alt} style={`--gbr:url(${gerak.gambar})`}></canvas>
+            </div>
+            <svg class="po-lantai" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true" set:html={lantaiPortal(105, 71, 600, 0)}></svg>
+            <canvas class="po-angin" data-w="1600" data-h="1700" aria-hidden="true"
+              data-angin={JSON.stringify(anginData(1600, 1700, [{ garis: [16, 91, 0.5, 0.98, '#161616', [1.2, 2.8]] }, { butir: [60, 97, 0.48, 1, '#2a2622'] }]))}></canvas>
+          </div>
+        </div>
+      </div>
+      <slot />
+    </div>
+  </div>
+</section>
+
+<style is:global>
+/* panel: rasio 1.3125 untuk dinding (gambar) + lantai tambahan di bawah -> total ~0.82 */
+.po .pt-panel.po-panel{background:none;aspect-ratio:.95;width:min(72vw,1300px)}
+.po .pt-panel.po-panel::after{content:none}
+.po-geser{position:absolute;left:0;right:0;top:0;display:grid;justify-items:center;will-change:transform}
+.po-geser>.pt-panel{grid-area:1/1}
+.po-klip{position:absolute;inset:0;overflow:hidden;clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);background:#ebe8df}
+.po-kamera{position:absolute;inset:0;transform-origin:50% 58%;will-change:transform}
+/* dinding mengisi lebar penuh di atas; ujung bawahnya melebur ke lantai */
+.po-dinding{position:absolute;left:0;top:0;width:100%;aspect-ratio:1344/1024;-webkit-mask:linear-gradient(#000 88%,transparent);mask:linear-gradient(#000 88%,transparent)}
+.po-dinding canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.po-dinding canvas.diam{background:var(--gbr) 50% 50%/cover no-repeat}
+/* lantai: dari garis kaki dinding (~78% tinggi gambar) sampai dasar panel */
+.po-lantai{position:absolute;left:0;width:100%;top:calc(100% * .95 / 1.3125 * .8);bottom:0;height:auto}
+.po-angin{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
+.po .taruh{position:absolute;left:var(--x);top:var(--y);width:var(--w);z-index:4}
+@media (max-width:700px){
+  /* HP: tidak menempel, panel selebar layar bergulir biasa */
+  .pt.po{height:auto!important}
+  .po>.pt-lekat{position:relative;height:auto;overflow:visible;padding:7svh 0 9svh}
+  .po .po-geser{position:relative;transform:none!important}
+  .po .pt-panel.po-panel{width:92vw;aspect-ratio:.72}
+  .po-lantai{top:calc(100% * .72 / 1.3125 * .8)}
+  .po .po-kamera{transform:none!important}
+  .po .taruh{left:var(--mx,var(--x));top:var(--my,var(--y));width:var(--mw,var(--w))}
+}
+</style>
