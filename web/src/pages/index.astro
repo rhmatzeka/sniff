@@ -36,7 +36,13 @@ const jsonLd = [
 
   <Pembuka />
 
-  <PanelTinta bab={1} judul="Bab 1: bot muncul di chat" ar={1.724} gerak={K.hp} miring={-1.4} mgeser="-42vw" tinggi={250}
+  <PanelPotret bab={1} judul="Bab 1: detektif menyamar" gambar="/komik/potret-tokoh.webp" tinggi={240}
+    alt="Detektif bertopi fedora mengangkat dagu, menatap ke atas dengan tekad">
+    <p class="cerita taruh" style="--x:calc(54vw - 18svh - min(26vw,22rem));--y:44svh;--w:min(26vw,22rem);--mx:4vw;--my:4svh;--mw:92vw" data-dalam="1.7" data-masuk="0.1" data-dari="kiri">Detektif Cek Agent turun tangan. Dia menyamar jadi pengguna biasa yang polos dan banyak tanya.</p>
+    <p class="cerita taruh" style="--x:calc(47vw + 18svh);--y:74svh;--w:min(26vw,22rem);--mx:4vw;--my:82svh;--mw:92vw" data-dalam="1.9" data-masuk="0.26" data-dari="bawah">“Saya pura-pura jadi <em>user biasa</em>. Tidak pernah kirim uang sepeser pun.”</p>
+  </PanelPotret>
+
+  <PanelTinta bab={2} judul="Bab 2: membalas si bot" ar={1.724} gerak={K.hp} miring={-1.4} mgeser="-42vw" tinggi={250}
     alt="Detektif menatap layar HP yang menyala berisi pesan bot di depan dinding merah">
     <div slot="gambar" class="di layar" style="--x:69.8%;--y:34%;--w:7.4%;--h:32%" aria-hidden="true">
       <div class="layar-isi"><i></i><i class="k"></i><i></i><i class="m"></i></div>
@@ -47,12 +53,6 @@ const jsonLd = [
       <p>Halo kak! Bot trading AI, <em>dijamin untung 10%/hari</em>. Mau ikut?</p>
     </div>
   </PanelTinta>
-
-  <PanelPotret bab={2} judul="Bab 2: detektif menyamar" gambar="/komik/potret-tokoh.webp" tinggi={240}
-    alt="Detektif bertopi fedora mengangkat dagu, menatap ke atas dengan tekad">
-    <p class="cerita taruh" style="--x:calc(54vw - 18svh - min(26vw,22rem));--y:44svh;--w:min(26vw,22rem);--mx:4vw;--my:4svh;--mw:92vw" data-dalam="1.7" data-masuk="0.1" data-dari="kiri">Detektif Cek Agent turun tangan. Dia menyamar jadi pengguna biasa yang polos dan banyak tanya.</p>
-    <p class="cerita taruh" style="--x:calc(47vw + 18svh);--y:74svh;--w:min(26vw,22rem);--mx:4vw;--my:82svh;--mw:92vw" data-dalam="1.9" data-masuk="0.26" data-dari="bawah">“Saya pura-pura jadi <em>user biasa</em>. Tidak pernah kirim uang sepeser pun.”</p>
-  </PanelPotret>
 
   <PanelTinta bab={3} judul="Bab 3: interogasi lima tes" ar={1.8} gerak={K.interogasi} miring={-1} mgeser="-28vw" tinggi={260}
     alt="Detektif duduk berhadapan dengan robot berkepala TV yang tersenyum di bawah lampu gantung">
