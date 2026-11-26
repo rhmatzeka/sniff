@@ -91,6 +91,30 @@ function framePanel(): void {
   });
 }
 
+// ---------- bab tangga ----------
+// awan membelah, bulan naik keluar layar, kamera mendorong masuk (HP: menggeser ke monolit), detektif menaiki tangga
+const tg = $<HTMLElement>(document, '.tg');
+const T = tg && {
+  kiri: $<SVGElement>(tg, '.tg-awan.kiri'), kanan: $<SVGElement>(tg, '.tg-awan.kanan'), bulan: $<HTMLElement>(tg, '.tg-bulan'),
+  kamera: $<HTMLElement>(tg, '.tg-kamera'), tokoh: $<HTMLElement>(tg, '.tg-tokoh'),
+};
+function frameTangga(): void {
+  if (!tg || !T) return;
+  const r = tg.getBoundingClientRect();
+  if (r.bottom < -innerHeight || r.top > innerHeight * 1.5) return;
+  const p = klem(-r.top / Math.max(1, r.height - innerHeight));
+  const hp = innerWidth < 700;
+  const a = ease(seg(p, 0.02, 0.62));
+  if (T.kiri) T.kiri.style.transform = `translate(${-36 * a}%, ${6 * a}%) scale(${1.12 - 0.1 * a})`;
+  if (T.kanan) T.kanan.style.transform = `translate(${34 * a}%, ${10 * a}%) scale(${1.1 - 0.08 * a})`;
+  const b = ease(seg(p, 0.1, 0.6));
+  if (T.bulan) T.bulan.style.transform = `translateY(${-70 * b}svh) rotate(${-14 * b}deg)`;
+  const k = ease(seg(p, 0.06, 0.96));
+  if (T.kamera) T.kamera.style.transform = `translateX(${hp ? -17 * k : 0}%) scale(${1 + (hp ? 0.12 : 0.18) * k})`;
+  const n = ease(seg(p, 0.42, 0.94));
+  if (T.tokoh) T.tokoh.style.transform = `translate(${(hp ? 60 : 32) * n}%, ${-40 * n}%) scale(${1 - 0.3 * n})`;
+}
+
 // ---------- bab untuk musik ----------
 const bab = [...document.querySelectorAll<HTMLElement>('[data-bab]')];
 let babAktif = 0;
@@ -114,10 +138,19 @@ function framePointer(): void {
 }
 
 let antre = false;
-const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => { antre = false; framePembuka(); framePanel(); frameBab(); }); } };
+const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => { antre = false; framePembuka(); framePanel(); frameTangga(); frameBab(); }); } };
 
 hidupkanSemua();
 // video tinta (jalan/menengok/potret) hanya diputar saat terlihat
+// WebKit (Safari, semua browser iOS) tidak menampilkan alpha VP9: video.alfa ditukar ke WebP animasinya
+const ua = navigator.userAgent;
+if (/AppleWebKit/.test(ua) && !/Chrome\/|Chromium|Android/.test(ua)) {
+  document.querySelectorAll<HTMLVideoElement>('video.alfa[data-webp]').forEach((v) => {
+    const img = new Image(v.width, v.height);
+    img.src = reduce ? v.poster : v.dataset['webp']!; img.alt = v.getAttribute('aria-label') ?? ''; img.decoding = 'async'; img.loading = 'lazy';
+    v.replaceWith(img);
+  });
+}
 const video = [...document.querySelectorAll<HTMLVideoElement>('video.putar')];
 if (!reduce) {
   const io = new IntersectionObserver((es) => es.forEach((e) => {
