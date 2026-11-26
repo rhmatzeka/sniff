@@ -3,9 +3,9 @@
 // awan putih naik, detektif muncul dari bawah panel, panel kecil dan kotak cerita masuk. Gulir digerakkan
 // komik-tinta.ts (variabel --p..), parallax pointer lewat data-dalam.
 import Kaca from './Kaca.astro';
-import { sapuan, awan, bayangan, lantai, anginJalan } from '../data/tinta';
+import { sapuan, bayangan, lantai, anginJalan, awanDidih } from '../data/tinta';
 import type { Gerak } from '../scripts/gerak';
-const aw = awan(1600, 700, 5), aw2 = awan(1600, 700, 23, 0.5);
+const aw = awanDidih(1600, 700, 5);
 const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
   { tipe: 'hujan', kotak: [0, 0, 1, 1], kuat: 0.25, laju: 2 },
   { tipe: 'ayun', kotak: [0, 0, 1, 1], kuat: 0.012, laju: 1.3, poros: [0.5, 1.4] },
@@ -32,8 +32,13 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
         <p class="petunjuk">Gratis. Tanpa login dan tidak ada dana yang dikirim.</p>
         <div id="masuk" class="masuk" role="group" aria-label="Pilihan suara"><span>Ceritanya lebih seru dengan musik jazz malam.</span><button type="button" class="tombol" data-suara="1">Masuk dengan suara</button><button type="button" class="tombol tombol-pelan" data-suara="0">Tanpa suara</button></div>
       </div>
-      <svg class="pmb-awan belakang" data-dalam="0.45" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d={aw2.badan} fill="#d9d6cd" /></svg>
-      <svg class="pmb-awan depan" data-dalam="0.7" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path d={aw.badan} fill="#efede6" /><path class="bintik" d={aw.bintik} fill="#efede6" /></svg>
+      <svg class="pmb-awan depan" data-dalam="0.7" viewBox="0 0 1600 700" preserveAspectRatio="xMidYMax slice" aria-hidden="true" data-atas={aw.atasGunung.toFixed(0)}>
+        <defs><filter id="goo-awan" x="-2%" y="-12%" width="104%" height="116%" color-interpolation-filters="sRGB">
+          <feGaussianBlur in="SourceGraphic" stdDeviation="5" />
+          <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 20 -8" />
+        </filter></defs>
+        <g filter="url(#goo-awan)" fill="#efede6"><g class="pita" set:html={aw.pita}></g><g class="gunung" set:html={aw.gunung}></g></g>
+      </svg>
       <div class="pmb-tanah" data-dalam="0.8" aria-hidden="true">
         <svg class="lantai jauh" viewBox="0 0 3200 400" preserveAspectRatio="none" set:html={lantai(1600, 400, 6, 21, 0, 0.45)}></svg>
         <svg class="lantai dekat" viewBox="0 0 3200 400" preserveAspectRatio="none" set:html={lantai(1600, 400, 6, 44, 0.5, 1)}></svg>
@@ -62,7 +67,7 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
 .pmb-langit{position:absolute;inset:-4%;width:108%;height:108%}
 .pmb-langit .sapu{animation:sapu 26s ease-in-out infinite alternate}
 @keyframes sapu{to{transform:translateX(-60px)}}
-.pmb-judul{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5.5rem 1.2rem 9rem;color:var(--kertas)}
+.pmb-judul{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:5.5rem 1.2rem clamp(9rem,24svh,15rem);color:var(--kertas)}
 .pmb-judul h1{font-size:clamp(2.7rem,10.5vw,7rem);line-height:.92;text-transform:uppercase;letter-spacing:.01em;margin:0 0 1rem;text-wrap:initial}
 .pmb-judul h1 span{display:block;font-size:.4em;letter-spacing:.12em;margin-bottom:.1em}
 .pmb-judul .lead{font-size:clamp(.98rem,2.2vw,1.12rem);max-width:34rem;color:#dcd7cc;margin:0 auto .3rem}
@@ -73,11 +78,13 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
 .pmb-judul .masuk[hidden]{display:none}
 .pmb-judul .masuk .tombol{min-height:2.2rem;padding:.3rem .7rem;font-size:.66rem}
 .pmb-awan{position:absolute;left:-6%;width:112%;bottom:0;height:70%;z-index:1;pointer-events:none;overflow:visible}
-.pmb-awan.belakang path{animation:didih 9s ease-in-out infinite alternate}
-.pmb-awan.depan path{animation:didih 7s ease-in-out infinite alternate-reverse}
-.pmb-awan .bintik{animation:bintik 5s ease-in-out infinite alternate}
-@keyframes didih{to{transform:translate(-18px,6px) scale(1.012)}}
-@keyframes bintik{to{transform:translate(10px,-14px)}}
+/* awan bergolak: tiap lingkaran berdenyut, cipratan lepas dari puncak dan naik mengecil; filter goo meleburnya */
+.pmb-awan .pita,.pmb-awan .gunung{will-change:transform}
+.pmb-awan .dd,.pmb-awan .cp{transform-box:fill-box;transform-origin:50% 50%}
+.pmb-awan .dd{animation:didih ease-in-out infinite alternate}
+.pmb-awan .cp{animation:ciprat ease-in infinite}
+@keyframes didih{from{transform:scale(.86)}to{transform:scale(1.14) translateY(-4px)}}
+@keyframes ciprat{0%{transform:translate(0,0) scale(1)}70%{opacity:1}100%{transform:translate(var(--dx),var(--dy)) scale(.15);opacity:0}}
 /* lantai + angin mengalir terus ke kiri: detektif menghadap kanan jadi terlihat terus berjalan */
 .pmb-tanah{position:absolute;inset:0;z-index:1;opacity:0;pointer-events:none;overflow:hidden}
 .lantai{position:absolute;left:0;width:200%;animation:alir linear infinite}
@@ -123,5 +130,5 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
   .pmb-c2{left:4vw;right:4vw;top:auto;bottom:4%}
   .pmb-judul .petunjuk,.pmb-judul .masuk span{background:rgba(22,21,20,.72);padding:.15rem .5rem}
 }
-@media (prefers-reduced-motion:reduce){.pmb-langit .sapu,.pmb-awan path,.lantai,.angin-jalan,.hp-layar i{animation:none}.hp-layar i{opacity:1}}
+@media (prefers-reduced-motion:reduce){.pmb-langit .sapu,.pmb-awan .dd,.pmb-awan .cp,.lantai,.angin-jalan,.hp-layar i{animation:none}.hp-layar i{opacity:1}}
 </style>

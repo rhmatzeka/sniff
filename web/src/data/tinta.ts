@@ -162,3 +162,52 @@ export function debu(w = 1600, h = 900, n = 40, benih = 53, y0 = 0.45, y1 = 1, w
   }
   return out;
 }
+
+/**
+ * Awan bergolak gaya referensi: lingkaran yang dilebur filter "goo" (blur + ambang alfa) jadi satu bentuk cair
+ * bertepi organik. Geometri = bentuk AKHIR (dasar rata di `dasar`*h, gundukan tengah), dibagi dua grup supaya
+ * bisa digeser terpisah saat gulir: `pita` (dasar selebar layar) dan `gunung` (gundukan + cipratan naik).
+ * Tiap lingkaran berdenyut (.dd, durasi/jeda acak lewat style) dan cipratan (.cp) lepas dari puncak lalu naik
+ * mengecil (--dx/--dy). Satuan viewBox w x h.
+ */
+export function awanDidih(w = 1600, h = 700, benih = 5, dasar = 0.62): { pita: string; gunung: string; atasGunung: number } {
+  S = benih;
+  const bulat = (x: number, y: number, r: number, kelas: string, gaya: string): string =>
+    `<circle class="${kelas}" cx="${f(x)}" cy="${f(y)}" r="${f(r)}" style="${gaya}"/>`;
+  const denyut = (): string => `animation-duration:${f(1.8 + acak() * 2.6)}s;animation-delay:${f(-acak() * 4)}s`;
+  const yDasar = h * dasar;
+  // pita: kotak dasar (memanjang jauh ke bawah) + deretan tonjolan di tepi atasnya
+  let pita = `<rect x="-60" y="${f(yDasar)}" width="${w + 120}" height="${f(h - yDasar + 170)}"/>`;
+  for (let x = -80; x < w + 80; x += 26 + acak() * 38) {
+    const r = 20 + acak() * 34;
+    pita += bulat(x, yDasar + 6 + (acak() - 0.5) * 18, r, 'dd', denyut());
+  }
+  // cipratan kecil dari tepi atas pita (layar judul sudah bergolak sebelum gundukan naik)
+  for (let i = 0; i < 16; i++) {
+    const x = w * (0.08 + acak() * 0.84), r = 6 + acak() * 13, durasi = 2 + acak() * 2.2;
+    pita += bulat(x, yDasar - 4, r, 'cp', `--dx:${f((acak() - 0.5) * 50)}px;--dy:${f(-30 - acak() * 50)}px;animation-duration:${f(durasi)}s;animation-delay:${f(-acak() * durasi)}s`);
+  }
+  const tinggi = (x: number): number => Math.exp(-Math.pow((x - w * 0.52) / (w * 0.21), 2));
+  // gunung: kaki lebar menyatu ke pita, makin ke atas makin sempit (tumpukan lingkaran seperti kumulus)
+  let gunung = `<rect x="${f(w * 0.16)}" y="${f(yDasar - 10)}" width="${f(w * 0.72)}" height="${f(h - yDasar + 20)}"/>`;
+  let atas = yDasar;
+  for (let lapis = 0; lapis <= 6; lapis++) {
+    for (let x = w * 0.12; x < w * 0.92; x += 30 + acak() * 40) {
+      const t = tinggi(x);
+      if (t < 0.12 + lapis * 0.13) continue;
+      const r = 26 + t * (72 - lapis * 7) + acak() * 22;
+      const y = yDasar - t * h * (0.08 + lapis * 0.075) + (acak() - 0.5) * 26;
+      atas = Math.min(atas, y - r);
+      gunung += bulat(x + (acak() - 0.5) * 34, y, r, 'dd', denyut());
+    }
+  }
+  // cipratan: gumpalan kecil yang lepas dari puncak dan naik sambil mengecil (berulang, jeda acak)
+  // titik awal di permukaan gundukan (kira-kira), lalu naik 60-200 satuan sambil mengecil dan memudar
+  for (let i = 0; i < 30; i++) {
+    const x = w * (0.3 + acak() * 0.44), t = tinggi(x);
+    const y = yDasar - t * h * 0.53 + 14 + acak() * 24, r = 8 + acak() * 20;
+    const durasi = 2.2 + acak() * 2.4;
+    gunung += bulat(x, y, r, 'cp', `--dx:${f((acak() - 0.5) * 80)}px;--dy:${f(-60 - acak() * 140)}px;animation-duration:${f(durasi)}s;animation-delay:${f(-acak() * durasi)}s`);
+  }
+  return { pita, gunung, atasGunung: atas };
+}
