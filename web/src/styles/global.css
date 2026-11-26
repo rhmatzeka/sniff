@@ -374,3 +374,21 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
   .pt-lebar .taruh{top:calc(var(--my,var(--y)) + 16svh)!important;translate:none!important}
   .tg .tg-geser{position:relative;transform:none!important}
 }
+
+/* HP tangga: awan putih di langit yang terlihat (jendela daratan ~35-92%), membelah saat panel lewat.
+   Digerakkan scroll timeline di compositor supaya tidak tertinggal gulir; tanpa dukungan: diam setengah terbuka. */
+@media (max-width:700px){
+  /* langit HP jauh lebih tinggi dari daratan: awan dinaikkan ke langit di atas cakrawala */
+  .tg-awan.kiri{left:27%;width:40%;height:95%;bottom:52%;transform:translateX(-12%)}
+  .tg-awan.kanan{left:55%;width:40%;height:85%;bottom:56%;transform:translateX(12%)}
+  .tg .tg-kamera{transform:none!important}
+  .tg .tg-bulan{transform:none!important}
+}
+@supports (animation-timeline: view()) {
+  @media (max-width:700px) {
+    .stl .tg-awan.kiri{animation:awan-kiri linear both;animation-timeline:view();animation-range:cover 40% cover 95%}
+    .stl .tg-awan.kanan{animation:awan-kanan linear both;animation-timeline:view();animation-range:cover 40% cover 95%}
+  }
+}
+@keyframes awan-kiri{from{transform:translateX(8%) scale(1.06)}to{transform:translateX(-48%) scale(.95)}}
+@keyframes awan-kanan{from{transform:translateX(-8%) scale(1.05)}to{transform:translateX(46%) scale(.95)}}

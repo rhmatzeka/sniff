@@ -175,7 +175,8 @@ const T = tg && {
   tokoh: $<HTMLElement>(tg, '.tg-tokoh'), darat: $<HTMLElement>(tg, '.tg-darat'),
 };
 function frameTangga(): void {
-  if (!tg || !T) return;
+  // HP: bagian tidak menempel dan gerak awan digerakkan CSS (global.css); JS di sini hanya untuk desktop
+  if (!tg || !T || innerWidth < 700) return;
   const r = kotak(tg);
   if (r.bottom < -innerHeight || r.top > innerHeight * 1.5) return;
   const p = klem(-r.top / Math.max(1, r.height - innerHeight));

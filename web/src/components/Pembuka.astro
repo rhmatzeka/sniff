@@ -136,11 +136,12 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
 .pmb-c2{right:8vw;bottom:9%}
 @media (max-width:700px){
   .pmb-tokoh{height:56%;bottom:7%}
-  .pmb-in1{left:4vw;top:12%;width:42vw}
-  .pmb-in2{right:4vw;top:12%;width:42vw}
+  /* seperti referensi HP: panel kecil dan kotak cerita menyilang tepi bingkai bergantian kiri/kanan */
+  .pmb-in1{left:-1vw;top:37%;width:50vw}
+  .pmb-in2{right:-1vw;left:auto;top:auto;bottom:17%;width:50vw}
   .cerita{max-width:none;font-size:.62rem;padding:.55rem .75rem;line-height:1.6}
-  .pmb-c1{left:4vw;right:4vw;top:auto;bottom:calc(4% + 5.6rem)}
-  .pmb-c2{left:4vw;right:4vw;top:auto;bottom:4%}
+  .pmb-c1{left:22vw;right:-1vw;top:21%;bottom:auto}
+  .pmb-c2{left:-1vw;right:14vw;top:auto;bottom:5%}
   .pmb-judul .petunjuk,.pmb-judul .masuk span{background:rgba(22,21,20,.72);padding:.15rem .5rem}
   /* HP: isi judul mulai di bawah menu (huruf besar di pengaturan HP membuat isinya lebih tinggi dari layar),
      ukuran teks ikut lebar layar supaya muat */
