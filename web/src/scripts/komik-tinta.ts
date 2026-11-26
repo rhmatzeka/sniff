@@ -160,11 +160,6 @@ function framePanel(): void {
       gaya(a.panel, 'opacity', String(klem(k * 1.4)));
       gaya(a.panel, 'transform', `translateY(${(1 - k) * 30}svh) rotate(${a.miring * (1 - k) * 2 + a.miring * 0.25}deg) scale(${0.94 + 0.06 * k})`);
     }
-    if (!stl && a.el.classList.contains('pt-lebar') && innerWidth < 700) {
-      const t = `0 ${(17 - 30 * p).toFixed(2)}svh`;
-      gaya(a.panel, 'translate', t);
-      a.m.forEach((m) => { if (m.el.classList.contains('taruh')) gaya(m.el, 'translate', t); });
-    }
     if (a.lensa && !stl) gaya(a.lensa, 'transform', `scale(${1.14 - 0.12 * ease(p)}) translateY(${(0.5 - p) * 3}%)`);
   });
 }
@@ -190,7 +185,7 @@ function frameTangga(): void {
   // posisi atas panel (svh): mulai agak ke bawah layar, akhir: dasar panel di 92% layar
   const awal = hp ? 20 : 16, akhir = Math.min(awal, (hp ? 96 : 92) - tinggiPanel);
   const g = ease(seg(p, 0.04, 0.9));
-  if (T.geser) gaya(T.geser, 'transform', `translateY(${((awal + (akhir - awal) * g) * vh).toFixed(1)}px)`);
+  if (T.geser && !hp) gaya(T.geser, 'transform', `translateY(${((awal + (akhir - awal) * g) * vh).toFixed(1)}px)`);
   const a = ease(seg(p, 0.02, 0.6));
   if (T.kiri) gaya(T.kiri, 'transform', `translate(${-38 * a}%, ${6 * a}%) scale(${1.12 - 0.1 * a})`);
   if (T.kanan) gaya(T.kanan, 'transform', `translate(${36 * a}%, ${10 * a}%) scale(${1.1 - 0.08 * a})`);

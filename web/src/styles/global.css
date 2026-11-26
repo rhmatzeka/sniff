@@ -337,8 +337,7 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 /* HP: panel lebar = bingkai potret tinggi yang ikut bergulir (translate), digabung dengan animasi masuknya */
 @supports (animation-timeline: view()) {
   @media (max-width:700px) {
-    .stl .pt-lebar .pt-panel{animation:panel-g linear both,panel-hp linear both;animation-timeline:--bagian,--bagian;
-      animation-range:cover 0% contain 0%,contain 0% contain 100%}
+    .stl .pt-lebar .pt-panel{animation:panel-g linear both;animation-timeline:--bagian;animation-range:cover 0% cover 40%}
   }
 }
 @keyframes panel-hp{from{translate:0 17svh}to{translate:0 -13svh}}
@@ -358,9 +357,20 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 /* HP: komponen panel lebar bergeser bersama bingkainya (bingkai ikut bergulir), tidak meluncur di atas gambar */
 @supports (animation-timeline: view()) {
   @media (max-width:700px) {
-    .stl .pt-lebar .taruh{animation:panel-hp linear both;animation-timeline:--bagian;animation-range:contain 0% contain 100%}
+    .stl .pt-lebar .taruh{animation:none}
   }
 }
 /* masuk berurutan begitu terlihat (jeda diisi JS per urutan) */
 .pt [data-masuk],.masuk-css{transition-delay:var(--jeda,0s)}
 .pt [data-masuk]:not(.tampil),.masuk-css:not(.tampil){transition-delay:0s}
+
+/* HP: bab 2-5 TIDAK menempel. Bagian setinggi panelnya sendiri dan bergulir 1:1 mengikuti jari seperti halaman
+   biasa; komponen kecil ikut bergulir bersama panel (tidak ada gulir yang terasa "menunggu"). */
+@media (max-width:700px){
+  .pt.pt-lebar,.pt.tg{height:auto!important}
+  .pt-lebar>.pt-lekat,.tg>.pt-lekat{position:relative;height:auto;overflow:visible;padding:7svh 0 9svh}
+  .pt-lebar .pt-panel{translate:none!important}
+  /* posisi komponen (dulu relatif layar lengket) dijaga sama terhadap panel: panel kini mulai di 7svh */
+  .pt-lebar .taruh{top:calc(var(--my,var(--y)) + 16svh)!important;translate:none!important}
+  .tg .tg-geser{position:relative;transform:none!important}
+}
