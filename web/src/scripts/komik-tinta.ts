@@ -5,6 +5,7 @@
 //                  jadi tidak bentrok dengan `transform` milik animasi gulir)
 // Event cek:scene (data-bab) untuk musik dan cek:sfx untuk elemen ber-data-sfx.
 import { hidupkanSemua } from './gerak';
+import { hidupkanBingkaiTinta } from './bingkai-tinta';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const klem = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
@@ -185,6 +186,7 @@ let antre = false;
 const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => { antre = false; framePembuka(); framePanel(); frameTangga(); frameBab(); }); } };
 
 hidupkanSemua();
+hidupkanBingkaiTinta();
 // video tinta (jalan/menengok/potret) hanya diputar saat terlihat
 // WebKit (Safari, semua browser iOS) tidak menampilkan alpha VP9: video.alfa ditukar ke WebP animasinya
 const ua = navigator.userAgent;
