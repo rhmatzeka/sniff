@@ -8,7 +8,7 @@
 import VideoAlfa from './VideoAlfa.astro';
 import { awan, anginData } from '../data/tinta';
 interface Props { bab: number; judul: string; alt: string; tinggi?: number }
-const { bab, judul, alt, tinggi = 360 } = Astro.props;
+const { bab, judul, alt, tinggi = 280 } = Astro.props;
 const id = `tg-${bab}`;
 const aw1 = awan(1600, 700, 23, 0.7), aw2 = awan(1600, 700, 64, 0.74);
 ---
