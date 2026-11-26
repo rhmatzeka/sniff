@@ -54,14 +54,16 @@ const P = pmb && {
   in1: $<HTMLElement>(pmb, '.pmb-in1'), in2: $<HTMLElement>(pmb, '.pmb-in2'), c1: $<HTMLElement>(pmb, '.pmb-c1'), c2: $<HTMLElement>(pmb, '.pmb-c2'),
 };
 const bunyi = new Set<string>();
-function sfxSekali(kunci: string, nama: string, k: number): void {
-  if (k > 0.9 && !bunyi.has(kunci)) { bunyi.add(kunci); dispatchEvent(new CustomEvent('cek:sfx', { detail: nama })); }
-  if (k < 0.1) bunyi.delete(kunci);
-}
-function masuk(el: HTMLElement | null | undefined, k: number, dx: number, dy: number, rot = 0): void {
-  if (!el || stl) return;
-  gaya(el, 'opacity', String(k));
-  gaya(el, 'transform', `translate(${dx * (1 - k)}px, ${dy * (1 - k)}px) rotate(${rot * (1 - k)}deg)`);
+// Komponen kecil (kotak cerita, balon, panel kecil, cap) masuk SEKALI dengan transisi CSS berbasis waktu begitu
+// gulir melewati titik masuknya, lalu diam di tempat (tidak ikut maju-mundur bersama gulir) seperti referensi.
+// Kembali tersembunyi kalau digulir balik ke atas titik itu.
+function picu(el: HTMLElement | null | undefined, tampil: boolean, kunci: string, sfx = ''): void {
+  if (!el) return;
+  const kini = el.classList.contains('tampil');
+  if (tampil === kini) return;
+  el.classList.toggle('tampil', tampil);
+  if (tampil && sfx && !bunyi.has(kunci)) { bunyi.add(kunci); dispatchEvent(new CustomEvent('cek:sfx', { detail: sfx })); }
+  if (!tampil) bunyi.delete(kunci);
 }
 // Awan bergolak (SVG viewBox 1600x700, xMidYMax slice, kotak 112% x 70% di dasar .pmb-lekat) punya dua grup:
 // .pita (dasar selebar layar) dan .gunung (gundukan + cipratan). Di layar judul pita sudah tampil di dasar layar
@@ -132,11 +134,10 @@ function framePembuka(): void {
   if (P.tokoh) { gaya(P.tokoh, 'transform', `translateY(${(1 - t) * 125}%)`); gaya(P.tokoh, 'visibility', t > 0 ? 'visible' : 'hidden'); }
   if (P.isi) gaya(P.isi, 'transform', `scale(${1 + 0.06 * ease(seg(p, 0.55, 1))})`);
   // 5) panel kecil dan kotak cerita
-  const k1 = ease(seg(p, 0.5, 0.6)), k2 = ease(seg(p, 0.58, 0.68)), k3 = ease(seg(p, 0.66, 0.76)), k4 = ease(seg(p, 0.74, 0.84));
-  masuk(P.in1, k1, -40, innerHeight * 0.5, -3); sfxSekali('in1', 'whoosh', k1);
-  masuk(P.c1, k2, -60, 0);
-  masuk(P.in2, k3, 80, -30, 3); sfxSekali('in2', 'phone', k3);
-  masuk(P.c2, k4, 0, 40);
+  picu(P.in1, p >= 0.5, 'in1', 'whoosh');
+  picu(P.c1, p >= 0.58, 'c1');
+  picu(P.in2, p >= 0.66, 'in2', 'phone');
+  picu(P.c2, p >= 0.74, 'c2');
 }
 
 // ---------- panel komik ----------
@@ -146,7 +147,6 @@ const panel: Pt[] = [...document.querySelectorAll<HTMLElement>('.pt')].map((el) 
   el, panel: $<HTMLElement>(el, '.pt-panel'), lensa: $<HTMLElement>(el, '.pt-lensa'), miring: Number(el.dataset['miring'] ?? -1.2),
   m: [...el.querySelectorAll<HTMLElement>('[data-masuk]')].map((x) => ({ el: x, a: Number(x.dataset['masuk']), dari: x.dataset['dari'] ?? 'bawah', sfx: x.dataset['sfx'] ?? '' })),
 }));
-const arah: Record<string, [number, number, number]> = { kiri: [-70, 0, -2], kanan: [80, -16, 3], atas: [0, -50, 0], bawah: [0, 50, 0] };
 function framePanel(): void {
   panel.forEach((a, i) => {
     const r = kotak(a.el);
@@ -162,11 +162,7 @@ function framePanel(): void {
     if (!stl && a.el.classList.contains('pt-lebar') && innerWidth < 700) gaya(a.panel, 'translate', `0 ${(17 - 30 * p).toFixed(2)}svh`);
     if (a.lensa && !stl) gaya(a.lensa, 'transform', `scale(${1.14 - 0.12 * ease(p)}) translateY(${(0.5 - p) * 3}%)`);
     a.m.forEach((m, j) => {
-      const km = ease(seg(p, m.a, m.a + 0.12));
-      if (stl) { /* CSS yang menggerakkan; di sini hanya bunyi */ }
-      else if (m.dari === 'cap') { gaya(m.el, 'opacity', String(km)); gaya(m.el, 'transform', `scale(${1 + 1.4 * (1 - km)}) rotate(${-8 + 4 * (1 - km)}deg)`); }
-      else { const [dx, dy, rot] = arah[m.dari] ?? [0, 50, 0]; masuk(m.el, km, dx, dy, rot); }
-      if (m.sfx) sfxSekali(`p${i}-${j}`, m.sfx, km);
+      picu(m.el, p >= m.a, `p${i}-${j}`, m.sfx);
     });
   });
 }
@@ -205,7 +201,7 @@ function frameTangga(): void {
   const sMaks = Math.max(1, (akhir * vh + 0.92 * H - 10 * vh) / ((0.92 - atasTokoh) * H));
   const k = ease(seg(p, 0.1, 1));
   const s = Math.min(1 + (hp ? 0.2 : 0.42) * k, sMaks);
-  if (T.kamera) gaya(T.kamera, 'transform', `translateX(${hp ? -50 * ease(seg(p, 0.5, 1)) : 0}%) scale(${s.toFixed(4)})`);
+  if (T.kamera) gaya(T.kamera, 'transform', `scale(${s.toFixed(4)})`);
 }
 
 // ---------- bab untuk musik ----------
@@ -269,7 +265,7 @@ if (!reduce) {
 }
 if (reduce) {
   document.documentElement.classList.add('tenang');
-  if (P?.lekat) for (const el of [P.in1, P.in2, P.c1, P.c2]) if (el) gaya(el, 'opacity', '1');
+  document.querySelectorAll('.masuk-css, [data-masuk]').forEach((el) => el.classList.add('tampil'));
 } else {
   addEventListener('scroll', gulir, { passive: true });
   addEventListener('resize', gulir);

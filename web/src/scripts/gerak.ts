@@ -141,7 +141,7 @@ function hidupkan(canvas: HTMLCanvasElement, reduce: boolean): void {
   };
   // Gambar diunduh saat adegan mendekati layar; hanya digambar saat terlihat (hemat kuota dan baterai HP).
   new IntersectionObserver(([e]) => {
-    if (e?.isIntersecting && !img.src) img.src = cfg.hp && innerWidth < 700 ? cfg.hp : cfg.gambar;
+    if (e?.isIntersecting && !img.src) img.src = cfg.gambar; // HP memakai bingkai tinggi yang memperbesar ilustrasi: selalu resolusi penuh
   }, { rootMargin: '150% 0px' }).observe(canvas);
   new IntersectionObserver(([e]) => {
     jalan = !!e?.isIntersecting;
