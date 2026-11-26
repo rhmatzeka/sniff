@@ -1,60 +1,69 @@
 ---
-// Bab tangga (koreografi meniru santionispirits 0:43-1:07): panel lebar bertepi atas tak rata, langit arang
-// dengan awan putih flat yang membelah saat digulir, bulan arsir menembus bingkai lalu naik keluar layar,
-// monolit dengan mata merah si bot di ujung tangga, detektif dari belakang (video alpha 32 fps, mantel berkibar)
-// yang menaiki tangga sementara kamera mendorong masuk. Gerak gulir di komik-tinta.ts (frameTangga),
-// kotak cerita / balon / panel kaki lewat [data-masuk] seperti panel lain, parallax pointer lewat data-dalam.
+// Bab tangga (koreografi meniru santionispirits 0:43-1:07): panel TINGGI (lebih tinggi dari layar) bertepi atas
+// tak rata. Langit arang memanjang di atas daratan, awan putih flat membelah saat digulir, bulan arsir menembus
+// bingkai atas dan tetap terlihat (parallax pelan), monolit bermata merah di ujung tangga, detektif dari belakang
+// (video alpha 32 fps, mantel berkibar) diam di anak tangganya. Saat digulir panel naik pelan memperlihatkan bagian
+// bawahnya sambil kamera mendorong jauh ke arah kaki detektif (komik-tinta.ts frameTangga). Kotak cerita / balon /
+// panel kaki lewat [data-masuk] seperti panel lain, parallax pointer lewat data-dalam.
 import VideoAlfa from './VideoAlfa.astro';
 import { awan, sapuan, tiupan, debu } from '../data/tinta';
 interface Props { bab: number; judul: string; alt: string; tinggi?: number }
-const { bab, judul, alt, tinggi = 330 } = Astro.props;
+const { bab, judul, alt, tinggi = 360 } = Astro.props;
 const id = `tg-${bab}`;
 const aw1 = awan(1600, 700, 23, 0.7), aw2 = awan(1600, 700, 64, 0.74);
 ---
 <section class="pt tg" data-bab={bab} data-miring="-0.8" style={`--tinggi:${tinggi}svh`} aria-labelledby={id}>
   <h2 id={id} class="sembunyi">{judul}</h2>
   <div class="pt-lekat">
-    <div class="pt-panel tg-panel" data-dalam="0.5">
-      <div class="tg-klip">
-        <div class="tg-langit" aria-hidden="true">
-          <svg viewBox="0 0 1600 900" preserveAspectRatio="none" set:html={sapuan(1600, 900, 46, 29)}></svg>
-        </div>
-        <svg class="tg-awan kiri" data-dalam="0.25" viewBox="0 0 1600 700" preserveAspectRatio="none" aria-hidden="true"><path d={aw1.badan} /><path d={aw1.bintik} /></svg>
-        <svg class="tg-awan kanan" data-dalam="0.35" viewBox="0 0 1600 700" preserveAspectRatio="none" aria-hidden="true"><path d={aw2.badan} /><path d={aw2.bintik} /></svg>
-        <div class="tg-kamera">
-          <svg class="tg-tiup langit" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true" set:html={tiupan(1600, 900, 18, 41, 0.06, 0.52, '#ebe8df', [1.6, 3.8])}></svg>
-          <i class="tg-mata" aria-hidden="true"></i>
-          <picture>
-            <source media="(max-width:700px)" srcset="/komik/tangga-latar-kecil.webp" />
-            <img class="tg-latar" src="/komik/tangga-latar.webp" width="1536" height="832" alt={alt} loading="lazy" decoding="async" />
-          </picture>
-          <div class="tg-tokoh" data-dalam="0.9">
-            <VideoAlfa webm="/komik/tangga-tokoh.webm" webp="/komik/tangga-tokoh.webp" poster="/komik/tangga-tokoh-poster.webp"
-              alt="Detektif bermantel dari belakang, mantelnya berkibar ditiup angin" lebar={332} tinggi={640} />
+    <div class="tg-geser">
+      <div class="pt-panel tg-panel" data-dalam="0.5">
+        <div class="tg-klip">
+          <div class="tg-langit" aria-hidden="true">
+            <svg viewBox="0 0 1600 1330" preserveAspectRatio="none" set:html={sapuan(1600, 1330, 70, 29)}></svg>
           </div>
-          <svg class="tg-tiup depan" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"
-            set:html={tiupan(1600, 900, 15, 77, 0.4, 0.96, '#161616', [1.2, 2.8]) + debu(1600, 900, 60, 53, 0.4, 1, '#2a2622') + debu(1600, 900, 24, 61, 0.08, 0.5, '#ebe8df')}></svg>
+          <div class="tg-kamera">
+            <svg class="tg-tiup langit" viewBox="0 0 1600 1330" preserveAspectRatio="none" aria-hidden="true" set:html={tiupan(1600, 1330, 24, 41, 0.04, 0.6, '#ebe8df', [1.6, 3.8])}></svg>
+            <!-- kotak daratan = gambar latar (1536x832) di dasar panel; awan + mata memakai koordinat gambar -->
+            <div class="tg-darat">
+              <svg class="tg-awan kiri" data-dalam="0.25" viewBox="0 0 1600 700" preserveAspectRatio="none" aria-hidden="true"><path d={aw1.badan} /><path d={aw1.bintik} /></svg>
+              <svg class="tg-awan kanan" data-dalam="0.35" viewBox="0 0 1600 700" preserveAspectRatio="none" aria-hidden="true"><path d={aw2.badan} /><path d={aw2.bintik} /></svg>
+              <i class="tg-mata" aria-hidden="true"></i>
+              <picture>
+                <source media="(max-width:700px)" srcset="/komik/tangga-latar-kecil.webp" />
+                <img class="tg-latar" src="/komik/tangga-latar.webp" width="1536" height="832" alt={alt} loading="lazy" decoding="async" />
+              </picture>
+            </div>
+            <svg class="tg-tiup depan" viewBox="0 0 1600 1330" preserveAspectRatio="none" aria-hidden="true"
+              set:html={tiupan(1600, 1330, 18, 77, 0.45, 0.97, '#161616', [1.2, 2.8]) + debu(1600, 1330, 70, 53, 0.42, 1, '#2a2622') + debu(1600, 1330, 30, 61, 0.05, 0.55, '#ebe8df')}></svg>
+            <div class="tg-tokoh" data-dalam="0.9">
+              <VideoAlfa webm="/komik/tangga-tokoh.webm" webp="/komik/tangga-tokoh.webp" poster="/komik/tangga-tokoh-poster.webp"
+                alt="Detektif bermantel dari belakang, mantelnya berkibar ditiup angin" lebar={332} tinggi={640} />
+            </div>
+          </div>
         </div>
+        <svg class="tg-bingkai" viewBox="0 0 1000 833" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 16 H190 L200 1 H340 L350 16 H1000 V833 H0 Z" />
+        </svg>
+        <div class="tg-bulan" data-dalam="0.4" aria-hidden="true"><img src="/komik/tangga-bulan.webp" width="420" height="420" alt="" loading="lazy" decoding="async" /></div>
       </div>
-      <svg class="tg-bingkai" viewBox="0 0 1000 541" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 16 H190 L200 1 H340 L350 16 H1000 V541 H0 Z" />
-      </svg>
-      <div class="tg-bulan" data-dalam="0.4" aria-hidden="true"><img src="/komik/tangga-bulan.webp" width="420" height="420" alt="" loading="lazy" decoding="async" /></div>
     </div>
     <slot />
   </div>
 </section>
 
 <style is:global>
-.tg{--ar:1.846}
-.tg .pt-panel.tg-panel{background:none;aspect-ratio:var(--ar);width:min(86vw,calc(76svh * var(--ar)));margin-top:9svh}
+/* --ar panel (lebar/tinggi) dan --ard gambar latar; daratan menempati 1.2/1.846 = 65% bawah panel */
+.tg{--ar:1.2;--ard:1.846}
+.tg-geser{position:absolute;left:0;right:0;top:0;display:grid;justify-items:center;will-change:transform}
+.tg .pt-panel.tg-panel{background:none;aspect-ratio:var(--ar);width:min(86vw,1560px)}
 .tg .pt-panel.tg-panel::after{content:none}
-.tg-klip{position:absolute;inset:0;overflow:hidden;clip-path:polygon(0 3%,19% 3%,20% 0,34% 0,35% 3%,100% 3%,100% 100%,0 100%);background:#262422}
+.tg-klip{position:absolute;inset:0;overflow:hidden;clip-path:polygon(0 2%,19% 2%,20% 0,34% 0,35% 2%,100% 2%,100% 100%,0 100%);background:#262422}
 .tg-langit,.tg-langit svg{position:absolute;inset:0;width:100%;height:100%}
-.tg-awan{position:absolute;bottom:20%;height:62%;width:78%;fill:#f3f1ea;will-change:transform}
-.tg-awan.kiri{left:-14%}
-.tg-awan.kanan{left:30%;width:70%;height:54%;bottom:26%}
-.tg-kamera{position:absolute;inset:0;transform-origin:60% 64%;will-change:transform}
+.tg-kamera{position:absolute;inset:0;transform-origin:47% 92%;will-change:transform}
+.tg-darat{position:absolute;left:0;bottom:0;width:100%;aspect-ratio:var(--ard)}
+.tg-awan{position:absolute;bottom:8%;height:100%;width:80%;fill:#f3f1ea;will-change:transform}
+.tg-awan.kiri{left:-16%}
+.tg-awan.kanan{left:30%;width:72%;height:88%;bottom:20%}
 .tg-latar{position:absolute;inset:0;width:100%;height:100%;display:block}
 /* mata si bot: di lubang monolit (81,05% / 10,6% dari gambar latar) */
 .tg-mata{position:absolute;left:81.05%;top:10.6%;width:2.3%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;z-index:1;
@@ -63,26 +72,31 @@ const aw1 = awan(1600, 700, 23, 0.7), aw2 = awan(1600, 700, 64, 0.74);
 @keyframes mata-nyala{50%{filter:brightness(1.25)}}
 /* angin: potongan garis meluncur sepanjang lengkungnya ke kiri (searah kibaran mantel) + butir debu terbang */
 .tg-tiup{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
-.tg-tiup.depan{z-index:3}
+.tg-tiup.depan{z-index:1}
 .tg-tiup .tiup{fill:none;stroke-linecap:round;stroke-dasharray:26 100;stroke-dashoffset:26;animation:tg-tiup linear infinite}
 .tg-tiup.langit .tiup{opacity:.85}
 .tg-tiup.depan .tiup{opacity:.75}
 @keyframes tg-tiup{from{stroke-dashoffset:26}to{stroke-dashoffset:-100}}
 .tg-tiup .butir{opacity:0;animation:tg-butir linear infinite}
 @keyframes tg-butir{0%{transform:translate(0,0);opacity:0}12%{opacity:.85}50%{transform:translate(-420px,var(--dy))}88%{opacity:.7}100%{transform:translate(-840px,0);opacity:0}}
-.tg-tokoh{position:absolute;left:38%;bottom:4%;height:60%;aspect-ratio:332/640;transform-origin:50% 100%;will-change:transform;z-index:2}
+/* detektif berdiri di anak tangga bawah; besar seperti tokoh di referensi */
+.tg-tokoh{position:absolute;left:35%;bottom:3%;height:52%;aspect-ratio:332/640;z-index:2}
 .tg-tokoh video,.tg-tokoh img{width:100%;height:100%;display:block;object-fit:contain}
 .tg-bingkai{position:absolute;inset:-2px;width:calc(100% + 4px);height:calc(100% + 4px);fill:none;stroke:var(--tinta);stroke-width:4;vector-effect:non-scaling-stroke;filter:url(#goyang);pointer-events:none;overflow:visible;z-index:3}
 .tg-bingkai path{vector-effect:non-scaling-stroke;stroke-linejoin:round}
-.tg-bulan{position:absolute;left:58%;top:-21%;width:17%;aspect-ratio:1;z-index:4;will-change:transform}
+/* bulan menembus bingkai atas, di atas monolit */
+.tg-bulan{position:absolute;left:55%;top:-8%;width:26%;aspect-ratio:1;z-index:4;will-change:transform}
 .tg-bulan img{width:100%;height:100%;display:block;border-radius:50%;box-shadow:0 0 0 3px var(--tinta)}
 .tg .tg-inset{position:absolute;z-index:5;background:var(--tinta)}
 .tg .tg-inset img,.tg .tg-inset video{display:block;width:100%;height:auto}
 .tg .tg-inset::after{content:'';position:absolute;inset:0;border:3px solid var(--tinta);filter:url(#goyang-k);pointer-events:none}
 @media (max-width:700px){
-  /* HP: panel lebih lebar dari layar; mulai dengan detektif (x 47%) di tengah, kamera menggeser ke monolit (frameTangga) */
-  .tg .pt-panel.tg-panel{width:auto;height:54svh;margin-top:6svh;justify-self:start;margin-left:calc(50vw - .47 * 54svh * var(--ar))}
-  .tg-bulan{left:49%;top:-15%;width:15%}
+  /* HP: panel lebih lebar dari layar; detektif (x 47%) di tengah, kamera menggeser ke monolit (frameTangga) */
+  .tg{--ar:.9}
+  .tg-geser{justify-items:start}
+  .tg .pt-panel.tg-panel{width:150vw;margin-left:calc(50vw - .47 * 150vw)}
+  .tg-tokoh{height:40%}
+  .tg-bulan{left:52%;top:-5%;width:28%}
 }
 @media (prefers-reduced-motion:reduce){.tg-mata,.tg-mata::after,.tg-tiup .tiup,.tg-tiup .butir{animation:none}.tg-tiup{display:none}}
 </style>
