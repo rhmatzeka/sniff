@@ -295,7 +295,7 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 .panel-k .ly.cr{inset:auto;left:calc(var(--cl) * 100%);top:calc(var(--ct) * 100%);width:calc(var(--cw) * 100%);height:calc(var(--ch) * 100%)}
 .panel-k.besar .ly.cr{left:calc((100vw - var(--bw)) * var(--opx,.5) + var(--cl) * var(--bw));top:calc((100% - var(--bw) * 9 / 16) / 2 + var(--ct) * var(--bw) * 9 / 16);width:calc(var(--cw) * var(--bw));height:calc(var(--ch) * var(--bw) * 9 / 16)}
 
-/* Efek pointer (scripts/bingkai-tinta.ts): bingkai tinta panel besar + jejak tinta kursor */
+/* Bingkai tinta panel besar (scripts/bingkai-tinta.ts) */
 .bingkai-tinta{position:absolute;left:-24px;top:-24px;width:calc(100% + 48px);height:calc(100% + 48px);overflow:visible;pointer-events:none;z-index:3}
 .bingkai-js .pt-panel.berbingkai::after{content:none}
 .bingkai-js .pp-panel .pp-tepi{display:none}
@@ -303,4 +303,11 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 .bingkai-js .tg-bingkai{display:none}
 .bingkai-js .pmb-tepi{border:none;filter:none}
 .pmb-tepi .bingkai-tinta{opacity:var(--tepi,0)}
-.jejak-tinta{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60;mix-blend-mode:multiply}
+
+/* bagian di luar layar: animasi CSS dijeda (komik-tinta.ts) */
+.luar-layar,.luar-layar *{animation-play-state:paused!important}
+/* Lenis */
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
+.lenis.lenis-stopped{overflow:hidden}
