@@ -16,7 +16,7 @@ const $ = <T extends Element>(r: ParentNode, s: string): T | null => r.querySele
 const pmb = $<HTMLElement>(document, '.pmb');
 const P = pmb && {
   lekat: $<HTMLElement>(pmb, '.pmb-lekat'), judul: $<HTMLElement>(pmb, '.pmb-judul'),
-  awanD: $<SVGElement>(pmb, '.pmb-awan.depan'), awanB: $<SVGElement>(pmb, '.pmb-awan.belakang'),
+  awanD: $<SVGElement>(pmb, '.pmb-awan.depan'),
   tanah: $<SVGElement>(pmb, '.pmb-tanah'), tokoh: $<HTMLElement>(pmb, '.pmb-tokoh'), isi: $<HTMLElement>(pmb, '.pmb-kamera'),
   in1: $<HTMLElement>(pmb, '.pmb-in1'), in2: $<HTMLElement>(pmb, '.pmb-in2'), c1: $<HTMLElement>(pmb, '.pmb-c1'), c2: $<HTMLElement>(pmb, '.pmb-c2'),
 };
@@ -30,12 +30,16 @@ function masuk(el: HTMLElement | null | undefined, k: number, dx: number, dy: nu
   el.style.opacity = String(k);
   el.style.transform = `translate(${dx * (1 - k)}px, ${dy * (1 - k)}px) rotate(${rot * (1 - k)}deg)`;
 }
-// Jarak geser awal awan (px) supaya puncak awan (termasuk cipratan bintik) ada di bawah elemen judul terbawah.
-// Awan = SVG viewBox 1600x700, preserveAspectRatio xMidYMax slice, kotak 112% x 70% di dasar .pmb-lekat.
-let ukurAwan = '', geserAwan: [number, number] = [0, 0];
+// Awan bergolak (SVG viewBox 1600x700, xMidYMax slice, kotak 112% x 70% di dasar .pmb-lekat) punya dua grup:
+// .pita (dasar selebar layar) dan .gunung (gundukan + cipratan). Di layar judul pita sudah tampil di dasar layar
+// dan puncak gundukan baru mengintip tepat di bawah elemen judul terbawah (tulisan krem tidak boleh tertimpa awan
+// krem); saat digulir keduanya naik ke bentuk akhirnya. Nilai dalam satuan viewBox, dihitung ulang saat ukuran berubah.
+const PITA_TURUN = 146;
+let ukurAwan = '', geserAwan: [number, number] = [PITA_TURUN, PITA_TURUN];
+const awanPita = P ? $<SVGGElement>(pmb!, '.pmb-awan .pita') : null, awanGunung = P ? $<SVGGElement>(pmb!, '.pmb-awan .gunung') : null;
 function mulaiAwan(): [number, number] {
   const L = P?.lekat;
-  if (!L || !P) return geserAwan;
+  if (!L || !P?.awanD) return geserAwan;
   const kunci = `${L.clientWidth}x${L.clientHeight}`;
   if (kunci === ukurAwan) return geserAwan;
   ukurAwan = kunci;
@@ -46,17 +50,11 @@ function mulaiAwan(): [number, number] {
     if (el.hidden || !el.offsetHeight) continue;
     bawahTeks = Math.max(bawahTeks, el.offsetTop + el.offsetHeight);
   }
-  const batas = bawahTeks + L.clientHeight * 0.04;
-  const atasAlami = (svg: SVGElement | null): number => {
-    if (!svg) return L.clientHeight;
-    let y = 700;
-    for (const pth of svg.querySelectorAll<SVGGraphicsElement>('path')) y = Math.min(y, pth.getBBox().y);
-    return L.clientHeight - 700 * sk + y * sk;
-  };
-  geserAwan = [
-    Math.max(0.62 * Hk, batas - atasAlami(P.awanD)),
-    Math.max(0.58 * Hk, batas + L.clientHeight * 0.03 - atasAlami(P.awanB)),
-  ];
+  // ruang untuk cipratan yang naik dari puncak
+  const batas = bawahTeks + L.clientHeight * 0.02 + 50 * sk;
+  const atas = Number(P.awanD.dataset['atas'] ?? 200);
+  const atasAlami = L.clientHeight - 700 * sk + atas * sk;
+  geserAwan = [PITA_TURUN, Math.max(PITA_TURUN, (batas - atasAlami) / sk)];
   return geserAwan;
 }
 function framePembuka(): void {
@@ -77,9 +75,10 @@ function framePembuka(): void {
   // 3) awan naik dari bawah memenuhi separuh panel; posisi awalnya di bawah tulisan + tombol judul
   // (tulisan krem tidak terbaca di atas awan krem), dihitung dari ukuran layar
   const a = ease(seg(p, 0.04, 0.34));
-  const [mD, mB] = mulaiAwan();
-  if (P.awanD) P.awanD.style.transform = `translateY(${((1 - a) * mD).toFixed(1)}px) scale(${1 + a * 0.08})`;
-  if (P.awanB) P.awanB.style.transform = `translateY(${((1 - a) * mB).toFixed(1)}px) scale(${1 + a * 0.05})`;
+  const [mP, mG] = mulaiAwan();
+  if (awanPita) awanPita.style.transform = `translateY(${((1 - a) * mP).toFixed(1)}px)`;
+  if (awanGunung) awanGunung.style.transform = `translateY(${((1 - a) * mG).toFixed(1)}px)`;
+  if (P.awanD) P.awanD.style.transform = `scale(${1 + a * 0.08})`;
   if (P.tanah) P.tanah.style.opacity = String(ease(seg(p, 0.3, 0.42)));
   // 4) detektif muncul dari bawah panel, lalu kamera mendorong pelan
   const t = ease(seg(p, 0.28, 0.55));
