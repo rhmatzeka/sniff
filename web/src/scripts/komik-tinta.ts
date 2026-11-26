@@ -202,6 +202,23 @@ function frameTangga(): void {
   if (T.kamera) gaya(T.kamera, 'transform', `scale(${s.toFixed(4)})`);
 }
 
+// ---------- bab portal ----------
+// Desktop: panel tinggi naik pelan dari 14% layar sampai dasarnya di 94% layar, kamera mendorong ke detektif.
+const po = $<HTMLElement>(document, '.po');
+const PO = po && { geser: $<HTMLElement>(po, '.po-geser'), panel: $<HTMLElement>(po, '.po-panel'), kamera: $<HTMLElement>(po, '.po-kamera') };
+function framePortal(): void {
+  if (!po || !PO || innerWidth < 700) return;
+  const r = kotak(po);
+  if (r.bottom < -innerHeight || r.top > innerHeight * 1.5) return;
+  const p = klem(-r.top / Math.max(1, r.height - innerHeight));
+  const vh = innerHeight / 100, lebar = PO.panel?.offsetWidth ?? 0;
+  // akhir: pusat lingkaran merah (40% tinggi dinding) berada di 36% layar, lantai depan memenuhi bawah
+  const awal = 14, akhir = Math.min(awal, 36 - (0.4 * lebar / 1.3125) / vh);
+  const g = ease(seg(p, 0.02, 0.85));
+  gaya(PO.geser, 'transform', `translateY(${((awal + (akhir - awal) * g) * vh).toFixed(1)}px)`);
+  gaya(PO.kamera, 'transform', `scale(${(1 + 0.22 * ease(seg(p, 0.15, 1))).toFixed(4)})`);
+}
+
 // ---------- bab untuk musik ----------
 const bab = [...document.querySelectorAll<HTMLElement>('[data-bab]')];
 let babAktif = 0;
@@ -225,7 +242,7 @@ function framePointer(): void {
 }
 
 let antre = false;
-const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => { antre = false; framePembuka(); framePanel(); frameTangga(); frameBab(); }); } };
+const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => { antre = false; framePembuka(); framePanel(); frameTangga(); framePortal(); frameBab(); }); } };
 
 // Animasi CSS (awan, angin, denyut, mata, dst.) dihentikan di bagian yang tidak terlihat: hemat GPU/CPU.
 const luar = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('luar-layar', !e.isIntersecting)), { rootMargin: '200px 0px' });
