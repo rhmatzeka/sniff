@@ -278,3 +278,16 @@ export function anginData(w: number, h: number, kelompok: { garis?: [number, num
   }
   return out;
 }
+
+/** Arsiran lantai depan portal: goresan tinta memusat ke titik hilang di tengah (viewBox 1000 x 170). */
+export function lantaiPortal(n = 70, benih = 71): string {
+  S = benih;
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const u = (i + acak() * 0.6) / n, x0 = 500 + (u - 0.5) * 2600, y0 = 175;
+    const pj = 0.25 + acak() * 0.5, x1 = x0 + (500 - x0) * pj, y1 = y0 - (y0 - 4) * pj;
+    const tb = 0.8 + acak() * 2.6 * (1 - Math.abs(u - 0.5));
+    out += `<path d="M${f(x0)} ${f(y0)}L${f(x1)} ${f(y1)}" stroke="#161616" stroke-opacity="${(0.35 + acak() * 0.5).toFixed(2)}" stroke-width="${f(tb)}" stroke-linecap="round" stroke-dasharray="${f(20 + acak() * 80)} ${f(4 + acak() * 16)}"/>`;
+  }
+  return out;
+}
