@@ -367,5 +367,5 @@ html.lenis,html.lenis body{height:auto}
   }
 }
 /* masuk berurutan begitu terlihat (jeda diisi JS per urutan) */
-.pt [data-masuk]{transition-delay:var(--jeda,0s)}
-.pt [data-masuk]:not(.tampil){transition-delay:0s}
+.pt [data-masuk],.masuk-css{transition-delay:var(--jeda,0s)}
+.pt [data-masuk]:not(.tampil),.masuk-css:not(.tampil){transition-delay:0s}

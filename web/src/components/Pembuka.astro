@@ -53,15 +53,15 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
       </div></div>
     </div></div>
     <div class="pmb-tepi" aria-hidden="true" data-bingkai></div>
-    <div class="inset-tinta pmb-in1 masuk-css" data-dalam="1.7" style="--a:.5;--w:10%;--dx:-40px;--dy:50vh;--rot:-3deg"><video class="putar" muted loop playsinline preload="metadata" poster="/komik/wajah.jpg" aria-label="Close-up detektif menengok waspada di bawah hujan"><source src="/komik/wajah.mp4" type="video/mp4" /><source src="/komik/wajah.webm" type="video/webm" /></video></div>
-    <p class="cerita pmb-c1 masuk-css" data-dalam="1.9" style="--a:.58;--w:10%;--dx:-60px;--dy:0px;--rot:0deg">Di tengah kabut malam, seorang detektif berjalan sendirian.<br />Tugasnya membongkar bot penipu sebelum kamu kena.</p>
-    <div class="inset-tinta pmb-in2 masuk-css" data-dalam="1.5" style="--a:.66;--w:10%;--dx:80px;--dy:-30px;--rot:3deg"><canvas style={`--gbr:url(${hp.gambar})`} data-gerak={JSON.stringify(hp)} role="img" aria-label="Tangan memegang HP, chat dari bot bermunculan di layarnya"></canvas><div class="hp-layar" aria-hidden="true"><i class="b1"></i><i class="b2 k"></i><i class="b3 m"></i><i class="ketik"><b></b><b></b><b></b></i></div></div>
-    <p class="cerita pmb-c2 masuk-css" data-dalam="1.8" style="--a:.74;--w:10%;--dx:0px;--dy:40px;--rot:0deg">Jam sebelas malam. Sebuah bot muncul di chat kamu: <em>“dijamin untung 10%/hari.”</em></p>
+    <div class="inset-tinta pmb-in1 masuk-css" data-dalam="1.7" style="--jeda:0s;--a:.5;--w:10%;--dx:-40px;--dy:50vh;--rot:-3deg"><video class="putar" muted loop playsinline preload="metadata" poster="/komik/wajah.jpg" aria-label="Close-up detektif menengok waspada di bawah hujan"><source src="/komik/wajah.mp4" type="video/mp4" /><source src="/komik/wajah.webm" type="video/webm" /></video></div>
+    <p class="cerita pmb-c1 masuk-css" data-dalam="1.9" style="--jeda:.22s;--a:.58;--w:10%;--dx:-60px;--dy:0px;--rot:0deg">Di tengah kabut malam, seorang detektif berjalan sendirian.<br />Tugasnya membongkar bot penipu sebelum kamu kena.</p>
+    <div class="inset-tinta pmb-in2 masuk-css" data-dalam="1.5" style="--jeda:.44s;--a:.66;--w:10%;--dx:80px;--dy:-30px;--rot:3deg"><canvas style={`--gbr:url(${hp.gambar})`} data-gerak={JSON.stringify(hp)} role="img" aria-label="Tangan memegang HP, chat dari bot bermunculan di layarnya"></canvas><div class="hp-layar" aria-hidden="true"><i class="b1"></i><i class="b2 k"></i><i class="b3 m"></i><i class="ketik"><b></b><b></b><b></b></i></div></div>
+    <p class="cerita pmb-c2 masuk-css" data-dalam="1.8" style="--jeda:.66s;--a:.74;--w:10%;--dx:0px;--dy:40px;--rot:0deg">Jam sebelas malam. Sebuah bot muncul di chat kamu: <em>“dijamin untung 10%/hari.”</em></p>
   </div>
 </section>
 
 <style is:global>
-.pmb{position:relative;height:460svh;background:var(--kertas-k)}
+.pmb{position:relative;height:300svh;background:var(--kertas-k)}
 .pmb-lekat{position:sticky;top:0;height:100svh;overflow:hidden}
 /* isi panel dipotong oleh bingkai yang menyusut (clip-path .pmb-isi dan inset .pmb-tepi diisi saat gulir) */
 .pmb-isi{position:absolute;inset:0;background:#272727}

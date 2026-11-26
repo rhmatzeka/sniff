@@ -107,19 +107,19 @@ function framePembuka(): void {
   const p = klem(-r.top / Math.max(1, r.height - innerHeight));
   const hp = innerWidth < 700;
   // 1) layar penuh menyusut jadi panel berbingkai di atas kertas
-  const b = ease(seg(p, 0.02, 0.16));
+  const b = ease(seg(p, 0.02, 0.2));
   const sisi = (hp ? 3 : 6.5) * b, atas = (hp ? 9 : 10) * b, bawah = (hp ? 3 : 5) * b;
   // ditulis langsung ke dua elemen pemakainya (bukan variabel CSS di wadah: itu menghitung ulang style seluruh isi pembuka)
   gaya(P.isiPanel, 'clipPath', `inset(${atas.toFixed(2)}svh ${sisi.toFixed(2)}vw ${bawah.toFixed(2)}svh ${sisi.toFixed(2)}vw)`);
   gaya(P.tepi, 'inset', `${atas.toFixed(2)}svh ${sisi.toFixed(2)}vw ${bawah.toFixed(2)}svh ${sisi.toFixed(2)}vw`);
   gaya(P.tepi, '--tepi', b.toFixed(3));
   // 2) judul + form naik dan memudar
-  const j = ease(seg(p, 0.03, 0.2));
+  const j = ease(seg(p, 0.03, 0.25));
   document.documentElement.classList.toggle('judul-tampak', j < 0.6);
   if (P.judul) { gaya(P.judul, 'transform', `translateY(${-38 * j}svh)`); gaya(P.judul, 'opacity', String(1 - j)); gaya(P.judul, 'visibility', j > 0.98 ? 'hidden' : 'visible'); }
   // 3) awan naik dari bawah memenuhi separuh panel; posisi awalnya di bawah tulisan + tombol judul
   // (tulisan krem tidak terbaca di atas awan krem), dihitung dari ukuran layar
-  const a = ease(seg(p, 0.04, 0.34));
+  const a = ease(seg(p, 0.04, 0.45));
   const [mP, mG] = mulaiAwan();
   if (awanGL) kirimGeserAwan((1 - a) * mP, (1 - a) * mG);
   else {
@@ -127,17 +127,19 @@ function framePembuka(): void {
     if (awanGunung) gaya(awanGunung, 'transform', `translateY(${((1 - a) * mG).toFixed(1)}px)`);
   }
   if (P.awanD) gaya(P.awanD, 'transform', `scale(${1 + a * 0.08})`);
-  if (P.tanah) gaya(P.tanah, 'opacity', String(ease(seg(p, 0.3, 0.42))));
+  if (P.tanah) gaya(P.tanah, 'opacity', String(ease(seg(p, 0.4, 0.55))));
   // 4) detektif muncul dari bawah panel, lalu kamera mendorong pelan
-  const t = ease(seg(p, 0.28, 0.55));
+  const t = ease(seg(p, 0.38, 0.7));
   // mulai seluruhnya di bawah bingkai (topi tidak boleh mengintip di layar judul)
   if (P.tokoh) { gaya(P.tokoh, 'transform', `translateY(${(1 - t) * 125}%)`); gaya(P.tokoh, 'visibility', t > 0 ? 'visible' : 'hidden'); }
-  if (P.isi) gaya(P.isi, 'transform', `scale(${1 + 0.06 * ease(seg(p, 0.55, 1))})`);
+  if (P.isi) gaya(P.isi, 'transform', `scale(${1 + 0.06 * ease(seg(p, 0.7, 1))})`);
   // 5) panel kecil dan kotak cerita
-  picu(P.in1, p >= 0.5, 'in1', 'whoosh');
-  picu(P.c1, p >= 0.58, 'c1');
-  picu(P.in2, p >= 0.66, 'in2', 'phone');
-  picu(P.c2, p >= 0.74, 'c2');
+  // keempat komponen masuk sendiri berurutan (jeda waktu di CSS) begitu detektif hampir sampai, tidak perlu digulir satu-satu
+  const kini = p >= 0.6;
+  picu(P.in1, kini, 'in1', 'whoosh');
+  picu(P.c1, kini, 'c1');
+  picu(P.in2, kini, 'in2', 'phone');
+  picu(P.c2, kini, 'c2');
 }
 
 // ---------- panel komik ----------
