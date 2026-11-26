@@ -92,11 +92,12 @@ function framePanel(): void {
 }
 
 // ---------- bab tangga ----------
-// awan membelah, bulan naik keluar layar, kamera mendorong masuk (HP: menggeser ke monolit), detektif menaiki tangga
+// awan membelah, bulan naik keluar layar, kamera mendorong masuk (HP: menggeser ke monolit). Detektif tetap berdiri
+// di tempatnya (hanya ikut kamera) supaya tidak terlihat melayang; langkahnya ditunjukkan panel kaki.
 const tg = $<HTMLElement>(document, '.tg');
 const T = tg && {
   kiri: $<SVGElement>(tg, '.tg-awan.kiri'), kanan: $<SVGElement>(tg, '.tg-awan.kanan'), bulan: $<HTMLElement>(tg, '.tg-bulan'),
-  kamera: $<HTMLElement>(tg, '.tg-kamera'), tokoh: $<HTMLElement>(tg, '.tg-tokoh'),
+  kamera: $<HTMLElement>(tg, '.tg-kamera'),
 };
 function frameTangga(): void {
   if (!tg || !T) return;
@@ -110,9 +111,7 @@ function frameTangga(): void {
   const b = ease(seg(p, 0.1, 0.6));
   if (T.bulan) T.bulan.style.transform = `translateY(${-70 * b}svh) rotate(${-14 * b}deg)`;
   const k = ease(seg(p, 0.06, 0.96));
-  if (T.kamera) T.kamera.style.transform = `translateX(${hp ? -17 * k : 0}%) scale(${1 + (hp ? 0.12 : 0.18) * k})`;
-  const n = ease(seg(p, 0.42, 0.94));
-  if (T.tokoh) T.tokoh.style.transform = `translate(${(hp ? 60 : 32) * n}%, ${-40 * n}%) scale(${1 - 0.3 * n})`;
+  if (T.kamera) T.kamera.style.transform = `translate(${hp ? -17 * k : 0}%, ${2 * k}%) scale(${1 + 0.1 * k})`;
 }
 
 // ---------- bab untuk musik ----------
