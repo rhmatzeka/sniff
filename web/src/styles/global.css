@@ -306,11 +306,6 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 
 /* bagian di luar layar: animasi CSS dijeda (komik-tinta.ts) */
 .luar-layar,.luar-layar *{animation-play-state:paused!important}
-/* Lenis */
-html.lenis,html.lenis body{height:auto}
-.lenis.lenis-smooth{scroll-behavior:auto!important}
-.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
-.lenis.lenis-stopped{overflow:hidden}
 
 /* HP: tombol suara di pojok kanan bawah supaya tidak menimpa judul */
 @media (max-width:700px){
