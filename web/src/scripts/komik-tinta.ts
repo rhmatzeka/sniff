@@ -9,7 +9,6 @@ import { hidupkanBingkaiTinta } from './bingkai-tinta';
 import { hidupkanLangitKuas } from './langit-kuas';
 import { hidupkanAwanGL, geserAwan as kirimGeserAwan } from './awan-gl';
 import { hidupkanAnginKanvas } from './angin-kanvas';
-import Lenis from 'lenis';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // animasi masuk digerakkan gulir oleh CSS (global.css, @supports animation-timeline) kalau browser mendukung
@@ -129,13 +128,13 @@ function framePembuka(): void {
   if (P.awanD) gaya(P.awanD, 'transform', `scale(${1 + a * 0.08})`);
   if (P.tanah) gaya(P.tanah, 'opacity', String(ease(seg(p, 0.4, 0.55))));
   // 4) detektif muncul dari bawah panel, lalu kamera mendorong pelan
-  const t = ease(seg(p, 0.38, 0.7));
+  const t = ease(seg(p, 0.38, 0.72));
   // mulai seluruhnya di bawah bingkai (topi tidak boleh mengintip di layar judul)
   if (P.tokoh) { gaya(P.tokoh, 'transform', `translateY(${(1 - t) * 125}%)`); gaya(P.tokoh, 'visibility', t > 0 ? 'visible' : 'hidden'); }
-  if (P.isi) gaya(P.isi, 'transform', `scale(${1 + 0.06 * ease(seg(p, 0.7, 1))})`);
+  if (P.isi) gaya(P.isi, 'transform', `scale(${1 + 0.06 * ease(seg(p, 0.6, 1))})`);
   // 5) panel kecil dan kotak cerita
   // keempat komponen masuk sendiri berurutan (jeda waktu di CSS) begitu detektif hampir sampai, tidak perlu digulir satu-satu
-  const kini = p >= 0.6;
+  const kini = p >= 0.55;
   picu(P.in1, kini, 'in1', 'whoosh');
   picu(P.c1, kini, 'c1');
   picu(P.in2, kini, 'in2', 'phone');
@@ -235,14 +234,7 @@ const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(()
 // Animasi CSS (awan, angin, denyut, mata, dst.) dihentikan di bagian yang tidak terlihat: hemat GPU/CPU.
 const luar = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('luar-layar', !e.isIntersecting)), { rootMargin: '200px 0px' });
 document.querySelectorAll('.pmb, .pt').forEach((el) => luar.observe(el));
-// Gulir halus (mouse/trackpad): roda mouse melompat 100 px per tik sehingga animasi gulir terlihat patah-patah;
-// Lenis menghaluskan posisi gulir asli, jadi semua animasi masuk, panel lengket, dan parallax ikut mulus.
-// Layar sentuh sudah halus bawaan, tidak disentuh.
-if (!reduce && matchMedia('(pointer: fine)').matches) {
-  const lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 1, smoothWheel: true });
-  const putar = (t: number): void => { lenis.raf(t); requestAnimationFrame(putar); };
-  requestAnimationFrame(putar);
-}
+// Gulir memakai bawaan browser (berjalan di thread compositor, tidak pernah tertahan JavaScript/animasi).
 // Komponen kecil di panel: langsung muncul (berurutan) begitu terlihat di layar, lalu diam; bunyi sekali per kemunculan.
 panel.forEach((a, i) => a.m.forEach((m, j) => {
   m.el.style.setProperty('--jeda', `${(j * 0.16).toFixed(2)}s`);
