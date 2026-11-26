@@ -392,3 +392,7 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 }
 @keyframes awan-kiri{from{transform:translateX(8%) scale(1.06)}to{transform:translateX(-48%) scale(.95)}}
 @keyframes awan-kanan{from{transform:translateX(-8%) scale(1.05)}to{transform:translateX(46%) scale(.95)}}
+
+/* Bab portal: lantai berarsir memusat + angin, lingkaran merah berdenyut (efek kelip gerak.ts) */
+.lantai-portal{height:auto;aspect-ratio:1000/170;pointer-events:none;opacity:.8}
+.angin-portal{height:100%;pointer-events:none}
