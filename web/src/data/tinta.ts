@@ -129,3 +129,36 @@ export function anginJalan(w = 1600, h = 600, n = 14, benih = 31): string {
   }
   return out;
 }
+
+/**
+ * Hembusan angin yang mengalir: tiap garis lengkung panjang hanya terlihat sepotong (dasharray),
+ * potongan itu meluncur sepanjang garis dari kanan ke kiri lewat animasi stroke-dashoffset (CSS .tiup).
+ * Durasi + jeda tiap garis berbeda (style inline) supaya tidak serempak.
+ */
+export function tiupan(w = 1600, h = 900, n = 16, benih = 41, y0 = 0, y1 = 1, warna = '#161616', tebal = [1, 2.6]): string {
+  S = benih;
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const y = h * (y0 + acak() * (y1 - y0)), x = w * (0.35 + acak() * 0.75), pj = w * (0.45 + acak() * 0.4);
+    const l = (acak() - 0.5) * h * 0.08, ikal = acak() < 0.3;
+    const tb = tebal[0] + acak() * (tebal[1] - tebal[0]);
+    // dari kanan ke kiri, sedikit naik-turun; sebagian berakhir dengan ikal kecil seperti angin komik
+    let d = `M${f(x)} ${f(y)}c${f(-pj * 0.3)} ${f(l)} ${f(-pj * 0.6)} ${f(-l)} ${f(-pj)} ${f(l * 0.4)}`;
+    if (ikal) { const r = 14 + acak() * 22; d += `a${f(r)} ${f(r)} 0 1 1 ${f(r * 0.4)} ${f(-r * 1.6)}`; }
+    const t = 2.6 + acak() * 3.2, dl = -acak() * t;
+    out += `<path class="tiup" d="${d}" pathLength="100" stroke="${warna}" stroke-width="${f(tb)}" style="animation-duration:${f(t)}s;animation-delay:${f(dl)}s"/>`;
+  }
+  return out;
+}
+
+/** Butir debu/pasir yang terbang ke kiri sambil bergelombang (CSS .butir, --dy = naik-turun). */
+export function debu(w = 1600, h = 900, n = 40, benih = 53, y0 = 0.45, y1 = 1, warna = '#2a2622'): string {
+  S = benih;
+  let out = '';
+  for (let i = 0; i < n; i++) {
+    const x = w * (0.2 + acak() * 0.9), y = h * (y0 + acak() * (y1 - y0)), r = 0.8 + Math.pow(acak(), 2) * 3.2;
+    const t = 3 + acak() * 4, dl = -acak() * t, dy = (acak() - 0.5) * 80;
+    out += `<circle class="butir" cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="${warna}" style="--dy:${f(dy)}px;animation-duration:${f(t)}s;animation-delay:${f(dl)}s"/>`;
+  }
+  return out;
+}
