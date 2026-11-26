@@ -305,3 +305,34 @@ export function lantaiPortal(n = 70, benih = 71, h = 170, _ = 0): string {
   }
   return out;
 }
+
+/**
+ * Lantai portal gaya referensi (viewBox 1000 x h): bidang pucat dengan sedikit garis tipis (melintang + memusat),
+ * lalu pita arsir hitam tebal dan rapat di bagian paling depan yang memusat ke kaki portal (500, 0).
+ */
+export function lantaiPita(h = 600, benih = 83): string {
+  S = benih;
+  let out = '';
+  const garis = (x1: number, y1: number, x2: number, y2: number, tb: number, op: number): string =>
+    `<path d="M${f(x1)} ${f(y1)}L${f(x2)} ${f(y2)}" stroke="#161616" stroke-opacity="${op.toFixed(2)}" stroke-width="${f(tb)}" stroke-linecap="round"/>`;
+  // garis tipis jarang di bidang tengah
+  for (let i = 0; i < 26; i++) {
+    const y = h * (0.05 + Math.pow(acak(), 1.4) * 0.55), x = 60 + acak() * 880, pj = 40 + acak() * 260 * (0.3 + y / h);
+    out += garis(x, y, x + pj, y + (acak() - 0.5) * 6, 0.8 + (y / h) * 2, 0.55);
+  }
+  for (let i = 0; i < 14; i++) {
+    const u = acak(), x0 = 500 + (u - 0.5) * 2200, t0 = 0.45 + acak() * 0.3, t1 = t0 + 0.06 + acak() * 0.1;
+    out += garis(x0 + (500 - x0) * (1 - t0), h * t0, x0 + (500 - x0) * (1 - t1), h * t1, 1 + acak() * 1.5, 0.6);
+  }
+  // pita arsir tebal di depan: tiap garis dari dasar naik menuju titik hilang, berhenti di 62-80% tinggi
+  const n = 170;
+  for (let i = 0; i < n; i++) {
+    const u = (i + 0.5 + (acak() - 0.5) * 0.5) / n, x0 = 500 + (u - 0.5) * 2300, y0 = h + 6;
+    const ujung = 0.5 + acak() * 0.2; // pecahan jarak ke titik hilang
+    const xa = x0 + (500 - x0) * ujung, ya = y0 - y0 * ujung;
+    const lengkung = (acak() - 0.5) * 18;
+    const tb = 3.5 + acak() * 4.5 * (1 - Math.abs(u - 0.5));
+    out += `<path d="M${f(x0)} ${f(y0)}Q${f((x0 + xa) / 2 + lengkung)} ${f((y0 + ya) / 2)} ${f(xa)} ${f(ya)}" stroke="#161616" stroke-width="${f(tb)}" stroke-linecap="round" fill="none" stroke-dasharray="${f(60 + acak() * 160)} ${f(4 + acak() * 10)}"/>`;
+  }
+  return out;
+}
