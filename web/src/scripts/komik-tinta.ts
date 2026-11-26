@@ -211,12 +211,11 @@ function framePortal(): void {
   const r = kotak(po);
   if (r.bottom < -innerHeight || r.top > innerHeight * 1.5) return;
   const p = klem(-r.top / Math.max(1, r.height - innerHeight));
-  const vh = innerHeight / 100, lebar = PO.panel?.offsetWidth ?? 0;
-  // akhir: pusat lingkaran merah (40% tinggi dinding) berada di 36% layar, lantai depan memenuhi bawah
-  const awal = 14, akhir = Math.min(awal, 36 - (0.4 * lebar / 1.3125) / vh);
-  const g = ease(seg(p, 0.02, 0.85));
+  const vh = innerHeight / 100, tinggiPanel = (PO.panel?.offsetHeight ?? 0) / vh;
+  // tanpa zoom: panel panjang naik pelan dari atas di 12% layar sampai dasarnya terlihat di 94% layar
+  const awal = 12, akhir = Math.min(awal, 94 - tinggiPanel);
+  const g = seg(p, 0.03, 0.97);
   gaya(PO.geser, 'transform', `translateY(${((awal + (akhir - awal) * g) * vh).toFixed(1)}px)`);
-  gaya(PO.kamera, 'transform', `scale(${(1 + 0.22 * ease(seg(p, 0.15, 1))).toFixed(4)})`);
 }
 
 // ---------- bab untuk musik ----------
