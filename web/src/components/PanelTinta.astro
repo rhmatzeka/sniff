@@ -16,13 +16,15 @@ interface Props {
   bentuk?: 'lebar' | 'potret';
   garis?: boolean;
   miring?: number;
-  /** HP: geser panel lebar supaya subjek di tengah layar, mis. '-25vw' */
+  /** HP: geser panel lebar supaya subjek di tengah layar, mis. '-25vw' (cadangan lama, tidak dipakai lagi) */
   mgeser?: string;
+  /** HP: titik fokus horizontal ilustrasi (0..1) untuk potongan bingkai potret tinggi */
+  fokus?: number;
 }
-const { bab, judul, alt, gerak, ar, tinggi = 240, bentuk = 'lebar', garis = false, miring = -1.2, mgeser = '0px' } = Astro.props;
+const { bab, judul, alt, gerak, ar, tinggi = 240, bentuk = 'lebar', garis = false, miring = -1.2, mgeser = '0px', fokus = 0.5 } = Astro.props;
 const id = `pt-${bab}-${judul.length}`;
 ---
-<section class={`pt pt-${bentuk}`} data-bab={bab} data-miring={miring} style={`--tinggi:${tinggi}svh;--ar:${ar};--mgeser:${mgeser}`} aria-labelledby={id}>
+<section class={`pt pt-${bentuk}`} data-bab={bab} data-miring={miring} style={`--tinggi:${tinggi}svh;--ar:${ar};--mgeser:${mgeser};--fx:${fokus}`} aria-labelledby={id}>
   <h2 id={id} class="sembunyi">{judul}</h2>
   <div class="pt-lekat">
     {garis && <svg class="pt-garis" data-dalam="0.3" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" set:html={kecepatan()}></svg>}
@@ -53,7 +55,10 @@ const id = `pt-${bab}-${judul.length}`;
 .pt .taruh{position:absolute;left:var(--x);top:var(--y);width:var(--w);z-index:4}
 .pt [data-masuk]{opacity:0;will-change:transform,opacity}
 @media (max-width:700px){
-  .pt-lebar .pt-panel{width:auto;height:62svh;max-width:none;left:var(--mgeser)}
+  /* HP: bingkai potret tinggi selebar layar seperti referensi; ilustrasi (rasio asli, tidak gepeng) dipotong
+     di sekitar titik fokus --fx */
+  .pt-lebar .pt-panel{width:92vw;height:80svh;aspect-ratio:auto;max-width:none}
+  .pt-lebar .pt-lensa{left:calc(46vw - var(--fx) * 80svh * var(--ar));right:auto;width:calc(80svh * var(--ar))}
   .pt-lebar .pt-lekat{overflow:hidden}
   .pt .taruh{left:var(--mx,var(--x));top:var(--my,var(--y));width:var(--mw,var(--w))}
   .pt .cerita{max-width:none}
