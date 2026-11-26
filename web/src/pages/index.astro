@@ -4,6 +4,7 @@ import Kaca from '../components/Kaca.astro';
 import Pembuka from '../components/Pembuka.astro';
 import PanelTinta from '../components/PanelTinta.astro';
 import PanelPotret from '../components/PanelPotret.astro';
+import PanelTangga from '../components/PanelTangga.astro';
 import SoundToggle from '../components/SoundToggle.astro';
 import { faq } from '../data/faq';
 import * as K from '../data/komik-adegan';
@@ -36,23 +37,24 @@ const jsonLd = [
 
   <Pembuka />
 
-  <PanelPotret bab={1} judul="Bab 1: detektif menyamar" gambar="/komik/potret-tokoh.webp" tinggi={240}
+  <PanelPotret bab={1} judul="Bab 1: detektif menyamar" video="/komik/potret-32" tinggi={240}
     alt="Detektif bertopi fedora mengangkat dagu, menatap ke atas dengan tekad">
     <p class="cerita taruh" style="--x:calc(54vw - 18svh - min(26vw,22rem));--y:44svh;--w:min(26vw,22rem);--mx:4vw;--my:4svh;--mw:92vw" data-dalam="1.7" data-masuk="0.1" data-dari="kiri">Detektif Cek Agent turun tangan. Dia menyamar jadi pengguna biasa yang polos dan banyak tanya.</p>
     <p class="cerita taruh" style="--x:calc(47vw + 18svh);--y:74svh;--w:min(26vw,22rem);--mx:4vw;--my:82svh;--mw:92vw" data-dalam="1.9" data-masuk="0.26" data-dari="bawah">“Saya pura-pura jadi <em>user biasa</em>. Tidak pernah kirim uang sepeser pun.”</p>
   </PanelPotret>
 
-  <PanelTinta bab={2} judul="Bab 2: membalas si bot" ar={1.724} gerak={K.hp} miring={-1.4} mgeser="-42vw" tinggi={250}
-    alt="Detektif menatap layar HP yang menyala berisi pesan bot di depan dinding merah">
-    <div slot="gambar" class="di layar" style="--x:69.8%;--y:34%;--w:7.4%;--h:32%" aria-hidden="true">
-      <div class="layar-isi"><i></i><i class="k"></i><i></i><i class="m"></i></div>
-    </div>
-    <p class="cerita taruh" style="--x:4vw;--y:8svh;--w:min(30vw,24rem);--mx:4vw;--my:5svh;--mw:92vw" data-dalam="1.6" data-masuk="0.08" data-dari="kiri">Dia membalas seperti orang biasa yang penasaran. Bot itu langsung semangat.</p>
-    <div class="balon taruh" style="--x:68vw;--y:10svh;--w:min(24vw,300px);--mx:8vw;--my:70svh;--mw:84vw" data-dalam="1.9" data-masuk="0.2" data-dari="kanan" data-sfx="phone">
+  <PanelTangga bab={2} judul="Bab 2: menaiki tangga ke si bot"
+    alt="Tangga batu di gurun pucat menanjak ke monolit tinggi yang matanya menyala merah, di bawah langit arang">
+    <p class="cerita taruh" style="--x:6vw;--y:15svh;--w:min(30vw,25rem);--mx:4vw;--my:5svh;--mw:92vw" data-dalam="1.6" data-masuk="0.04" data-dari="kiri">Dia membalas seperti orang biasa yang penasaran. Di ujung tangga, sesuatu menyala <em>merah</em>. Bot itu langsung semangat.</p>
+    <div class="balon taruh" style="--x:46vw;--y:21svh;--w:min(23vw,290px);--mx:30vw;--my:15svh;--mw:64vw" data-dalam="1.9" data-masuk="0.26" data-dari="kanan" data-sfx="phone">
       <b>Bot Trading AI</b>
       <p>Halo kak! Bot trading AI, <em>dijamin untung 10%/hari</em>. Mau ikut?</p>
     </div>
-  </PanelTinta>
+    <div class="tg-inset taruh" style="--x:64vw;--y:58svh;--w:min(25vw,360px);--mx:40vw;--my:66svh;--mw:56vw" data-dalam="2.1" data-masuk="0.6" data-dari="kanan" data-sfx="whoosh">
+      <img src="/komik/tangga-kaki.webp" width="720" height="495" alt="Sepatu detektif menapak anak tangga batu" loading="lazy" decoding="async" />
+    </div>
+    <p class="cerita taruh" style="--x:calc(64vw - min(22vw,19rem) + 2vw);--y:84svh;--w:min(22vw,19rem);--mx:4vw;--my:84svh;--mw:60vw" data-dalam="1.8" data-masuk="0.7" data-dari="bawah">Tidak ada waktu. Dia harus <em>membongkarnya</em> sampai tuntas.</p>
+  </PanelTangga>
 
   <PanelTinta bab={3} judul="Bab 3: interogasi lima tes" ar={1.8} gerak={K.interogasi} miring={-1} mgeser="-28vw" tinggi={260}
     alt="Detektif duduk berhadapan dengan robot berkepala TV yang tersenyum di bawah lampu gantung">
