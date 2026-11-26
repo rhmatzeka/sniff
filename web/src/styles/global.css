@@ -359,3 +359,13 @@ html.lenis,html.lenis body{height:auto}
 .pt [data-masuk].tampil,.masuk-css.tampil{opacity:1;transform:none}
 .pt [data-dari=cap].tampil{transform:scale(1) rotate(-8deg)}
 .pmb-in1.masuk-css{--dy:25vh}
+
+/* HP: komponen panel lebar bergeser bersama bingkainya (bingkai ikut bergulir), tidak meluncur di atas gambar */
+@supports (animation-timeline: view()) {
+  @media (max-width:700px) {
+    .stl .pt-lebar .taruh{animation:panel-hp linear both;animation-timeline:--bagian;animation-range:contain 0% contain 100%}
+  }
+}
+/* masuk berurutan begitu terlihat (jeda diisi JS per urutan) */
+.pt [data-masuk]{transition-delay:var(--jeda,0s)}
+.pt [data-masuk]:not(.tampil){transition-delay:0s}
