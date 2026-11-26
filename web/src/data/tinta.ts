@@ -135,7 +135,7 @@ export function anginJalan(w = 1600, h = 600, n = 14, benih = 31): string {
  * potongan itu meluncur sepanjang garis dari kanan ke kiri lewat animasi stroke-dashoffset (CSS .tiup).
  * Durasi + jeda tiap garis berbeda (style inline) supaya tidak serempak.
  */
-export function tiupan(w = 1600, h = 900, n = 16, benih = 41, y0 = 0, y1 = 1, warna = '#161616', tebal = [1, 2.6]): string {
+export function tiupan(w = 1600, h = 900, n = 16, benih = 41, y0 = 0, y1 = 1, warna = '#161616', tebal: [number, number] = [1, 2.6]): string {
   S = benih;
   let out = '';
   for (let i = 0; i < n; i++) {
@@ -170,22 +170,36 @@ export function debu(w = 1600, h = 900, n = 40, benih = 53, y0 = 0.45, y1 = 1, w
  * Tiap lingkaran berdenyut (.dd, durasi/jeda acak lewat style) dan cipratan (.cp) lepas dari puncak lalu naik
  * mengecil (--dx/--dy). Satuan viewBox w x h.
  */
-export function awanDidih(w = 1600, h = 700, benih = 5, dasar = 0.62): { pita: string; gunung: string; atasGunung: number } {
+export interface AwanData {
+  /** per lingkaran: grup (0 pita, 1 gunung), jenis (0 berdenyut, 1 cipratan), x, y, r, durasi, jeda, dx, dy */
+  c: number[];
+  /** garis atas kotak pita dan kotak gunung (x0, x1, y) dalam satuan viewBox */
+  yPita: number;
+  gunung: [number, number, number];
+}
+export function awanDidih(w = 1600, h = 700, benih = 5, dasar = 0.62): { pita: string; gunung: string; atasGunung: number; data: AwanData } {
   S = benih;
-  const bulat = (x: number, y: number, r: number, kelas: string, gaya: string): string =>
-    `<circle class="${kelas}" cx="${f(x)}" cy="${f(y)}" r="${f(r)}" style="${gaya}"/>`;
-  const denyut = (): string => `animation-duration:${f(1.8 + acak() * 2.6)}s;animation-delay:${f(-acak() * 4)}s`;
+  const c: number[] = [];
+  const r1 = (n: number): number => Math.round(n * 10) / 10;
+  const bulat = (g: number, x: number, y: number, r: number, jenis: number, dur: number, jeda: number, dx = 0, dy = 0): string => {
+    c.push(g, jenis, r1(x), r1(y), r1(r), r1(dur * 100) / 100, r1(jeda * 100) / 100, r1(dx), r1(dy));
+    return jenis
+      ? `<circle class="cp" cx="${f(x)}" cy="${f(y)}" r="${f(r)}" style="--dx:${f(dx)}px;--dy:${f(dy)}px;animation-duration:${f(dur)}s;animation-delay:${f(jeda)}s"/>`
+      : `<circle class="dd" cx="${f(x)}" cy="${f(y)}" r="${f(r)}" style="animation-duration:${f(dur)}s;animation-delay:${f(jeda)}s"/>`;
+  };
+  const denyut = (): [number, number] => [1.8 + acak() * 2.6, -acak() * 4];
   const yDasar = h * dasar;
   // pita: kotak dasar (memanjang jauh ke bawah) + deretan tonjolan di tepi atasnya
   let pita = `<rect x="-60" y="${f(yDasar)}" width="${w + 120}" height="${f(h - yDasar + 170)}"/>`;
   for (let x = -80; x < w + 80; x += 26 + acak() * 38) {
-    const r = 20 + acak() * 34;
-    pita += bulat(x, yDasar + 6 + (acak() - 0.5) * 18, r, 'dd', denyut());
+    const r = 20 + acak() * 34, y = yDasar + 6 + (acak() - 0.5) * 18;
+    pita += bulat(0, x, y, r, 0, ...denyut());
   }
   // cipratan kecil dari tepi atas pita (layar judul sudah bergolak sebelum gundukan naik)
   for (let i = 0; i < 16; i++) {
     const x = w * (0.08 + acak() * 0.84), r = 6 + acak() * 13, durasi = 2 + acak() * 2.2;
-    pita += bulat(x, yDasar - 4, r, 'cp', `--dx:${f((acak() - 0.5) * 50)}px;--dy:${f(-30 - acak() * 50)}px;animation-duration:${f(durasi)}s;animation-delay:${f(-acak() * durasi)}s`);
+    const dx = (acak() - 0.5) * 50, dy = -30 - acak() * 50;
+    pita += bulat(0, x, yDasar - 4, r, 1, durasi, -acak() * durasi, dx, dy);
   }
   const tinggi = (x: number): number => Math.exp(-Math.pow((x - w * 0.52) / (w * 0.21), 2));
   // gunung: kaki lebar menyatu ke pita, makin ke atas makin sempit (tumpukan lingkaran seperti kumulus)
@@ -198,16 +212,69 @@ export function awanDidih(w = 1600, h = 700, benih = 5, dasar = 0.62): { pita: s
       const r = 26 + t * (72 - lapis * 7) + acak() * 22;
       const y = yDasar - t * h * (0.08 + lapis * 0.075) + (acak() - 0.5) * 26;
       atas = Math.min(atas, y - r);
-      gunung += bulat(x + (acak() - 0.5) * 34, y, r, 'dd', denyut());
+      const xx = x + (acak() - 0.5) * 34;
+      gunung += bulat(1, xx, y, r, 0, ...denyut());
     }
   }
-  // cipratan: gumpalan kecil yang lepas dari puncak dan naik sambil mengecil (berulang, jeda acak)
-  // titik awal di permukaan gundukan (kira-kira), lalu naik 60-200 satuan sambil mengecil dan memudar
+  // cipratan: gumpalan kecil yang lepas dari puncak dan naik 60-200 satuan sambil mengecil (berulang, jeda acak)
   for (let i = 0; i < 30; i++) {
     const x = w * (0.3 + acak() * 0.44), t = tinggi(x);
     const y = yDasar - t * h * 0.53 + 14 + acak() * 24, r = 8 + acak() * 20;
     const durasi = 2.2 + acak() * 2.4;
-    gunung += bulat(x, y, r, 'cp', `--dx:${f((acak() - 0.5) * 80)}px;--dy:${f(-60 - acak() * 140)}px;animation-duration:${f(durasi)}s;animation-delay:${f(-acak() * durasi)}s`);
+    const dx = (acak() - 0.5) * 80, dy = -60 - acak() * 140;
+    gunung += bulat(1, x, y, r, 1, durasi, -acak() * durasi, dx, dy);
   }
-  return { pita, gunung, atasGunung: atas };
+  return { pita, gunung, atasGunung: atas, data: { c, yPita: yDasar, gunung: [w * 0.16, w * 0.88, yDasar - 10] } };
+}
+
+/** Data angin untuk kanvas (lihat scripts/angin-kanvas.ts): garis tiup sebagai polyline + butir debu. */
+export interface AnginData {
+  /** per garis: [warna, tebal, durasi, jeda, ...titik x,y] */
+  garis: (string | number)[][];
+  /** per butir: x, y, r, durasi, jeda, dy (warna per kelompok di `warnaButir`) */
+  butir: number[][];
+  warnaButir: string[];
+}
+export function anginData(w: number, h: number, kelompok: { garis?: [number, number, number, number, string, [number, number]]; butir?: [number, number, number, number, string] }[]): AnginData {
+  const out: AnginData = { garis: [], butir: [], warnaButir: [] };
+  for (const k of kelompok) {
+    if (k.garis) {
+      const [n, benih, y0, y1, warna, tebal] = k.garis;
+      S = benih;
+      for (let i = 0; i < n; i++) {
+        const y = h * (y0 + acak() * (y1 - y0)), x = w * (0.35 + acak() * 0.75), pj = w * (0.45 + acak() * 0.4);
+        const l = (acak() - 0.5) * h * 0.08, ikal = acak() < 0.3;
+        const tb = tebal[0] + acak() * (tebal[1] - tebal[0]);
+        let r = 0;
+        if (ikal) r = 14 + acak() * 22;
+        const t = 2.6 + acak() * 3.2, dl = -acak() * t;
+        // kurva kubik dari (x,y) ke kiri, dicuplik jadi polyline
+        const p: number[] = [];
+        const c1x = x - pj * 0.3, c1y = y + l, c2x = x - pj * 0.6, c2y = y - l, ex = x - pj, ey = y + l * 0.4;
+        for (let s = 0; s <= 24; s++) {
+          const u = s / 24, v = 1 - u;
+          p.push(v * v * v * x + 3 * v * v * u * c1x + 3 * v * u * u * c2x + u * u * u * ex, v * v * v * y + 3 * v * v * u * c1y + 3 * v * u * u * c2y + u * u * u * ey);
+        }
+        if (ikal) {
+          // ikal kecil di ujung: busur hampir satu putaran
+          const cx = ex + r * 0.2, cy = ey - r * 0.8;
+          const a0 = Math.atan2(ey - cy, ex - cx);
+          for (let s = 1; s <= 10; s++) { const a = a0 + (s / 10) * Math.PI * 1.7; p.push(cx + Math.cos(a) * r * 0.85, cy + Math.sin(a) * r * 0.85); }
+        }
+        out.garis.push([warna, tb, t, dl, ...p.map((v) => Math.round(v))]);
+      }
+    }
+    if (k.butir) {
+      const [n, benih, y0, y1, warna] = k.butir;
+      S = benih;
+      let wi = out.warnaButir.indexOf(warna);
+      if (wi < 0) { wi = out.warnaButir.length; out.warnaButir.push(warna); }
+      for (let i = 0; i < n; i++) {
+        const x = w * (0.2 + acak() * 0.9), y = h * (y0 + acak() * (y1 - y0)), r = 0.8 + Math.pow(acak(), 2) * 3.2;
+        const t = 3 + acak() * 4, dl = -acak() * t, dy = (acak() - 0.5) * 80;
+        out.butir.push([Math.round(x), Math.round(y), Math.round(r * 10) / 10, Math.round(t * 100) / 100, Math.round(dl * 100) / 100, Math.round(dy), wi]);
+      }
+    }
+  }
+  return out;
 }

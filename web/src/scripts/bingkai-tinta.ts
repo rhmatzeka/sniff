@@ -1,13 +1,8 @@
-// Efek pointer gaya referensi (santionispirits), hanya untuk pointer halus (mouse) dan tanpa reduced-motion:
-// 1) Jejak tinta: kanvas layar penuh (mix-blend-mode multiply) yang dicap kuas abu-abu kering sepanjang gerak
-//    pointer lalu memudar ~1 dtk. Di area terang (huruf judul, awan, kertas) jadi noda tinta; di area gelap
-//    nyaris tak terlihat.
-// 2) Bingkai tinta: garis tepi panel BESAR ([data-bingkai]) digambar ulang sebagai goresan tinta yang tebalnya
-//    sedikit tak rata, lalu menebal + menggumpal ke luar dan bergolak di dekat pointer. Panel kecil (inset,
-//    kotak cerita, balon) sengaja tidak diberi atribut ini.
-// Tanpa mouse, bingkai tetap digambar (diam) supaya tampilannya sama.
+// Bingkai tinta gaya referensi (santionispirits): garis tepi panel BESAR ([data-bingkai]) digambar ulang sebagai
+// goresan tinta yang tebalnya sedikit tak rata, lalu menebal + menggumpal ke luar dan bergolak di dekat pointer.
+// Panel kecil (inset, kotak cerita, balon) sengaja tidak diberi atribut ini. Hanya mouse dan tanpa
+// reduced-motion; tanpa mouse bingkai tetap digambar (diam) supaya tampilannya sama.
 
-const klem = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const halus = matchMedia('(pointer: fine)').matches && !reduce;
 const NS = 'http://www.w3.org/2000/svg';
@@ -15,52 +10,6 @@ const TINTA = '#161616';
 
 // ---------- pointer bersama ----------
 let px = -1e4, py = -1e4, adaPointer = false;
-
-// ---------- 1) jejak tinta ----------
-function jejak(): (x: number, y: number) => void {
-  const kv = document.createElement('canvas');
-  kv.className = 'jejak-tinta';
-  kv.setAttribute('aria-hidden', 'true');
-  document.body.append(kv);
-  const ctx = kv.getContext('2d')!;
-  const SK = 0.5; // setengah resolusi: noda memang lembut, jauh lebih ringan
-  const ukur = (): void => { kv.width = Math.ceil(innerWidth * SK); kv.height = Math.ceil(innerHeight * SK); };
-  ukur(); addEventListener('resize', ukur);
-  // cap kuas kering: elips lembut berlubang-lubang + serat memanjang
-  const cap = document.createElement('canvas'); cap.width = 96; cap.height = 48;
-  const c = cap.getContext('2d')!;
-  const g = c.createRadialGradient(48, 24, 2, 48, 24, 46);
-  g.addColorStop(0, 'rgba(105,103,99,0.95)'); g.addColorStop(0.55, 'rgba(120,118,114,0.6)'); g.addColorStop(1, 'rgba(140,138,134,0)');
-  c.save(); c.scale(1, 0.5); c.fillStyle = g; c.beginPath(); c.arc(48, 48, 46, 0, Math.PI * 2); c.fill(); c.restore();
-  let s = 9;
-  const acak = (): number => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
-  c.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < 70; i++) { c.globalAlpha = 0.4 + acak() * 0.6; c.beginPath(); c.arc(acak() * 96, acak() * 48, 0.6 + acak() * 2.4, 0, Math.PI * 2); c.fill(); }
-  for (let i = 0; i < 6; i++) { c.globalAlpha = 0.5; c.fillRect(0, 6 + acak() * 36, 96, 0.8 + acak()); }
-  let lx = 0, ly = 0, ada = false, sisa = 0, jalan = false;
-  const frame = (): void => {
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.fillStyle = 'rgba(0,0,0,0.07)';
-    ctx.fillRect(0, 0, kv.width, kv.height);
-    if (--sisa > 0) requestAnimationFrame(frame);
-    else { ctx.clearRect(0, 0, kv.width, kv.height); jalan = false; }
-  };
-  return (x: number, y: number): void => {
-    if (!ada) { lx = x; ly = y; ada = true; }
-    const dx = x - lx, dy = y - ly, d = Math.hypot(dx, dy);
-    if (d < 2) return;
-    const sudut = Math.atan2(dy, dx), besar = klem(0.55 + d / 60, 0.55, 1.4);
-    ctx.globalCompositeOperation = 'source-over';
-    for (let t = 0; t <= d; t += 7) {
-      const x0 = (lx + (dx * t) / d) * SK, y0 = (ly + (dy * t) / d) * SK;
-      ctx.save(); ctx.translate(x0, y0); ctx.rotate(sudut); ctx.scale(besar * SK * 1.2, besar * SK * 1.2);
-      ctx.globalAlpha = 0.62; ctx.drawImage(cap, -48, -24); ctx.restore();
-    }
-    lx = x; ly = y;
-    sisa = 90;
-    if (!jalan) { jalan = true; requestAnimationFrame(frame); }
-  };
-}
 
 // ---------- 2) bingkai tinta ----------
 interface Bingkai { el: HTMLElement; svg: SVGSVGElement; jalur: SVGPathElement; titik: [number, number][]; w: number; h: number; kuat: number; benih: number; tampak: boolean }
@@ -157,11 +106,9 @@ export function hidupkanBingkaiTinta(): void {
   document.querySelectorAll<HTMLElement>('[data-bingkai]').forEach((el) => semua.push(pasang(el)));
   document.documentElement.classList.add('bingkai-js');
   if (!halus) return;
-  const cap = jejak();
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
     px = e.clientX; py = e.clientY; adaPointer = true;
-    cap(px, py);
     if (!jalanB) { jalanB = true; requestAnimationFrame(frameBingkai); }
   }, { passive: true });
   document.documentElement.addEventListener('pointerleave', () => { adaPointer = false; });

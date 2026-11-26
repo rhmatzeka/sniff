@@ -6,6 +6,10 @@
 // Event cek:scene (data-bab) untuk musik dan cek:sfx untuk elemen ber-data-sfx.
 import { hidupkanSemua } from './gerak';
 import { hidupkanBingkaiTinta } from './bingkai-tinta';
+import { hidupkanLangitKuas } from './langit-kuas';
+import { hidupkanAwanGL, geserAwan as kirimGeserAwan } from './awan-gl';
+import { hidupkanAnginKanvas } from './angin-kanvas';
+import Lenis from 'lenis';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const klem = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
@@ -17,7 +21,7 @@ const $ = <T extends Element>(r: ParentNode, s: string): T | null => r.querySele
 const pmb = $<HTMLElement>(document, '.pmb');
 const P = pmb && {
   lekat: $<HTMLElement>(pmb, '.pmb-lekat'), judul: $<HTMLElement>(pmb, '.pmb-judul'),
-  awanD: $<SVGElement>(pmb, '.pmb-awan.depan'),
+  awanD: $<HTMLElement>(pmb, '.pmb-awan.depan'),
   tanah: $<SVGElement>(pmb, '.pmb-tanah'), tokoh: $<HTMLElement>(pmb, '.pmb-tokoh'), isi: $<HTMLElement>(pmb, '.pmb-kamera'),
   in1: $<HTMLElement>(pmb, '.pmb-in1'), in2: $<HTMLElement>(pmb, '.pmb-in2'), c1: $<HTMLElement>(pmb, '.pmb-c1'), c2: $<HTMLElement>(pmb, '.pmb-c2'),
 };
@@ -77,8 +81,11 @@ function framePembuka(): void {
   // (tulisan krem tidak terbaca di atas awan krem), dihitung dari ukuran layar
   const a = ease(seg(p, 0.04, 0.34));
   const [mP, mG] = mulaiAwan();
-  if (awanPita) awanPita.style.transform = `translateY(${((1 - a) * mP).toFixed(1)}px)`;
-  if (awanGunung) awanGunung.style.transform = `translateY(${((1 - a) * mG).toFixed(1)}px)`;
+  if (awanGL) kirimGeserAwan((1 - a) * mP, (1 - a) * mG);
+  else {
+    if (awanPita) awanPita.style.transform = `translateY(${((1 - a) * mP).toFixed(1)}px)`;
+    if (awanGunung) awanGunung.style.transform = `translateY(${((1 - a) * mG).toFixed(1)}px)`;
+  }
   if (P.awanD) P.awanD.style.transform = `scale(${1 + a * 0.08})`;
   if (P.tanah) P.tanah.style.opacity = String(ease(seg(p, 0.3, 0.42)));
   // 4) detektif muncul dari bawah panel, lalu kamera mendorong pelan
@@ -185,8 +192,22 @@ function framePointer(): void {
 let antre = false;
 const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => { antre = false; framePembuka(); framePanel(); frameTangga(); frameBab(); }); } };
 
+// Animasi CSS (awan, angin, denyut, mata, dst.) dihentikan di bagian yang tidak terlihat: hemat GPU/CPU.
+const luar = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('luar-layar', !e.isIntersecting)), { rootMargin: '200px 0px' });
+document.querySelectorAll('.pmb, .pt').forEach((el) => luar.observe(el));
+// Gulir halus (mouse/trackpad): roda mouse melompat 100 px per tik sehingga animasi gulir terlihat patah-patah;
+// Lenis menghaluskan posisi gulir asli, jadi semua animasi masuk, panel lengket, dan parallax ikut mulus.
+// Layar sentuh sudah halus bawaan, tidak disentuh.
+if (!reduce && matchMedia('(pointer: fine)').matches) {
+  const lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 1, smoothWheel: true });
+  const putar = (t: number): void => { lenis.raf(t); requestAnimationFrame(putar); };
+  requestAnimationFrame(putar);
+}
+const awanGL = hidupkanAwanGL();
 hidupkanSemua();
 hidupkanBingkaiTinta();
+hidupkanLangitKuas();
+hidupkanAnginKanvas();
 // video tinta (jalan/menengok/potret) hanya diputar saat terlihat
 // WebKit (Safari, semua browser iOS) tidak menampilkan alpha VP9: video.alfa ditukar ke WebP animasinya
 const ua = navigator.userAgent;
