@@ -311,3 +311,37 @@ html.lenis,html.lenis body{height:auto}
 .lenis.lenis-smooth{scroll-behavior:auto!important}
 .lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}
 .lenis.lenis-stopped{overflow:hidden}
+
+/* HP: tombol suara di pojok kanan bawah supaya tidak menimpa judul */
+@media (max-width:700px){
+  .suara{top:auto;bottom:max(1rem,env(safe-area-inset-bottom));right:.9rem;transition:opacity .3s}
+  /* selama layar judul tampil, pilihan suara sudah ada di tombol "Masuk dengan suara / Tanpa suara" */
+  .judul-tampak .suara{opacity:0;pointer-events:none}
+  /* menu muat satu baris walau huruf HP diperbesar */
+  .menu a{font-size:min(.66rem,2.9vw);padding:min(.65rem,2.6vw) min(.6rem,2.2vw);white-space:nowrap}
+  .logo{font-size:min(1.5rem,6vw)}
+}
+
+/* Animasi masuk digerakkan gulir langsung oleh browser (compositor), sinkron dengan jari/roda tanpa menunggu JS.
+   Rentang sama dengan komik-tinta.ts: p = kemajuan bagian lengket (contain 0%..100%), komponen masuk pada
+   p = --a .. --a + --w dengan ease-out kubik. Hanya aktif kalau didukung (kelas .stl dipasang JS); selain itu JS. */
+@supports (animation-timeline: view()) {
+  .stl .pmb,.stl .pt{view-timeline-name:--bagian;view-timeline-axis:block}
+  .stl .pt [data-masuk],.stl .masuk-css{animation:masuk-g linear both;animation-timeline:--bagian;
+    animation-range:contain calc(var(--a,0) * 100%) contain calc(var(--a,0) * 100% + var(--w,12%))}
+  .stl .pt [data-masuk][data-dari=cap]{animation-name:masuk-cap}
+  .stl .pt [data-dari=kiri]{--dx:-70px;--dy:0px;--rot:-2deg}
+  .stl .pt [data-dari=kanan]{--dx:80px;--dy:-16px;--rot:3deg}
+  .stl .pt [data-dari=atas]{--dx:0px;--dy:-50px;--rot:0deg}
+  .stl .pt [data-dari=bawah]{--dx:0px;--dy:50px;--rot:0deg}
+  /* panel naik masuk sebelum panggung menempel (datang 15% -> 100%) lalu lensa ditarik mundur sepanjang bagian */
+  .stl .pt-panel{animation:panel-g linear both;animation-timeline:--bagian;animation-range:cover 0% contain 0%}
+  .stl .pt-lensa{animation:lensa-g linear both;animation-timeline:--bagian;animation-range:contain 0% contain 100%}
+}
+@keyframes masuk-g{from{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--rot));animation-timing-function:cubic-bezier(.33,1,.68,1)}to{opacity:1;transform:none}}
+@keyframes masuk-cap{from{opacity:0;transform:scale(2.4) rotate(-4deg);animation-timing-function:cubic-bezier(.33,1,.68,1)}to{opacity:1;transform:scale(1) rotate(-8deg)}}
+@keyframes panel-g{
+  0%,15%{opacity:0;transform:translateY(30svh) rotate(calc(var(--m,-1.2) * 2.25deg)) scale(.94);animation-timing-function:cubic-bezier(.33,1,.68,1)}
+  70%{opacity:1}
+  100%{opacity:1;transform:translateY(0) rotate(calc(var(--m,-1.2) * .25deg)) scale(1)}}
+@keyframes lensa-g{from{transform:scale(1.14) translateY(1.5%);animation-timing-function:cubic-bezier(.33,1,.68,1)}to{transform:scale(1.02) translateY(-1.5%)}}

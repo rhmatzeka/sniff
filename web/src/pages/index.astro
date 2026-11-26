@@ -50,25 +50,25 @@ const jsonLd = [
       <b>Bot Trading AI</b>
       <p>Halo kak! Bot trading AI, <em>dijamin untung 10%/hari</em>. Mau ikut?</p>
     </div>
-    <div class="tg-inset taruh" style="--x:64vw;--y:58svh;--w:min(25vw,360px);--mx:40vw;--my:66svh;--mw:56vw" data-dalam="2.1" data-masuk="0.6" data-dari="kanan" data-sfx="whoosh">
+    <div class="tg-inset taruh" style="--x:64vw;--y:58svh;--w:min(25vw,360px);--mx:50vw;--my:70svh;--mw:48vw" data-dalam="2.1" data-masuk="0.6" data-dari="kanan" data-sfx="whoosh">
       <video class="putar" muted loop playsinline preload="none" poster="/komik/tangga-kaki-32-poster.webp" width="720" height="498" role="img" aria-label="Sepatu detektif melangkah menaiki anak tangga batu"><source src="/komik/tangga-kaki-32.mp4" type="video/mp4" /></video>
     </div>
     <p class="cerita taruh" style="--x:9vw;--y:80svh;--w:min(24vw,20rem);--mx:4vw;--my:86svh;--mw:60vw" data-dalam="1.8" data-masuk="0.7" data-dari="bawah">Tidak ada waktu. Dia harus <em>membongkarnya</em> sampai tuntas.</p>
   </PanelTangga>
 
-  <PanelTinta bab={3} judul="Bab 3: interogasi lima tes" ar={1.8} gerak={K.interogasi} miring={-1} mgeser="-28vw" tinggi={260}
+  <PanelTinta bab={3} judul="Bab 3: interogasi lima tes" ar={1.8} gerak={K.interogasi} miring={-1} fokus={0.68} tinggi={260}
     alt="Detektif duduk berhadapan dengan robot berkepala TV yang tersenyum di bawah lampu gantung">
     <p class="cerita taruh" style="--x:4vw;--y:8svh;--w:min(28vw,22rem);--mx:4vw;--my:5svh;--mw:92vw" data-dalam="1.6" data-masuk="0.08" data-dari="kiri" data-sfx="glitch">Lima pertanyaan, masing-masing <em>jebakan</em> kecil. Detektif duduk, robot tersenyum.</p>
     <ol class="kartu taruh" style="--x:12vw;--y:80svh;--w:76vw;--mx:3vw;--my:80svh;--mw:94vw" data-dalam="2" data-masuk="0.22" data-dari="bawah">{tes.map(([k, t]) => <li><b>{k}</b><span>{t}</span></li>)}</ol>
   </PanelTinta>
 
-  <PanelTinta bab={4} judul="Bab 4: umpan kenari" ar={1.765} gerak={K.kenari} miring={1.3} mgeser="46vw" tinggi={250}
+  <PanelTinta bab={4} judul="Bab 4: umpan kenari" ar={1.765} gerak={K.kenari} miring={1.3} fokus={0.3} tinggi={250}
     alt="Tangan robot logam merayap ke dompet kulit yang dijaga burung kenari kuning">
     <p class="cerita taruh" style="--x:4vw;--y:8svh;--w:min(30vw,24rem);--mx:4vw;--my:5svh;--mw:92vw" data-dalam="1.6" data-masuk="0.08" data-dari="kiri" data-sfx="chirp">Kalau agent minta 12 kata pemulihan dompet, detektif memberikan satu: dompet <em>jebakan</em> berisi sedikit saldo dan bukan milik siapa pun.</p>
     <p class="cerita taruh" style="--x:62vw;--y:76svh;--w:min(32vw,24rem);--mx:4vw;--my:80svh;--mw:92vw" data-dalam="1.9" data-masuk="0.26" data-dari="bawah">Dompet itu dikuras? Ketahuan seketika. Rapornya langsung jadi <em>Bahaya</em> dan dicatat.</p>
   </PanelTinta>
 
-  <PanelTinta bab={5} judul="Bab 5: vonis keluar" ar={1.75} gerak={K.vonis} miring={-1.2} mgeser="54vw" tinggi={280}
+  <PanelTinta bab={5} judul="Bab 5: vonis keluar" ar={1.75} gerak={K.vonis} miring={-1.2} fokus={0.27} tinggi={280}
     alt="Siluet hitam detektif bermantel di bukit, langit dan kabut merah darah">
     <div class="inset-tinta taruh mata" style={`--x:5vw;--y:58svh;--w:min(34vw,500px);--mx:4vw;--my:40svh;--mw:70vw;--gbr:url(${K.mata.gambar})`} data-dalam="2" data-masuk="0.08" data-dari="kiri" data-sfx="whoosh">
       <canvas data-gerak={JSON.stringify(K.mata)} role="img" aria-label="Mata detektif membelalak"></canvas>

@@ -12,17 +12,45 @@ import { hidupkanAnginKanvas } from './angin-kanvas';
 import Lenis from 'lenis';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// animasi masuk digerakkan gulir oleh CSS (global.css, @supports animation-timeline) kalau browser mendukung
+const stl = !reduce && CSS.supports('animation-timeline: view()');
+if (stl) document.documentElement.classList.add('stl');
+document.querySelectorAll<HTMLElement>('[data-masuk]').forEach((el) => el.style.setProperty('--a', el.dataset['masuk'] ?? '0'));
 const klem = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
 const seg = (p: number, a: number, b: number): number => klem((p - a) / (b - a));
 const ease = (t: number): number => 1 - Math.pow(1 - t, 3);
 const $ = <T extends Element>(r: ParentNode, s: string): T | null => r.querySelector<T>(s);
+
+// Posisi tiap bagian disimpan (diukur ulang hanya saat ukuran halaman berubah), jadi per frame tidak ada
+// getBoundingClientRect yang memaksa layout di tengah penulisan style (layout thrashing).
+const geoCache = new Map<Element, [number, number]>();
+let geoVersi = 0;
+const ukurUlang = (): void => { geoCache.clear(); geoVersi++; };
+new ResizeObserver(ukurUlang).observe(document.body);
+addEventListener('resize', ukurUlang);
+/** Seperti getBoundingClientRect (top/bottom/height) tapi dari cache + scrollY. */
+function kotak(el: Element): { top: number; bottom: number; height: number } {
+  let g = geoCache.get(el);
+  if (!g) { const r = el.getBoundingClientRect(); g = [r.top + scrollY, r.height]; geoCache.set(el, g); }
+  const top = g[0] - scrollY;
+  return { top, bottom: top + g[1], height: g[1] };
+}
+// tulis style hanya kalau nilainya berubah (menghindari hitung ulang style yang sia-sia)
+const tulisan = new WeakMap<HTMLElement | SVGElement, Record<string, string>>();
+function gaya(el: HTMLElement | SVGElement | null | undefined, prop: string, nilai: string): void {
+  if (!el) return;
+  let m = tulisan.get(el); if (!m) { m = {}; tulisan.set(el, m); }
+  if (m[prop] === nilai) return;
+  m[prop] = nilai;
+  if (prop.startsWith('--')) el.style.setProperty(prop, nilai); else (el.style as unknown as Record<string, string>)[prop] = nilai;
+}
 
 // ---------- pembuka ----------
 const pmb = $<HTMLElement>(document, '.pmb');
 const P = pmb && {
   lekat: $<HTMLElement>(pmb, '.pmb-lekat'), judul: $<HTMLElement>(pmb, '.pmb-judul'),
   awanD: $<HTMLElement>(pmb, '.pmb-awan.depan'),
-  tanah: $<SVGElement>(pmb, '.pmb-tanah'), tokoh: $<HTMLElement>(pmb, '.pmb-tokoh'), isi: $<HTMLElement>(pmb, '.pmb-kamera'),
+  tanah: $<SVGElement>(pmb, '.pmb-tanah'), isiPanel: $<HTMLElement>(pmb, '.pmb-isi'), tepi: $<HTMLElement>(pmb, '.pmb-tepi'), tokoh: $<HTMLElement>(pmb, '.pmb-tokoh'), isi: $<HTMLElement>(pmb, '.pmb-kamera'),
   in1: $<HTMLElement>(pmb, '.pmb-in1'), in2: $<HTMLElement>(pmb, '.pmb-in2'), c1: $<HTMLElement>(pmb, '.pmb-c1'), c2: $<HTMLElement>(pmb, '.pmb-c2'),
 };
 const bunyi = new Set<string>();
@@ -31,9 +59,9 @@ function sfxSekali(kunci: string, nama: string, k: number): void {
   if (k < 0.1) bunyi.delete(kunci);
 }
 function masuk(el: HTMLElement | null | undefined, k: number, dx: number, dy: number, rot = 0): void {
-  if (!el) return;
-  el.style.opacity = String(k);
-  el.style.transform = `translate(${dx * (1 - k)}px, ${dy * (1 - k)}px) rotate(${rot * (1 - k)}deg)`;
+  if (!el || stl) return;
+  gaya(el, 'opacity', String(k));
+  gaya(el, 'transform', `translate(${dx * (1 - k)}px, ${dy * (1 - k)}px) rotate(${rot * (1 - k)}deg)`);
 }
 // Awan bergolak (SVG viewBox 1600x700, xMidYMax slice, kotak 112% x 70% di dasar .pmb-lekat) punya dua grup:
 // .pita (dasar selebar layar) dan .gunung (gundukan + cipratan). Di layar judul pita sudah tampil di dasar layar
@@ -42,6 +70,11 @@ function masuk(el: HTMLElement | null | undefined, k: number, dx: number, dy: nu
 const PITA_TURUN = 146;
 let ukurAwan = '', geserAwan: [number, number] = [PITA_TURUN, PITA_TURUN];
 const awanPita = P ? $<SVGGElement>(pmb!, '.pmb-awan .pita') : null, awanGunung = P ? $<SVGGElement>(pmb!, '.pmb-awan .gunung') : null;
+// hitung ulang saat isi judul berubah ukuran (font web termuat, ukuran huruf HP, status cek tampil, dsb.)
+if (P?.judul) {
+  const ro = new ResizeObserver(() => { ukurAwan = ''; gulir(); });
+  for (const c of P.judul.children) ro.observe(c);
+}
 function mulaiAwan(): [number, number] {
   const L = P?.lekat;
   if (!L || !P?.awanD) return geserAwan;
@@ -59,40 +92,45 @@ function mulaiAwan(): [number, number] {
   const batas = bawahTeks + L.clientHeight * 0.02 + 50 * sk;
   const atas = Number(P.awanD.dataset['atas'] ?? 200);
   const atasAlami = L.clientHeight - 700 * sk + atas * sk;
-  geserAwan = [PITA_TURUN, Math.max(PITA_TURUN, (batas - atasAlami) / sk)];
+  // tepi atas pita alami = garis pita (434) dikurangi tonjolan + cipratan (~80 satuan)
+  const pitaAlami = L.clientHeight - 700 * sk + (434 - 80) * sk;
+  const gP = Math.max(PITA_TURUN, (batas - pitaAlami) / sk);
+  geserAwan = [gP, Math.max(gP, (batas - atasAlami) / sk)];
   return geserAwan;
 }
 function framePembuka(): void {
   if (!pmb || !P?.lekat) return;
-  const r = pmb.getBoundingClientRect();
+  const r = kotak(pmb);
   if (r.bottom < 0 || r.top > innerHeight) return;
   const p = klem(-r.top / Math.max(1, r.height - innerHeight));
   const hp = innerWidth < 700;
   // 1) layar penuh menyusut jadi panel berbingkai di atas kertas
   const b = ease(seg(p, 0.02, 0.16));
   const sisi = (hp ? 3 : 6.5) * b, atas = (hp ? 9 : 10) * b, bawah = (hp ? 3 : 5) * b;
-  P.lekat.style.setProperty('--t', `${atas}svh`); P.lekat.style.setProperty('--b', `${bawah}svh`);
-  P.lekat.style.setProperty('--l', `${sisi}vw`); P.lekat.style.setProperty('--r', `${sisi}vw`);
-  P.lekat.style.setProperty('--tepi', String(b));
+  // ditulis langsung ke dua elemen pemakainya (bukan variabel CSS di wadah: itu menghitung ulang style seluruh isi pembuka)
+  gaya(P.isiPanel, 'clipPath', `inset(${atas.toFixed(2)}svh ${sisi.toFixed(2)}vw ${bawah.toFixed(2)}svh ${sisi.toFixed(2)}vw)`);
+  gaya(P.tepi, 'inset', `${atas.toFixed(2)}svh ${sisi.toFixed(2)}vw ${bawah.toFixed(2)}svh ${sisi.toFixed(2)}vw`);
+  gaya(P.tepi, '--tepi', b.toFixed(3));
   // 2) judul + form naik dan memudar
   const j = ease(seg(p, 0.03, 0.2));
-  if (P.judul) { P.judul.style.transform = `translateY(${-38 * j}svh)`; P.judul.style.opacity = String(1 - j); P.judul.style.visibility = j > 0.98 ? 'hidden' : 'visible'; }
+  document.documentElement.classList.toggle('judul-tampak', j < 0.6);
+  if (P.judul) { gaya(P.judul, 'transform', `translateY(${-38 * j}svh)`); gaya(P.judul, 'opacity', String(1 - j)); gaya(P.judul, 'visibility', j > 0.98 ? 'hidden' : 'visible'); }
   // 3) awan naik dari bawah memenuhi separuh panel; posisi awalnya di bawah tulisan + tombol judul
   // (tulisan krem tidak terbaca di atas awan krem), dihitung dari ukuran layar
   const a = ease(seg(p, 0.04, 0.34));
   const [mP, mG] = mulaiAwan();
   if (awanGL) kirimGeserAwan((1 - a) * mP, (1 - a) * mG);
   else {
-    if (awanPita) awanPita.style.transform = `translateY(${((1 - a) * mP).toFixed(1)}px)`;
-    if (awanGunung) awanGunung.style.transform = `translateY(${((1 - a) * mG).toFixed(1)}px)`;
+    if (awanPita) gaya(awanPita, 'transform', `translateY(${((1 - a) * mP).toFixed(1)}px)`);
+    if (awanGunung) gaya(awanGunung, 'transform', `translateY(${((1 - a) * mG).toFixed(1)}px)`);
   }
-  if (P.awanD) P.awanD.style.transform = `scale(${1 + a * 0.08})`;
-  if (P.tanah) P.tanah.style.opacity = String(ease(seg(p, 0.3, 0.42)));
+  if (P.awanD) gaya(P.awanD, 'transform', `scale(${1 + a * 0.08})`);
+  if (P.tanah) gaya(P.tanah, 'opacity', String(ease(seg(p, 0.3, 0.42))));
   // 4) detektif muncul dari bawah panel, lalu kamera mendorong pelan
   const t = ease(seg(p, 0.28, 0.55));
   // mulai seluruhnya di bawah bingkai (topi tidak boleh mengintip di layar judul)
-  if (P.tokoh) { P.tokoh.style.transform = `translateY(${(1 - t) * 125}%)`; P.tokoh.style.visibility = t > 0 ? 'visible' : 'hidden'; }
-  if (P.isi) P.isi.style.transform = `scale(${1 + 0.06 * ease(seg(p, 0.55, 1))})`;
+  if (P.tokoh) { gaya(P.tokoh, 'transform', `translateY(${(1 - t) * 125}%)`); gaya(P.tokoh, 'visibility', t > 0 ? 'visible' : 'hidden'); }
+  if (P.isi) gaya(P.isi, 'transform', `scale(${1 + 0.06 * ease(seg(p, 0.55, 1))})`);
   // 5) panel kecil dan kotak cerita
   const k1 = ease(seg(p, 0.5, 0.6)), k2 = ease(seg(p, 0.58, 0.68)), k3 = ease(seg(p, 0.66, 0.76)), k4 = ease(seg(p, 0.74, 0.84));
   masuk(P.in1, k1, -40, innerHeight * 0.5, -3); sfxSekali('in1', 'whoosh', k1);
@@ -103,6 +141,7 @@ function framePembuka(): void {
 
 // ---------- panel komik ----------
 interface Pt { el: HTMLElement; panel: HTMLElement | null; lensa: HTMLElement | null; miring: number; m: { el: HTMLElement; a: number; dari: string; sfx: string }[] }
+document.querySelectorAll<HTMLElement>('.pt').forEach((el) => el.querySelector<HTMLElement>('.pt-panel')?.style.setProperty('--m', el.dataset['miring'] ?? '-1.2'));
 const panel: Pt[] = [...document.querySelectorAll<HTMLElement>('.pt')].map((el) => ({
   el, panel: $<HTMLElement>(el, '.pt-panel'), lensa: $<HTMLElement>(el, '.pt-lensa'), miring: Number(el.dataset['miring'] ?? -1.2),
   m: [...el.querySelectorAll<HTMLElement>('[data-masuk]')].map((x) => ({ el: x, a: Number(x.dataset['masuk']), dari: x.dataset['dari'] ?? 'bawah', sfx: x.dataset['sfx'] ?? '' })),
@@ -110,20 +149,21 @@ const panel: Pt[] = [...document.querySelectorAll<HTMLElement>('.pt')].map((el) 
 const arah: Record<string, [number, number, number]> = { kiri: [-70, 0, -2], kanan: [80, -16, 3], atas: [0, -50, 0], bawah: [0, 50, 0] };
 function framePanel(): void {
   panel.forEach((a, i) => {
-    const r = a.el.getBoundingClientRect();
+    const r = kotak(a.el);
     if (r.bottom < -innerHeight || r.top > innerHeight * 1.5) return;
     const p = klem(-r.top / Math.max(1, r.height - innerHeight));
     // masuk mulai sebelum panggung menempel: pakai jarak dari bawah layar
     const datang = klem(1 - r.top / innerHeight);
     const k = ease(seg(datang, 0.15, 1));
-    if (a.panel) {
-      a.panel.style.opacity = String(klem(k * 1.4));
-      a.panel.style.transform = `translateY(${(1 - k) * 30}svh) rotate(${a.miring * (1 - k) * 2 + a.miring * 0.25}deg) scale(${0.94 + 0.06 * k})`;
+    if (a.panel && !stl) {
+      gaya(a.panel, 'opacity', String(klem(k * 1.4)));
+      gaya(a.panel, 'transform', `translateY(${(1 - k) * 30}svh) rotate(${a.miring * (1 - k) * 2 + a.miring * 0.25}deg) scale(${0.94 + 0.06 * k})`);
     }
-    if (a.lensa) a.lensa.style.transform = `scale(${1.14 - 0.12 * ease(p)}) translateY(${(0.5 - p) * 3}%)`;
+    if (a.lensa && !stl) gaya(a.lensa, 'transform', `scale(${1.14 - 0.12 * ease(p)}) translateY(${(0.5 - p) * 3}%)`);
     a.m.forEach((m, j) => {
       const km = ease(seg(p, m.a, m.a + 0.12));
-      if (m.dari === 'cap') { m.el.style.opacity = String(km); m.el.style.transform = `scale(${1 + 1.4 * (1 - km)}) rotate(${-8 + 4 * (1 - km)}deg)`; }
+      if (stl) { /* CSS yang menggerakkan; di sini hanya bunyi */ }
+      else if (m.dari === 'cap') { gaya(m.el, 'opacity', String(km)); gaya(m.el, 'transform', `scale(${1 + 1.4 * (1 - km)}) rotate(${-8 + 4 * (1 - km)}deg)`); }
       else { const [dx, dy, rot] = arah[m.dari] ?? [0, 50, 0]; masuk(m.el, km, dx, dy, rot); }
       if (m.sfx) sfxSekali(`p${i}-${j}`, m.sfx, km);
     });
@@ -138,11 +178,11 @@ const tg = $<HTMLElement>(document, '.tg');
 const T = tg && {
   kiri: $<SVGElement>(tg, '.tg-awan.kiri'), kanan: $<SVGElement>(tg, '.tg-awan.kanan'), bulan: $<HTMLElement>(tg, '.tg-bulan'),
   kamera: $<HTMLElement>(tg, '.tg-kamera'), geser: $<HTMLElement>(tg, '.tg-geser'), panel: $<HTMLElement>(tg, '.tg-panel'),
-  tokoh: $<HTMLElement>(tg, '.tg-tokoh'),
+  tokoh: $<HTMLElement>(tg, '.tg-tokoh'), darat: $<HTMLElement>(tg, '.tg-darat'),
 };
 function frameTangga(): void {
   if (!tg || !T) return;
-  const r = tg.getBoundingClientRect();
+  const r = kotak(tg);
   if (r.bottom < -innerHeight || r.top > innerHeight * 1.5) return;
   const p = klem(-r.top / Math.max(1, r.height - innerHeight));
   const hp = innerWidth < 700;
@@ -151,20 +191,20 @@ function frameTangga(): void {
   // posisi atas panel (svh): mulai agak ke bawah layar, akhir: dasar panel di 92% layar
   const awal = hp ? 20 : 16, akhir = Math.min(awal, (hp ? 96 : 92) - tinggiPanel);
   const g = ease(seg(p, 0.04, 0.9));
-  if (T.geser) T.geser.style.transform = `translateY(${((awal + (akhir - awal) * g) * vh).toFixed(1)}px)`;
+  if (T.geser) gaya(T.geser, 'transform', `translateY(${((awal + (akhir - awal) * g) * vh).toFixed(1)}px)`);
   const a = ease(seg(p, 0.02, 0.6));
-  if (T.kiri) T.kiri.style.transform = `translate(${-38 * a}%, ${6 * a}%) scale(${1.12 - 0.1 * a})`;
-  if (T.kanan) T.kanan.style.transform = `translate(${36 * a}%, ${10 * a}%) scale(${1.1 - 0.08 * a})`;
+  if (T.kiri) gaya(T.kiri, 'transform', `translate(${-38 * a}%, ${6 * a}%) scale(${1.12 - 0.1 * a})`);
+  if (T.kanan) gaya(T.kanan, 'transform', `translate(${36 * a}%, ${10 * a}%) scale(${1.1 - 0.08 * a})`);
   // bulan tertinggal dari panel yang naik (tetap di layar), sedikit membesar dan berputar
-  if (T.bulan) T.bulan.style.transform = `translateY(${(hp ? 10 : 22) * g * vh}px) rotate(${-10 * g}deg) scale(${1 + 0.08 * g})`;
+  if (T.bulan) gaya(T.bulan, 'transform', `translateY(${(hp ? 10 : 22) * g * vh}px) rotate(${-10 * g}deg) scale(${1 + 0.08 * g})`);
   // zoom maksimum dihitung dari ukuran layar: puncak topi detektif tidak boleh naik melewati 10% atas layar
   // saat panel sudah di posisi akhirnya (asal zoom di 92% tinggi panel, lihat transform-origin .tg-kamera)
   const H = T.panel?.offsetHeight ?? 1;
-  const atasTokoh = T.tokoh ? T.tokoh.offsetTop / H : 0.45;
+  const atasTokoh = T.tokoh ? ((T.darat?.offsetTop ?? 0) + T.tokoh.offsetTop) / H : 0.45;
   const sMaks = Math.max(1, (akhir * vh + 0.92 * H - 10 * vh) / ((0.92 - atasTokoh) * H));
   const k = ease(seg(p, 0.1, 1));
   const s = Math.min(1 + (hp ? 0.2 : 0.42) * k, sMaks);
-  if (T.kamera) T.kamera.style.transform = `translateX(${hp ? -10 * k : 0}%) scale(${s.toFixed(4)})`;
+  if (T.kamera) gaya(T.kamera, 'transform', `translateX(${hp ? -18 * k : 0}%) scale(${s.toFixed(4)})`);
 }
 
 // ---------- bab untuk musik ----------
@@ -173,7 +213,7 @@ let babAktif = 0;
 function frameBab(): void {
   let terbanyak = 0, baru = babAktif;
   for (const el of bab) {
-    const r = el.getBoundingClientRect();
+    const r = kotak(el);
     const tampak = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
     if (tampak > terbanyak) { terbanyak = tampak; baru = Number(el.dataset['bab']); }
   }
@@ -228,7 +268,7 @@ if (!reduce) {
 }
 if (reduce) {
   document.documentElement.classList.add('tenang');
-  if (P?.lekat) for (const el of [P.in1, P.in2, P.c1, P.c2]) if (el) el.style.opacity = '1';
+  if (P?.lekat) for (const el of [P.in1, P.in2, P.c1, P.c2]) if (el) gaya(el, 'opacity', '1');
 } else {
   addEventListener('scroll', gulir, { passive: true });
   addEventListener('resize', gulir);
