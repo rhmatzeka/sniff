@@ -148,7 +148,7 @@ const panel: Pt[] = [...document.querySelectorAll<HTMLElement>('.pt')].map((el) 
   m: [...el.querySelectorAll<HTMLElement>('[data-masuk]')].map((x) => ({ el: x, a: Number(x.dataset['masuk']), dari: x.dataset['dari'] ?? 'bawah', sfx: x.dataset['sfx'] ?? '' })),
 }));
 function framePanel(): void {
-  panel.forEach((a, i) => {
+  panel.forEach((a) => {
     const r = kotak(a.el);
     if (r.bottom < -innerHeight || r.top > innerHeight * 1.5) return;
     const p = klem(-r.top / Math.max(1, r.height - innerHeight));
@@ -159,11 +159,12 @@ function framePanel(): void {
       gaya(a.panel, 'opacity', String(klem(k * 1.4)));
       gaya(a.panel, 'transform', `translateY(${(1 - k) * 30}svh) rotate(${a.miring * (1 - k) * 2 + a.miring * 0.25}deg) scale(${0.94 + 0.06 * k})`);
     }
-    if (!stl && a.el.classList.contains('pt-lebar') && innerWidth < 700) gaya(a.panel, 'translate', `0 ${(17 - 30 * p).toFixed(2)}svh`);
+    if (!stl && a.el.classList.contains('pt-lebar') && innerWidth < 700) {
+      const t = `0 ${(17 - 30 * p).toFixed(2)}svh`;
+      gaya(a.panel, 'translate', t);
+      a.m.forEach((m) => { if (m.el.classList.contains('taruh')) gaya(m.el, 'translate', t); });
+    }
     if (a.lensa && !stl) gaya(a.lensa, 'transform', `scale(${1.14 - 0.12 * ease(p)}) translateY(${(0.5 - p) * 3}%)`);
-    a.m.forEach((m, j) => {
-      picu(m.el, p >= m.a, `p${i}-${j}`, m.sfx);
-    });
   });
 }
 
@@ -240,6 +241,11 @@ if (!reduce && matchMedia('(pointer: fine)').matches) {
   const putar = (t: number): void => { lenis.raf(t); requestAnimationFrame(putar); };
   requestAnimationFrame(putar);
 }
+// Komponen kecil di panel: langsung muncul (berurutan) begitu terlihat di layar, lalu diam; bunyi sekali per kemunculan.
+panel.forEach((a, i) => a.m.forEach((m, j) => {
+  m.el.style.setProperty('--jeda', `${(j * 0.16).toFixed(2)}s`);
+  new IntersectionObserver((es) => es.forEach((e) => picu(m.el, e.isIntersecting, `p${i}-${j}`, m.sfx)), { threshold: 0.15 }).observe(m.el);
+}));
 const awanGL = hidupkanAwanGL();
 hidupkanSemua();
 hidupkanBingkaiTinta();
