@@ -26,7 +26,7 @@ const id = `pt-${bab}-${judul.length}`;
   <h2 id={id} class="sembunyi">{judul}</h2>
   <div class="pt-lekat">
     {garis && <svg class="pt-garis" data-dalam="0.3" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" set:html={kecepatan()}></svg>}
-    <div class="pt-panel" data-dalam="0.6">
+    <div class="pt-panel" data-dalam="0.6" data-bingkai>
       <div class="pt-lensa-bungkus"><div class="pt-lensa">
         <canvas data-gerak={JSON.stringify(gerak)} role="img" aria-label={alt} style={`--gbr:url(${gerak.gambar})`}></canvas>
         <slot name="gambar" />
