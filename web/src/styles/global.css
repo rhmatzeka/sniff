@@ -345,3 +345,12 @@ html.lenis,html.lenis body{height:auto}
   70%{opacity:1}
   100%{opacity:1;transform:translateY(0) rotate(calc(var(--m,-1.2) * .25deg)) scale(1)}}
 @keyframes lensa-g{from{transform:scale(1.14) translateY(1.5%);animation-timing-function:cubic-bezier(.33,1,.68,1)}to{transform:scale(1.02) translateY(-1.5%)}}
+
+/* HP: panel lebar = bingkai potret tinggi yang ikut bergulir (translate), digabung dengan animasi masuknya */
+@supports (animation-timeline: view()) {
+  @media (max-width:700px) {
+    .stl .pt-lebar .pt-panel{animation:panel-g linear both,panel-hp linear both;animation-timeline:--bagian,--bagian;
+      animation-range:cover 0% contain 0%,contain 0% contain 100%}
+  }
+}
+@keyframes panel-hp{from{translate:0 17svh}to{translate:0 -13svh}}

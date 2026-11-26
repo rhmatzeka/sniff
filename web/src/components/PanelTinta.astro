@@ -57,8 +57,10 @@ const id = `pt-${bab}-${judul.length}`;
 @media (max-width:700px){
   /* HP: bingkai potret tinggi selebar layar seperti referensi; ilustrasi (rasio asli, tidak gepeng) dipotong
      di sekitar titik fokus --fx */
-  .pt-lebar .pt-panel{width:92vw;height:80svh;aspect-ratio:auto;max-width:none}
-  .pt-lebar .pt-lensa{left:calc(46vw - var(--fx) * 80svh * var(--ar));right:auto;width:calc(80svh * var(--ar))}
+  /* bingkai lebih tinggi dari layar (seperti referensi) yang ikut bergulir: atasnya mulai di 8% layar,
+     berakhir dengan bawahnya di 96% layar (translate digerakkan CSS scroll timeline atau JS cadangan) */
+  .pt-lebar .pt-panel{width:92vw;height:118svh;aspect-ratio:auto;max-width:none;translate:0 17svh}
+  .pt-lebar .pt-lensa{left:calc(46vw - var(--fx) * 118svh * var(--ar));right:auto;width:calc(118svh * var(--ar))}
   .pt-lebar .pt-lekat{overflow:hidden}
   .pt .taruh{left:var(--mx,var(--x));top:var(--my,var(--y));width:var(--mw,var(--w))}
   .pt .cerita{max-width:none}
