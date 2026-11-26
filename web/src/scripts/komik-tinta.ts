@@ -30,6 +30,35 @@ function masuk(el: HTMLElement | null | undefined, k: number, dx: number, dy: nu
   el.style.opacity = String(k);
   el.style.transform = `translate(${dx * (1 - k)}px, ${dy * (1 - k)}px) rotate(${rot * (1 - k)}deg)`;
 }
+// Jarak geser awal awan (px) supaya puncak awan (termasuk cipratan bintik) ada di bawah elemen judul terbawah.
+// Awan = SVG viewBox 1600x700, preserveAspectRatio xMidYMax slice, kotak 112% x 70% di dasar .pmb-lekat.
+let ukurAwan = '', geserAwan: [number, number] = [0, 0];
+function mulaiAwan(): [number, number] {
+  const L = P?.lekat;
+  if (!L || !P) return geserAwan;
+  const kunci = `${L.clientWidth}x${L.clientHeight}`;
+  if (kunci === ukurAwan) return geserAwan;
+  ukurAwan = kunci;
+  const W = L.clientWidth * 1.12, Hk = L.clientHeight * 0.7, sk = Math.max(W / 1600, Hk / 700);
+  let bawahTeks = 0;
+  if (P.judul) for (const c of P.judul.children) {
+    const el = c as HTMLElement;
+    if (el.hidden || !el.offsetHeight) continue;
+    bawahTeks = Math.max(bawahTeks, el.offsetTop + el.offsetHeight);
+  }
+  const batas = bawahTeks + L.clientHeight * 0.04;
+  const atasAlami = (svg: SVGElement | null): number => {
+    if (!svg) return L.clientHeight;
+    let y = 700;
+    for (const pth of svg.querySelectorAll<SVGGraphicsElement>('path')) y = Math.min(y, pth.getBBox().y);
+    return L.clientHeight - 700 * sk + y * sk;
+  };
+  geserAwan = [
+    Math.max(0.62 * Hk, batas - atasAlami(P.awanD)),
+    Math.max(0.58 * Hk, batas + L.clientHeight * 0.03 - atasAlami(P.awanB)),
+  ];
+  return geserAwan;
+}
 function framePembuka(): void {
   if (!pmb || !P?.lekat) return;
   const r = pmb.getBoundingClientRect();
@@ -45,14 +74,17 @@ function framePembuka(): void {
   // 2) judul + form naik dan memudar
   const j = ease(seg(p, 0.03, 0.2));
   if (P.judul) { P.judul.style.transform = `translateY(${-38 * j}svh)`; P.judul.style.opacity = String(1 - j); P.judul.style.visibility = j > 0.98 ? 'hidden' : 'visible'; }
-  // 3) awan naik dari bawah memenuhi separuh panel
+  // 3) awan naik dari bawah memenuhi separuh panel; posisi awalnya di bawah tulisan + tombol judul
+  // (tulisan krem tidak terbaca di atas awan krem), dihitung dari ukuran layar
   const a = ease(seg(p, 0.04, 0.34));
-  if (P.awanD) P.awanD.style.transform = `translateY(${(1 - a) * 62}%) scale(${1 + a * 0.08})`;
-  if (P.awanB) P.awanB.style.transform = `translateY(${(1 - a) * 56 + 2}%) scale(${1 + a * 0.05})`;
+  const [mD, mB] = mulaiAwan();
+  if (P.awanD) P.awanD.style.transform = `translateY(${((1 - a) * mD).toFixed(1)}px) scale(${1 + a * 0.08})`;
+  if (P.awanB) P.awanB.style.transform = `translateY(${((1 - a) * mB).toFixed(1)}px) scale(${1 + a * 0.05})`;
   if (P.tanah) P.tanah.style.opacity = String(ease(seg(p, 0.3, 0.42)));
   // 4) detektif muncul dari bawah panel, lalu kamera mendorong pelan
   const t = ease(seg(p, 0.28, 0.55));
-  if (P.tokoh) P.tokoh.style.transform = `translateY(${(1 - t) * 105}%)`;
+  // mulai seluruhnya di bawah bingkai (topi tidak boleh mengintip di layar judul)
+  if (P.tokoh) { P.tokoh.style.transform = `translateY(${(1 - t) * 125}%)`; P.tokoh.style.visibility = t > 0 ? 'visible' : 'hidden'; }
   if (P.isi) P.isi.style.transform = `scale(${1 + 0.06 * ease(seg(p, 0.55, 1))})`;
   // 5) panel kecil dan kotak cerita
   const k1 = ease(seg(p, 0.5, 0.6)), k2 = ease(seg(p, 0.58, 0.68)), k3 = ease(seg(p, 0.66, 0.76)), k4 = ease(seg(p, 0.74, 0.84));
@@ -99,6 +131,7 @@ const tg = $<HTMLElement>(document, '.tg');
 const T = tg && {
   kiri: $<SVGElement>(tg, '.tg-awan.kiri'), kanan: $<SVGElement>(tg, '.tg-awan.kanan'), bulan: $<HTMLElement>(tg, '.tg-bulan'),
   kamera: $<HTMLElement>(tg, '.tg-kamera'), geser: $<HTMLElement>(tg, '.tg-geser'), panel: $<HTMLElement>(tg, '.tg-panel'),
+  tokoh: $<HTMLElement>(tg, '.tg-tokoh'),
 };
 function frameTangga(): void {
   if (!tg || !T) return;
@@ -117,8 +150,14 @@ function frameTangga(): void {
   if (T.kanan) T.kanan.style.transform = `translate(${36 * a}%, ${10 * a}%) scale(${1.1 - 0.08 * a})`;
   // bulan tertinggal dari panel yang naik (tetap di layar), sedikit membesar dan berputar
   if (T.bulan) T.bulan.style.transform = `translateY(${(hp ? 10 : 22) * g * vh}px) rotate(${-10 * g}deg) scale(${1 + 0.08 * g})`;
+  // zoom maksimum dihitung dari ukuran layar: puncak topi detektif tidak boleh naik melewati 10% atas layar
+  // saat panel sudah di posisi akhirnya (asal zoom di 92% tinggi panel, lihat transform-origin .tg-kamera)
+  const H = T.panel?.offsetHeight ?? 1;
+  const atasTokoh = T.tokoh ? T.tokoh.offsetTop / H : 0.45;
+  const sMaks = Math.max(1, (akhir * vh + 0.92 * H - 10 * vh) / ((0.92 - atasTokoh) * H));
   const k = ease(seg(p, 0.1, 1));
-  if (T.kamera) T.kamera.style.transform = `translateX(${hp ? -10 * k : 0}%) scale(${1 + (hp ? 0.2 : 0.42) * k})`;
+  const s = Math.min(1 + (hp ? 0.2 : 0.42) * k, sMaks);
+  if (T.kamera) T.kamera.style.transform = `translateX(${hp ? -10 * k : 0}%) scale(${s.toFixed(4)})`;
 }
 
 // ---------- bab untuk musik ----------
