@@ -139,10 +139,9 @@ function hidupkan(canvas: HTMLCanvasElement, reduce: boolean): void {
     canvas.classList.add('hidup');
     if (jalan) raf = requestAnimationFrame(loop);
   };
-  // Gambar diunduh saat adegan mendekati layar; hanya digambar saat terlihat (hemat kuota dan baterai HP).
-  new IntersectionObserver(([e]) => {
-    if (e?.isIntersecting && !img.src) img.src = cfg.gambar; // HP memakai bingkai tinggi yang memperbesar ilustrasi: selalu resolusi penuh
-  }, { rootMargin: '150% 0px' }).observe(canvas);
+  // Gambar diunduh langsung (layar muat beranda menunggunya, jadi tidak ada panel kosong saat digulir cepat);
+  // hanya digambar saat terlihat (hemat baterai HP). HP memakai bingkai tinggi: selalu resolusi penuh.
+  img.src = cfg.gambar;
   new IntersectionObserver(([e]) => {
     jalan = !!e?.isIntersecting;
     cancelAnimationFrame(raf);

@@ -14,10 +14,16 @@ interface Props {
   jsonLd?: object[];
   /** Beranda: kop di atas latar gelap. */
   gelap?: boolean;
+  /** Layar muat 0-100: halaman baru terbuka setelah semua gambar/video/font beranda selesai dimuat (scripts/pemuat.ts). */
+  pemuat?: boolean;
 }
-const { title = '', description = '', path = '/', image = '/og/bahaya.png', noindex = false, bare = false, jsonLd = [], gelap = false } = Astro.props;
+const { title = '', description = '', path = '/', image = '/og/bahaya.png', noindex = false, bare = false, jsonLd = [], gelap = false, pemuat = false } = Astro.props;
 const base = (import.meta.env.PUBLIC_BASE_URL ?? 'https://cekagent.rahmateka.my.id').replace(/\/$/, '');
 const url = base + path;
+// tepi bawah tinta bergerigi layar muat (terlihat saat layar tersibak ke atas), titik acak tetap
+let benih = 7;
+const acak = (): number => { benih = (benih * 1664525 + 1013904223) >>> 0; return benih / 4294967296; };
+const gerigi = ['0% 0%', ...Array.from({ length: 41 }, (_, i) => `${(i * 2.5).toFixed(1)}% ${(15 + acak() * 85).toFixed(0)}%`), '100% 0%'].join(',');
 const icon =
   "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23141414'/%3E%3Ccircle cx='28' cy='28' r='13' fill='none' stroke='%23EFEDE8' stroke-width='6'/%3E%3Cpath d='M38 38l15 15' stroke='%239E1B1B' stroke-width='7' stroke-linecap='round'/%3E%3C/svg%3E";
 ---
@@ -28,7 +34,9 @@ const icon =
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#EFEDE8" />
     <link rel="icon" href={icon} />
-    <script is:inline>document.documentElement.className="js"</script>
+    {pemuat
+      ? <script is:inline>document.documentElement.className="js memuat"</script>
+      : <script is:inline>document.documentElement.className="js"</script>}
     <link rel="preload" href="/fonts/dmserif-display.v2.woff2" as="font" type="font/woff2" crossorigin />
     {bare ? (
       <Fragment set:html={'<!--cek:head-->'} />
@@ -56,6 +64,16 @@ const icon =
     {jsonLd.map((d) => <script type="application/ld+json" set:html={JSON.stringify(d)} />)}
   </head>
   <body class={gelap ? 'gelap' : ''}>
+    {pemuat && (
+      <div class="pemuat" role="progressbar" aria-label="Memuat halaman" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style={`--gerigi:polygon(${gerigi})`}>
+        <div class="pm-isi">
+          <p class="pm-label"><Kaca size={18} /><span>Membuka berkas kasus</span></p>
+          <p class="pm-angka" aria-hidden="true"><span class="pm-n">0</span></p>
+          <div class="pm-garis" aria-hidden="true"><i></i></div>
+          <p class="pm-ket" aria-hidden="true">menyiapkan semua panel komik</p>
+        </div>
+      </div>
+    )}
     <a class="lompat" href="#isi">Lompat ke isi</a>
     <header class="kop">
       <a class="logo" href="/" aria-label="Cek Agent, beranda"><Kaca size={30} /><span>Cek Agent</span></a>

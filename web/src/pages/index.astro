@@ -29,6 +29,7 @@ const jsonLd = [
   path="/"
   jsonLd={jsonLd}
   gelap
+  pemuat
 >
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
     <filter id="goyang"><feTurbulence type="fractalNoise" baseFrequency="0.018" numOctaves="2" seed="3" /><feDisplacementMap in="SourceGraphic" scale="5" /></filter>
@@ -113,7 +114,7 @@ const jsonLd = [
     {faq.map((f, i) => <details class={i % 2 ? 'ganjil' : ''}><summary>{f.q}</summary><p>{f.a}</p></details>)}
   </section>
   <SoundToggle />
-  <script>import '../scripts/komik-tinta.ts'; import '../scripts/suara.ts';</script>
+  <script>import '../scripts/komik-tinta.ts'; import '../scripts/suara.ts'; import '../scripts/pemuat.ts';</script>
 </Base>
 
 <style>
