@@ -442,3 +442,21 @@ html.lenis,html.lenis body{height:auto}
 /* gambar/video adegan disembunyikan sampai selesai dimuat (komik-tinta.ts), lalu pudar masuk */
 .pmb img,.pt img,.pmb video,.pt video{transition:opacity .35s ease-out}
 .muat{opacity:0!important}
+
+/* Layar muat beranda (scripts/pemuat.ts): hanya tampil kalau JS jalan (kelas .memuat dipasang skrip inline di head).
+   Angka 0-100 mengikuti aset yang benar-benar selesai dimuat; di 100 layar tersibak ke atas dengan tepi tinta. */
+.pemuat{display:none}
+.memuat .pemuat,.pemuat.pergi{display:grid}
+.pemuat{position:fixed;inset:0;z-index:200;place-items:center;background-color:#161412;background-image:var(--noise);color:var(--kertas);
+  transition:transform .85s cubic-bezier(.76,0,.24,1);will-change:transform}
+.pemuat::after{content:'';position:absolute;left:0;right:0;top:calc(100% - 1px);height:7vh;background:inherit;clip-path:var(--gerigi)}
+.pemuat.pergi{transform:translateY(calc(-100% - 8vh))}
+.pm-isi{width:min(86vw,46rem);display:grid;gap:clamp(.6rem,2vh,1.2rem)}
+.pm-label{margin:0;display:flex;align-items:center;gap:.6rem;font-size:clamp(.66rem,1vw,.8rem);font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:#bdb8ad}
+.pm-label svg{color:var(--merah)}
+.pm-angka{margin:0;font-family:var(--judul);font-size:clamp(7rem,24vw,19rem);line-height:.82;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.pm-angka::after{content:'%';font-size:.22em;color:var(--merah);margin-left:.12em;vertical-align:top}
+.pm-garis{position:relative;height:6px;background:rgba(239,237,232,.14);overflow:hidden}
+.pm-garis i{position:absolute;inset:0;background:var(--merah);transform-origin:0 50%;transform:scaleX(var(--p,0))}
+.pm-ket{margin:0;font-size:clamp(.62rem,.9vw,.75rem);letter-spacing:.18em;text-transform:uppercase;color:#8d887e}
+@media (prefers-reduced-motion:reduce){.pemuat{transition:opacity .3s}.pemuat.pergi{transform:none;opacity:0}}
