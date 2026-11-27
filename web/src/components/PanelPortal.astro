@@ -5,12 +5,12 @@
 // seolah turun menyusuri lantai bergaris. Seluruh adegan bergerak sebagai SATU gambar (lapisan tidak bergeser
 // sendiri-sendiri). Gerak gulir digerakkan CSS scroll timeline (compositor, sinkron dengan gulir), cadangan JS di
 // komik-tinta.ts (framePortal). Mouse: adegan menoleh 3D (rotasi perspektif) di dalam bingkai yang diam.
-import { awan } from '../data/tinta';
+import { awanGumpal } from '../data/tinta';
 import VideoAlfa from './VideoAlfa.astro';
 interface Props { bab: number; judul: string; alt: string }
 const { bab, judul, alt } = Astro.props;
 const id = `po-${bab}`;
-const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
+const aw = awanGumpal(1000, 500, 37, 0.45), aw2 = awanGumpal(1000, 500, 52, 0.55);
 ---
 <section class="pt po" data-bab={bab} aria-labelledby={id}>
   <h2 id={id} class="sembunyi">{judul}</h2>
@@ -22,9 +22,9 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
             <!-- panggung: koordinat = aset monolit, jadi lantai, rumput, dan kaki detektif selalu menyatu -->
             <div class="po-dinding">
               <!-- latar jauh: monolit gelap kedua + awan, dasarnya tertutup lantai di cakrawala -->
-              <i class="po-slab" aria-hidden="true"></i>
-              <svg class="po-awan kiri" viewBox="0 0 1600 700" preserveAspectRatio="none" aria-hidden="true"><path d={aw.badan} /></svg>
-              <svg class="po-awan kanan" viewBox="0 0 1600 700" preserveAspectRatio="none" aria-hidden="true"><path d={aw2.badan} /></svg>
+              <img class="po-slab muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/portal-slab.webp" width="612" height="767" alt="" aria-hidden="true" loading="eager" fetchpriority="low" decoding="async" />
+              <svg class="po-awan kiri" viewBox="0 0 1000 500" aria-hidden="true"><path d={aw} /></svg>
+              <svg class="po-awan kanan" viewBox="0 0 1000 500" aria-hidden="true"><path d={aw2} /></svg>
               <picture>
                 <source media="(max-width:700px)" srcset="/komik/portal-lantai3-kecil.webp" />
                 <img class="po-lantai muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/portal-lantai3.webp" width="1800" height="1000" alt="" loading="eager" fetchpriority="low" decoding="async" />
@@ -57,10 +57,10 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 .po-klip{position:absolute;inset:0;overflow:hidden;clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);background:#ebe8df}
 .po-gulir{position:absolute;left:-5%;right:-5%;top:-15%;bottom:-33%;will-change:transform;transform:translateY(6.8%)}
 .po-kamera{position:absolute;inset:0;--rx:0deg;--ry:0deg;transform:perspective(1600px) rotateX(var(--rx)) rotateY(var(--ry));transform-origin:50% 45%}
-.po-slab{position:absolute;left:-17%;width:13%;top:-90%;height:182%;background:#3a3836;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,2% 60%,0 30%)}
-.po-awan{position:absolute;fill:#fdfcf8}
-.po-awan.kiri{left:-30%;width:40%;top:52%;height:42%}
-.po-awan.kanan{left:92%;width:40%;top:44%;height:50%}
+.po-slab{position:absolute;left:-12%;width:27%;top:-75%;height:173%;object-fit:fill;display:block}
+.po-awan{position:absolute;fill:#fbfaf5;overflow:visible}
+.po-awan.kiri{left:-34%;width:44%;top:66%;aspect-ratio:2}
+.po-awan.kanan{left:88%;width:46%;top:62%;aspect-ratio:2}
 /* panggung = kotak aset monolit (1137x892), di tengah adegan */
 .po-dinding{position:absolute;left:17%;width:66%;top:11.5%;aspect-ratio:1137/892}
 .po-monolit{position:absolute;inset:0;width:100%;height:100%;display:block}
