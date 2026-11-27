@@ -5,7 +5,7 @@
 // SVG cadangan yang diam tetap dipakai.
 import type { AwanData } from '../data/tinta';
 
-const MAKS = 200;
+const MAKS = 240;
 const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p, 0.0, 1.0); }`;
 const FS = `#version 300 es
@@ -20,13 +20,13 @@ out vec4 o;
 void main(){
   vec2 px = vec2(gl_FragCoord.x, uMap.w - gl_FragCoord.y);
   vec2 v = (px - uMap.yz) / uMap.x;
-  // kernel berjangkauan terbatas (R = 1,4 r): lingkaran sendirian tepat berjari-jari r pada ambang 1,
+  // kernel berjangkauan terbatas (R = 1,2 r: tonjolan lebih tegas, bergumpal seperti referensi): lingkaran sendirian tepat berjari-jari r pada ambang 1,
   // lingkaran yang berdekatan menyatu seperti filter goo (blur + ambang), tanpa ekor jauh
-  const float K = 1.0 / 0.23990004; // 1 / (1 - 1/1.4^2)^2
+  const float K = 1.0 / 0.09336; // 1 / (1 - 1/1.2^2)^2
   float f = 0.0;
   float dp = uKotak.x - v.y;
-  f += dp <= 0.0 ? 4.0 : K * pow(max(0.0, 1.0 - dp * dp / 384.16), 2.0);   // R = 1,4 x 14
-  if (v.x > uKotak.y && v.x < uKotak.z) { float dg = uKotak.w - v.y; f += dg <= 0.0 ? 4.0 : K * pow(max(0.0, 1.0 - dg * dg / 384.16), 2.0); }
+  f += dp <= 0.0 ? 4.0 : K * pow(max(0.0, 1.0 - dp * dp / 282.24), 2.0);   // R = 1,2 x 14
+  if (v.x > uKotak.y && v.x < uKotak.z) { float dg = uKotak.w - v.y; f += dg <= 0.0 ? 4.0 : K * pow(max(0.0, 1.0 - dg * dg / 282.24), 2.0); }
   // di atas awan tertinggi: kosong; jauh di bawah garis pita: pasti padat. Hanya pita di antaranya yang
   // menjumlah lingkaran (tanpa return dini supaya fwidth di bawah tetap terdefinisi)
   bool hitung = v.y >= uAtas && f < 4.0;
@@ -34,7 +34,7 @@ void main(){
     if (!hitung || i >= uN) break;
     vec3 c = uC[i];
     vec2 d = v - c.xy;
-    float R2 = c.z * c.z * 1.96;
+    float R2 = c.z * c.z * 1.44;
     float q = dot(d, d);
     if (q < R2) { float k = 1.0 - q / R2; f += K * k * k; }
   }
@@ -102,7 +102,7 @@ export function hidupkanAwanGL(): boolean {
         if (u > 0.85) r *= (1 - u) / 0.15;
       }
       arr[i * 3] = x; arr[i * 3 + 1] = y; arr[i * 3 + 2] = r;
-      if (y - r * 1.4 < atas) atas = y - r * 1.4;
+      if (y - r * 1.2 < atas) atas = y - r * 1.2;
     }
     gl.uniform1f(uAtas, atas - 4);
     gl.uniform3fv(uC, arr);

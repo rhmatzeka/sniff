@@ -216,6 +216,13 @@ export function awanDidih(w = 1600, h = 700, benih = 5, dasar = 0.62): { pita: s
       gunung += bulat(1, xx, y, r, 0, ...denyut());
     }
   }
+  // gumpalan kecil di sepanjang permukaan gundukan: tepi bergerigi seperti kembang kol (referensi)
+  for (let i = 0; i < 70; i++) {
+    const x = w * (0.14 + acak() * 0.76), t = tinggi(x);
+    if (t < 0.12) continue;
+    const yy = yDasar - t * h * 0.53 - 4 + acak() * 46, r = 12 + acak() * 22;
+    gunung += bulat(1, x, yy, r, 0, ...denyut());
+  }
   // cipratan: gumpalan kecil yang lepas dari puncak dan naik 60-200 satuan sambil mengecil (berulang, jeda acak)
   for (let i = 0; i < 30; i++) {
     const x = w * (0.3 + acak() * 0.44), t = tinggi(x);
