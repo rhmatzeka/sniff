@@ -15,7 +15,7 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
   <h2 id={id} class="sembunyi">{judul}</h2>
   <div class="pt-lekat">
     <div class="po-geser">
-      <div class="pt-panel po-panel" data-dalam="0.5" data-bingkai="0.17,0 0.83,0 1,1 0,1">
+      <div class="pt-panel po-panel" data-dalam="0.5" data-bingkai="0.17,0 0.83,0 1,1 0,1" data-bingkai-hp="0.24,0 0.76,0 1,1 0,1">
         <div class="po-klip">
           <div class="po-kamera">
             <!-- lapisan (dari jauh ke dekat) bergeser beda kedalaman mengikuti mouse (data-dalam) -->
@@ -75,11 +75,13 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
   .pt.po{height:auto!important}
   .po>.pt-lekat{position:relative;height:auto;overflow:visible;padding:7svh 0 9svh}
   .po .po-geser{position:relative;transform:none!important}
-  .po{--ar-po:.72}
-  .po .pt-panel.po-panel{width:92vw}
-  .po-dinding{left:-12%;width:124%;top:6%}
-  .po-depan{top:calc(6% + 124% * 880 / 1344 * var(--ar-po) * .965)}
-  .po{--tokoh-h:46%}
+  /* HP: bingkai potret panjang (tinggi ~2,2x lebar) mengerucut ke atas seperti referensi: dinding monolit
+     dengan lingkaran merah memenuhi lebar di separuh atas, lantai panjang bergaris memusat di separuh bawah */
+  .po{--ar-po:.45;--tokoh-h:27%}
+  .po .pt-panel.po-panel{width:94vw}
+  .po-klip{clip-path:polygon(24% 0,76% 0,100% 100%,0 100%)}
+  .po-dinding{left:-14%;width:128%;top:2%}
+  .po-depan{top:calc(2% + 128% * 880 / 1344 * var(--ar-po) * .965)}
   .po-slab,.po-awan{display:none}
   .po .po-kamera{transform:none!important}
   .po .taruh{left:var(--mx,var(--x));top:var(--my,var(--y));width:var(--mw,var(--w))}

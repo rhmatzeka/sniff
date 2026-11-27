@@ -17,7 +17,8 @@ const semua: Bingkai[] = [];
 
 /** data-bingkai = titik sudut pecahan "x,y x,y ..." searah jarum jam (default persegi). */
 function bentuk(el: HTMLElement): [number, number][] {
-  const d = el.dataset['bingkai'];
+  // data-bingkai-hp: bentuk lain untuk layar sempit (mis. bingkai portal lebih lancip di HP)
+  const d = (innerWidth < 700 && el.dataset['bingkaiHp']) || el.dataset['bingkai'];
   if (!d) return [[0, 0], [1, 0], [1, 1], [0, 1]];
   return d.trim().split(/\s+/).map((p) => p.split(',').map(Number) as [number, number]);
 }
