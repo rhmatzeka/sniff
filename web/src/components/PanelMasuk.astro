@@ -26,6 +26,9 @@ const jendela: [number, number, number, number][] = [[0, 0, 0.47, 0.47], [0.53, 
       </div>
     ))}
     <!-- panel bundar: cincin putih tebal bergaris tinta, isi cakram merah + siluet -->
+    <!-- penengah terpisah: efek mouse (data-dalam) menulis properti translate, jadi lingkaran tidak boleh
+         memakai translate untuk menengahkan diri -->
+    <div class="ms-tengah">
     <div class="ms-bulat" data-dalam="1.1" role="img" aria-label={alt}>
       <div class="ms-cakram">
         <img class="ms-pusar muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/masuk-cakram.webp"
@@ -35,6 +38,7 @@ const jendela: [number, number, number, number][] = [[0, 0, 0.47, 0.47], [0.53, 
             alt="Siluet detektif melangkah masuk ke lingkaran merah, mantelnya berkibar" lebar={332} tinggi={640} />
         </div>
       </div>
+    </div>
     </div>
     <slot />
   </div>
@@ -48,8 +52,9 @@ const jendela: [number, number, number, number][] = [[0, 0, 0.47, 0.47], [0.53, 
 .ms-aula{position:absolute;will-change:transform}
 .ms-aula img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
 /* cincin: lingkaran putih tebal dengan garis tinta di tepi luar dan dalam; pusat di sela baris atas-bawah */
-.ms-bulat{position:absolute;left:50%;top:50%;width:74%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;
-  background:#f6f4ee;box-shadow:0 0 0 3px var(--tinta);padding:2.6%;z-index:2}
+.ms-tengah{position:absolute;inset:0;display:grid;place-items:center;z-index:2;pointer-events:none}
+.ms-bulat{position:relative;width:74%;aspect-ratio:1;border-radius:50%;
+  background:#f6f4ee;box-shadow:0 0 0 3px var(--tinta);padding:2.6%;pointer-events:auto}
 .ms-cakram{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3px var(--tinta);background:#8c1714;isolation:isolate}
 .ms-pusar{position:absolute;inset:-4%;width:108%;height:108%;display:block;animation:ms-putar 60s linear infinite}
 @keyframes ms-putar{to{transform:rotate(360deg)}}
