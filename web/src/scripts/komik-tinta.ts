@@ -269,9 +269,15 @@ if (halusRoda) {
   requestAnimationFrame(putar);
 }
 // Komponen kecil di panel: langsung muncul (berurutan) begitu terlihat di layar, lalu diam; bunyi sekali per kemunculan.
+// Tampil saat >= 15% terlihat; disembunyikan lagi HANYA kalau sudah keluar seluruhnya lewat BAWAH layar (digulir
+// balik ke atas titik masuknya). Keluar lewat atas = sudah dibaca, tetap tampil: dulu ikut memudar setengah
+// transparan di tepi atas dan berkedip-kedip saat parallax mouse menggesernya bolak-balik melewati ambang.
 panel.forEach((a, i) => a.m.forEach((m, j) => {
   m.el.style.setProperty('--jeda', `${(j * 0.1).toFixed(2)}s`);
-  new IntersectionObserver((es) => es.forEach((e) => picu(m.el, e.isIntersecting, `p${i}-${j}`, m.sfx)), { threshold: 0.15 }).observe(m.el);
+  new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.intersectionRatio >= 0.15) picu(m.el, true, `p${i}-${j}`, m.sfx);
+    else if (!e.isIntersecting && e.boundingClientRect.top > 0) picu(m.el, false, `p${i}-${j}`, m.sfx);
+  }), { threshold: [0, 0.15] }).observe(m.el);
 }));
 const awanGL = hidupkanAwanGL();
 hidupkanSemua();
