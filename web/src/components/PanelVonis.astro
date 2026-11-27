@@ -4,9 +4,9 @@
 //     gambar, scripts/tinta-naik.ts)
 //  2. aula pilar merah-hitam muncul dari bawah, atapnya memudar ke hitam lewat arsiran; aula bergulir sampai
 //     lantainya terlihat lalu DIAM (desktop: sticky dengan top negatif = dasar aula menempel di dasar layar)
-//  3. di atas aula yang diam lewat: kotak cerita, inset mata membelalak (masuk miring dari bawah), lalu detektif
-//     tampak belakang besar naik dari bawah menuju altar; tiga lampu vonis di altar, lampu Bahaya menyala saat
-//     kotak cerita terakhir tampil (:has, tanpa JS).
+//  3. detektif tampak belakang berdiri DIAM di lantai aula (bagian adegan, ikut menempel); di atas aula lewat
+//     kotak cerita dan inset mata membelalak yang HIDUP (iris melirik + kelopak berkedip, lapisan CSS terpisah);
+//     tiga lampu vonis di altar, lampu Bahaya menyala saat kotak cerita terakhir tampil (:has, tanpa JS).
 // HP: tidak menempel (bergulir 1:1 seperti bab lain), aula = latar setinggi bagian.
 // Slot: kotak cerita / inset (.taruh) berkoordinat terhadap wadah aula.
 interface Props { bab: number; judul: string; alt: string }
@@ -26,13 +26,14 @@ const id = `vn-${bab}`;
         </picture>
         <div class="vn-lampu" aria-hidden="true"><i class="aman"></i><i class="hati"></i><i class="bahaya"></i></div>
       </div>
-    </div>
-    <div class="vn-tokoh" data-dalam="1.1">
-      <picture>
-        <source media="(max-width:700px)" srcset="/komik/vonis-tokoh-kecil.webp" />
-        <img class="muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/vonis-tokoh.webp"
-          width="874" height="1980" alt="Detektif bermantel dan bertopi fedora dilihat dari belakang, menatap altar di ujung aula" loading="lazy" decoding="async" />
-      </picture>
+      <!-- detektif bagian dari adegan yang diam: berdiri di lantai, tidak bergeser sendiri (gulir / mouse) -->
+      <div class="vn-tokoh">
+        <picture>
+          <source media="(max-width:700px)" srcset="/komik/vonis-tokoh-kecil.webp" />
+          <img class="muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/vonis-tokoh.webp"
+            width="874" height="1980" alt="Detektif bermantel dan bertopi fedora dilihat dari belakang, menatap altar di ujung aula" loading="lazy" decoding="async" />
+        </picture>
+      </div>
     </div>
     <slot />
   </div>
@@ -43,7 +44,8 @@ const id = `vn-${bab}`;
    gulir, komponen di atasnya lewat dengan kecepatan gulir biasa. */
 .vn{--A:calc(100vw * 1571 / 1800);height:auto!important;background:#141110;overflow-x:clip}
 .vn-tinta{position:relative;height:120svh;background:linear-gradient(#efede6 12%,#8c8a85 55%,#141110 90%)}
-.vn-tinta canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0}
+/* kanvas seukuran layar menempel di bloknya (tinta-naik.ts menggeser medan sesuai posisinya) */
+.vn-tinta canvas{position:sticky;top:0;width:100%;height:min(100svh,100%);display:block;opacity:0}
 .vn-tinta canvas.siap{opacity:1}
 .vn-wadah{position:relative;height:calc(var(--A) + 170svh);overflow:clip}
 .vn-aula{position:sticky;top:calc(100svh - var(--A));height:var(--A);overflow:hidden;background:#141110}
@@ -62,20 +64,42 @@ const id = `vn-${bab}`;
 .vn:has(.vn-c3.tampil) .vn-lampu i:not(.bahaya){opacity:.3;box-shadow:none}
 .vn:has(.vn-c3.tampil) .vn-lampu .bahaya{box-shadow:0 0 1vw .3vw #ff6a4a,0 0 3.2vw 1.2vw rgba(255,70,40,.5);animation:vn-denyut 3s ease-in-out infinite}
 @keyframes vn-denyut{50%{box-shadow:0 0 1.4vw .45vw #ff6a4a,0 0 4.4vw 1.8vw rgba(255,70,40,.62)}}
-/* detektif tampak belakang: dasar (lutut) terpotong dasar wadah, naik dari bawah bersama gulir */
-.vn-tokoh{position:absolute;z-index:3;left:calc(32vw - 20.7svh);bottom:-4svh;height:98svh;aspect-ratio:874/1980}
+/* detektif tampak belakang: berdiri di lantai aula (lutut terpotong dasar aula), diam bersama aula */
+.vn-tokoh{position:absolute;z-index:3;left:calc(32vw - 20.7svh);bottom:-2svh;height:96svh;aspect-ratio:874/1980}
 .vn-tokoh img{width:100%;height:100%;display:block}
+/* inset mata hidup: wajah dengan bola mata kosong + lapisan bola mata (topeng alfa) berisi iris dan kelopak */
 .vn-mata{aspect-ratio:1500/430;box-shadow:6px 6px 0 rgba(0,0,0,.55)}
-.vn-mata img{width:100%;height:100%;display:block;object-fit:cover}
+.vn-mata>picture>img{width:100%;height:100%;display:block;object-fit:cover}
+.vn-bola{position:absolute;inset:0;overflow:hidden;-webkit-mask:url(/komik/vonis-mata-bola.webp) 0 0/100% 100% no-repeat;mask:url(/komik/vonis-mata-bola.webp) 0 0/100% 100% no-repeat}
+.vn-iris{position:absolute;width:5.7333%;height:20%;display:block;animation:vn-lirik 7.6s infinite;will-change:transform}
+.vn-iris.ki{left:33.0667%;top:42.7907%}
+.vn-iris.ka{left:59.9333%;top:42.5581%}
+/* kelopak atas (tinta) per mata: turun menutup bola mata sebentar lalu naik lagi */
+.vn-kelopak{position:absolute;width:9%;height:32%;background:#141110;border-radius:0 0 50% 50%/0 0 34% 34%;transform:translateY(-104%);animation:vn-kedip 5.2s infinite;will-change:transform}
+.vn-kelopak.ki{left:31.4%;top:37.2%}
+.vn-kelopak.ka{left:58.3%;top:37%}
+/* lirikan: pindah cepat tapi mulus (ease), lalu diam beberapa saat seperti mata yang waspada */
+@keyframes vn-lirik{
+  0%,11%{transform:translate(0,0);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  14%,29%{transform:translate(-21%,3%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  32%,43%{transform:translate(19%,-3%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  46%,55%{transform:translate(15%,-9%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  58%,72%{transform:translate(2%,7%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  75%,87%{transform:translate(-15%,-1%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  90%,100%{transform:translate(0,0)}}
+@keyframes vn-kedip{
+  0%,90%{transform:translateY(-104%);animation-timing-function:cubic-bezier(.5,0,.8,.4)}
+  93%{transform:translateY(0);animation-timing-function:cubic-bezier(.2,.6,.5,1)}
+  97%,100%{transform:translateY(-104%)}}
 @media (max-width:700px){
   .vn-tinta{height:70svh}
   .vn-wadah{height:120svh}
   .vn-aula{position:absolute;inset:0;top:0;height:auto}
   /* panggung = kotak gambar setinggi wadah, dipusatkan (lampu tetap di altar) */
   .vn-panggung{inset:auto;top:0;height:100%;aspect-ratio:1800/1571;left:calc(50% - 60svh * 1800 / 1571)}
-  .vn-tokoh{left:-10vw;bottom:-2svh;height:58svh}
+  .vn-tokoh{left:-10vw;bottom:-1svh;height:58svh}
   .vn-lampu i{box-shadow:0 0 6px 1px var(--c)}
   .vn:has(.vn-c3.tampil) .vn-lampu .bahaya{box-shadow:0 0 8px 3px #ff6a4a,0 0 22px 8px rgba(255,70,40,.5);animation:none}
 }
-@media (prefers-reduced-motion:reduce){.vn-lampu .bahaya{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.vn-lampu .bahaya,.vn-iris,.vn-kelopak{animation:none!important}}
 </style>
