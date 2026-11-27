@@ -287,3 +287,29 @@ export function anginData(w: number, h: number, kelompok: { garis?: [number, num
 }
 
 
+
+/**
+ * Awan kumulus dari gumpalan lingkaran saja (tanpa kotak dasar): ujung kiri-kanan membulat, dasar lingkaran turun
+ * melewati viewBox sehingga tertutup lantai di cakrawala. viewBox w x h, puncak tertinggi di sekitar `puncak`.
+ */
+export function awanGumpal(w = 1000, h = 500, benih = 7, puncak = 0.5): string {
+  S = benih;
+  const bulat = (x: number, y: number, r: number): string => `M${f(x - r)} ${f(y)}a${f(r)} ${f(r)} 0 1 0 ${f(2 * r)} 0a${f(r)} ${f(r)} 0 1 0 ${f(-2 * r)} 0Z`;
+  const tinggi = (x: number): number => Math.exp(-Math.pow((x - w * puncak) / (w * 0.26), 2));
+  let d = '';
+  // baris dasar: lingkaran besar yang dasarnya melewati bawah viewBox
+  for (let x = w * 0.08; x < w * 0.92; x += w * (0.06 + acak() * 0.05)) {
+    const t = tinggi(x), r = h * (0.16 + t * 0.14 + acak() * 0.06);
+    d += bulat(x, h * 0.98 - r * 0.35, r);
+  }
+  // tumpukan atas makin kecil ke puncak
+  for (let lapis = 1; lapis <= 3; lapis++) {
+    for (let x = w * 0.18; x < w * 0.82; x += w * (0.07 + acak() * 0.05)) {
+      const t = tinggi(x);
+      if (t < 0.2 + lapis * 0.18) continue;
+      const r = h * (0.12 + t * 0.1 - lapis * 0.015 + acak() * 0.04);
+      d += bulat(x + (acak() - 0.5) * w * 0.03, h * (0.82 - t * lapis * 0.2) + (acak() - 0.5) * h * 0.04, r);
+    }
+  }
+  return d;
+}
