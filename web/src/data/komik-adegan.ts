@@ -8,10 +8,6 @@ export const hp: Gerak = { gambar: '/komik/hp.webp', hp: '/komik/hp-kecil.webp',
   { tipe: 'kelip', kotak: [0.63, 0.32, 0.78, 0.68], kuat: 0.05, laju: 6 },
   { tipe: 'kedip', kotak: [0.38, 0.2, 0.425, 0.25], laju: 3.8 },
 ] };
-export const kenari: Gerak = { gambar: '/komik/kenari.webp', hp: '/komik/kenari-kecil.webp', efek: [
-  { tipe: 'ayun', kotak: [0.62, 0.3, 1, 0.86], kuat: 0.035, laju: 0.9, poros: [1.02, 0.42] },
-  { tipe: 'ayun', kotak: [0.19, 0.54, 0.31, 0.69], kuat: 0.05, laju: 3.2, poros: [0.25, 0.7] },
-] };
 export const vonis: Gerak = { gambar: '/komik/vonis.webp', hp: '/komik/vonis-kecil.webp', efek: [
   { tipe: 'angin', kotak: [0.08, 0.3, 0.42, 0.95], kuat: 0.012, laju: 1.6 },
   { tipe: 'awan', kotak: [0.4, 0, 1, 0.85], kuat: 0.012, laju: 1 },
