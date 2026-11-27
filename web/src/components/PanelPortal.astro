@@ -53,8 +53,8 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 
 <style is:global>
 /* panel: rasio 1.3125 untuk dinding (gambar) + lantai tambahan di bawah -> total ~0.82 */
-.po{--ar-po:.78}
-.po .pt-panel.po-panel{background:none;aspect-ratio:var(--ar-po);width:min(76vw,1440px)}
+.po{--ar-po:1.62;--tokoh-h:58%}
+.po .pt-panel.po-panel{background:none;aspect-ratio:var(--ar-po);width:min(80vw,calc(86svh * var(--ar-po)),1500px)}
 .po .pt-panel.po-panel::after{content:none}
 .po-geser{position:absolute;left:0;right:0;top:0;display:grid;justify-items:center;will-change:transform}
 .po-geser>.pt-panel{grid-area:1/1}
@@ -67,17 +67,17 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 .po-awan.kiri{left:2%;width:34%;top:46%}
 .po-awan.kanan{right:2%;width:32%;top:30%}
 /* dinding monolit di tengah (lebih sempit dari panel), dasarnya sedikit di bawah cakrawala */
-.po-dinding{position:absolute;left:14%;width:72%;top:-10%;aspect-ratio:1137/892;z-index:1}
+.po-dinding{position:absolute;left:15%;width:70%;top:-30%;aspect-ratio:1137/892;z-index:1}
 .po-dinding img{position:absolute;inset:0;width:100%;height:100%;display:block}
 /* lingkaran merah berdenyut (pusat 51,6%/39,4%, diameter 38% lebar aset) */
 .po-denyut{position:absolute;left:51.6%;top:39.4%;width:38%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(120,20,24,.0) 30%,rgba(120,20,24,.45) 62%,rgba(120,20,24,0) 72%);mix-blend-mode:multiply;animation:po-denyut 3.4s ease-in-out infinite}
 @keyframes po-denyut{50%{opacity:.25;transform:scale(1.04)}}
 /* lapisan depan: lantai (mulai di cakrawala) + angin + detektif berdiri di lantai menutupi bawah lingkaran */
-.po-depan{position:absolute;left:-4%;right:-4%;top:calc(-10% + 72% * 892 / 1137 * var(--ar-po) * .9);bottom:-3%}
+.po-depan{position:absolute;left:-4%;right:-4%;top:calc(-30% + 70% * 892 / 1137 * var(--ar-po) * .9);bottom:-3%}
 .po-depan-tokoh{z-index:2;pointer-events:none}
 /* bidang lantai menutup langit/awan di belakangnya (panel kini lebih panjang dari langitnya) */
 .po-depan:not(.po-depan-tokoh){background:#ebe8df;-webkit-mask:linear-gradient(transparent,#000 3%);mask:linear-gradient(transparent,#000 3%)}
-.po-lantai{position:absolute;left:0;bottom:0;width:100%;height:auto;display:block;-webkit-mask:linear-gradient(transparent,#000 22%);mask:linear-gradient(transparent,#000 22%)}
+.po-lantai{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block;object-fit:cover;object-position:50% 100%;-webkit-mask:linear-gradient(transparent,#000 14%);mask:linear-gradient(transparent,#000 14%)}
 .po-tokoh{position:absolute;left:50%;bottom:calc(100% - 6%);height:var(--tokoh-h,30%);aspect-ratio:332/640;translate:-50% 0;transform-origin:50% 100%}
 .po-tokoh video,.po-tokoh img{width:100%;height:100%;display:block;object-fit:contain}
 .po .taruh{position:absolute;left:var(--x);top:var(--y);width:var(--w);z-index:4}
@@ -88,13 +88,13 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
   .po .po-geser{position:relative;transform:none!important}
   /* HP: bingkai potret panjang (tinggi ~2,2x lebar) mengerucut ke atas seperti referensi: dinding monolit
      dengan lingkaran merah memenuhi lebar di separuh atas, lantai panjang bergaris memusat di separuh bawah */
-  .po{--ar-po:.36;--tokoh-h:24%}
+  .po{--ar-po:.68;--tokoh-h:44%}
   .po .pt-panel.po-panel{width:94vw}
   .po-klip{clip-path:polygon(32% 0,68% 0,100% 100%,0 100%)}
   /* monolit selebar panel: lingkaran merah utuh di bagian lancip atas */
   .po-dinding{left:0;width:100%;top:-2%}
   .po-depan{top:calc(-2% + 100% * 892 / 1137 * var(--ar-po) * .9)}
-  .po-lantai{left:-70%;width:240%}
+  .po-lantai{left:0;width:100%;height:100%;object-fit:cover;object-position:50% 100%}
   .po-slab,.po-awan{display:none}
   .po .po-kamera{transform:none!important}
   .po .taruh{left:var(--mx,var(--x));top:var(--my,var(--y));width:var(--mw,var(--w))}

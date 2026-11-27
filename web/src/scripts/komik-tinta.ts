@@ -222,7 +222,8 @@ function framePortal(): void {
   const p = klem(-r.top / Math.max(1, r.height - innerHeight));
   const vh = innerHeight / 100, tinggiPanel = (PO.panel?.offsetHeight ?? 0) / vh;
   // tanpa zoom: panel panjang naik pelan dari atas di 12% layar sampai dasarnya terlihat di 94% layar
-  const awal = 12, akhir = Math.min(awal, 94 - tinggiPanel);
+  // panel setinggi ~1 layar: dipusatkan, hanya naik sedikit
+  const awal = Math.max(8, (100 - tinggiPanel) / 2 + 4), akhir = Math.min(awal - 6, 96 - tinggiPanel);
   const g = seg(p, 0.03, 0.97);
   gaya(PO.geser, 'transform', `translateY(${((awal + (akhir - awal) * g) * vh).toFixed(1)}px)`);
 }
