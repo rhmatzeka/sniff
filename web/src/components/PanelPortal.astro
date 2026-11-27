@@ -19,16 +19,15 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
       <div class="po-klip">
         <div class="po-gulir">
           <div class="po-kamera">
-            <div class="po-langit" aria-hidden="true">
-              <i class="po-slab"></i>
-              <svg class="po-awan kiri" viewBox="0 0 1600 700" preserveAspectRatio="none"><path d={aw.badan} /></svg>
-              <svg class="po-awan kanan" viewBox="0 0 1600 700" preserveAspectRatio="none"><path d={aw2.badan} /></svg>
-            </div>
             <!-- panggung: koordinat = aset monolit, jadi lantai, rumput, dan kaki detektif selalu menyatu -->
             <div class="po-dinding">
+              <!-- latar jauh: monolit gelap kedua + awan, dasarnya tertutup lantai di cakrawala -->
+              <i class="po-slab" aria-hidden="true"></i>
+              <svg class="po-awan kiri" viewBox="0 0 1600 700" preserveAspectRatio="none" aria-hidden="true"><path d={aw.badan} /></svg>
+              <svg class="po-awan kanan" viewBox="0 0 1600 700" preserveAspectRatio="none" aria-hidden="true"><path d={aw2.badan} /></svg>
               <picture>
-                <source media="(max-width:700px)" srcset="/komik/portal-lantai2-kecil.webp" />
-                <img class="po-lantai" src="/komik/portal-lantai2.webp" width="1344" height="412" alt="" loading="lazy" decoding="async" />
+                <source media="(max-width:700px)" srcset="/komik/portal-lantai3-kecil.webp" />
+                <img class="po-lantai" src="/komik/portal-lantai3.webp" width="1800" height="1000" alt="" loading="lazy" decoding="async" />
               </picture>
               <picture>
                 <source media="(max-width:700px)" srcset="/komik/portal-monolit3-kecil.webp" />
@@ -58,16 +57,15 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 .po-klip{position:absolute;inset:0;overflow:hidden;clip-path:polygon(7% 0,93% 0,100% 100%,0 100%);background:#ebe8df}
 .po-gulir{position:absolute;left:-5%;right:-5%;top:-15%;bottom:-33%;will-change:transform;transform:translateY(6.8%)}
 .po-kamera{position:absolute;inset:0;--rx:0deg;--ry:0deg;transform:perspective(1600px) rotateX(var(--rx)) rotateY(var(--ry));transform-origin:50% 45%}
-.po-langit{position:absolute;left:0;right:0;top:0;height:50%}
-.po-slab{position:absolute;left:10%;top:14%;width:11%;height:60%;background:#3a3836}
-.po-awan{position:absolute;fill:#fbfaf6;height:16%}
-.po-awan.kiri{left:4%;width:30%;top:62%}
-.po-awan.kanan{right:3%;width:28%;top:52%}
+.po-slab{position:absolute;left:-17%;width:13%;top:-90%;height:182%;background:#3a3836;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,2% 60%,0 30%)}
+.po-awan{position:absolute;fill:#fdfcf8}
+.po-awan.kiri{left:-30%;width:40%;top:52%;height:42%}
+.po-awan.kanan{left:92%;width:40%;top:44%;height:50%}
 /* panggung = kotak aset monolit (1137x892), di tengah adegan */
 .po-dinding{position:absolute;left:17%;width:66%;top:11.5%;aspect-ratio:1137/892}
 .po-monolit{position:absolute;inset:0;width:100%;height:100%;display:block}
-/* lantai: dari kaki monolit (91%) melebar ke seluruh adegan dan jauh ke bawah; garis memusat ke tengah */
-.po-lantai{position:absolute;left:-26%;width:152%;top:90%;height:230%;display:block;object-fit:fill}
+/* lantai (aset 1800x1200, titik hilang di tengah atas) dari kaki monolit melebar ke seluruh adegan */
+.po-lantai{position:absolute;left:-26%;width:152%;top:89%;height:auto;aspect-ratio:1800/1000;display:block}
 .po-denyut{position:absolute;left:51.6%;top:39.4%;width:38%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(120,20,24,0) 30%,rgba(120,20,24,.45) 62%,rgba(120,20,24,0) 72%);mix-blend-mode:multiply;animation:po-denyut 3.4s ease-in-out infinite}
 @keyframes po-denyut{50%{opacity:.25;transform:scale(1.04)}}
 /* detektif: kaki di lantai tepat di depan rumput (96% tinggi panggung), bayangan tinta di kakinya */

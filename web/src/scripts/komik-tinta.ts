@@ -6,6 +6,7 @@
 // Event cek:scene (data-bab) untuk musik dan cek:sfx untuk elemen ber-data-sfx.
 import { hidupkanSemua } from './gerak';
 import { hidupkanBingkaiTinta } from './bingkai-tinta';
+import Lenis from 'lenis';
 import { hidupkanLangitKuas } from './langit-kuas';
 import { hidupkanAwanGL, geserAwan as kirimGeserAwan } from './awan-gl';
 import { hidupkanAnginKanvas } from './angin-kanvas';
@@ -13,6 +14,7 @@ import { hidupkanAnginKanvas } from './angin-kanvas';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // animasi masuk digerakkan gulir oleh CSS (global.css, @supports animation-timeline) kalau browser mendukung
 const stl = !reduce && CSS.supports('animation-timeline: view()');
+const halusRoda = !reduce && matchMedia('(pointer: fine)').matches;
 if (stl) document.documentElement.classList.add('stl');
 document.querySelectorAll<HTMLElement>('[data-masuk]').forEach((el) => el.style.setProperty('--a', el.dataset['masuk'] ?? '0'));
 const klem = (v: number, a = 0, b = 1): number => Math.min(b, Math.max(a, v));
@@ -108,7 +110,7 @@ function framePembuka(): void {
   // kemajuan gulir diperhalus (lerp per frame): roda mouse melompat ~100 px per tik, jadi tanpa ini bingkai
   // mengecil patah-patah; bagian ini lengket sehingga ketinggalan sedikit tidak menggeser isi
   const target = klem(-r.top / Math.max(1, r.height - innerHeight));
-  pHalus = reduce ? target : pHalus + (target - pHalus) * 0.14;
+  pHalus = reduce || halusRoda ? target : pHalus + (target - pHalus) * 0.14;
   if (Math.abs(target - pHalus) < 0.0004) pHalus = target; else lanjutPembuka = true;
   const p = pHalus;
   const hp = innerWidth < 700;
@@ -258,7 +260,13 @@ const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(()
 // Animasi CSS (awan, angin, denyut, mata, dst.) dihentikan di bagian yang tidak terlihat: hemat GPU/CPU.
 const luar = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('luar-layar', !e.isIntersecting)), { rootMargin: '200px 0px' });
 document.querySelectorAll('.pmb, .pt').forEach((el) => luar.observe(el));
-// Gulir memakai bawaan browser (berjalan di thread compositor, tidak pernah tertahan JavaScript/animasi).
+// Roda mouse melompat ~100 px per tik; tanpa penghalus, adegan parallax (portal, pembuka) tersentak tiap tik.
+// Lenis hanya untuk roda/trackpad (layar sentuh tetap gulir bawaan). Pembuka tidak lagi memakai lerp sendiri.
+if (halusRoda) {
+  const lenis = new Lenis({ lerp: 0.14, wheelMultiplier: 1, smoothWheel: true, syncTouch: false });
+  const putar = (t: number): void => { lenis.raf(t); requestAnimationFrame(putar); };
+  requestAnimationFrame(putar);
+}
 // Komponen kecil di panel: langsung muncul (berurutan) begitu terlihat di layar, lalu diam; bunyi sekali per kemunculan.
 panel.forEach((a, i) => a.m.forEach((m, j) => {
   m.el.style.setProperty('--jeda', `${(j * 0.1).toFixed(2)}s`);

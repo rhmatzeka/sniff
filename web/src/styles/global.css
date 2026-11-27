@@ -399,3 +399,8 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 /* Bab portal: lantai berarsir memusat + angin, lingkaran merah berdenyut (efek kelip gerak.ts) */
 .lantai-portal{height:auto;aspect-ratio:1000/170;pointer-events:none;opacity:.8}
 .angin-portal{height:100%;pointer-events:none}
+
+/* Lenis (gulir halus roda mouse) */
+html.lenis,html.lenis body{height:auto}
+.lenis.lenis-smooth{scroll-behavior:auto!important}
+.lenis.lenis-stopped{overflow:hidden}
