@@ -165,7 +165,7 @@ function framePanel(): void {
     // masuk mulai sebelum panggung menempel: pakai jarak dari bawah layar
     const datang = klem(1 - r.top / innerHeight);
     const k = ease(seg(datang, 0.15, 1));
-    if (a.panel && !stl) {
+    if (a.panel && !stl && !a.el.classList.contains('po')) {
       gaya(a.panel, 'opacity', String(klem(k * 1.4)));
       gaya(a.panel, 'transform', `translateY(${(1 - k) * 30}svh) rotate(${a.miring * (1 - k) * 2 + a.miring * 0.25}deg) scale(${0.94 + 0.06 * k})`);
     }
@@ -215,22 +215,22 @@ function frameTangga(): void {
 // Desktop: panel tinggi naik pelan dari 14% layar sampai dasarnya di 94% layar, kamera mendorong ke detektif.
 const po = $<HTMLElement>(document, '.po');
 const PO = po && { geser: $<HTMLElement>(po, '.po-geser'), panel: $<HTMLElement>(po, '.po-panel'), kamera: $<HTMLElement>(po, '.po-kamera') };
+let pPortal = 0, naikPortal = 0;
 function framePortal(): void {
   if (!po || !PO || innerWidth < 700) return;
   const r = kotak(po);
   if (r.bottom < -innerHeight || r.top > innerHeight * 1.5) return;
-  const p = klem(-r.top / Math.max(1, r.height - innerHeight));
+  // diperhalus per frame (tik roda mouse tidak membuat isi melompat)
+  const tp = klem(-r.top / Math.max(1, r.height - innerHeight)), tn = klem(1 - r.top / innerHeight, 0, 2);
+  pPortal += (tp - pPortal) * 0.14; naikPortal += (tn - naikPortal) * 0.14;
+  if (Math.abs(tp - pPortal) + Math.abs(tn - naikPortal) > 0.0005) lanjutPembuka = true; else { pPortal = tp; naikPortal = tn; }
   const vh = innerHeight / 100, tinggiPanel = (PO.panel?.offsetHeight ?? 0) / vh;
-  // tanpa zoom: panel panjang naik pelan dari atas di 12% layar sampai dasarnya terlihat di 94% layar
-  // panel setinggi ~1 layar: dipusatkan, hanya naik sedikit
   const awal = Math.max(8, (100 - tinggiPanel) / 2 + 4), akhir = Math.min(awal - 6, 96 - tinggiPanel);
-  const g = seg(p, 0.03, 0.97);
-  gaya(PO.geser, 'transform', `translateY(${((awal + (akhir - awal) * g) * vh).toFixed(1)}px)`);
-  // isi adegan turun relatif terhadap bingkai saat bingkai masuk (cakram mula-mula terpotong tepi atas, lalu utuh):
-  // seperti kamera mendongak, ukuran tetap (bukan zoom)
+  gaya(PO.geser, 'transform', `translateY(${((awal + (akhir - awal) * easeIO(seg(pPortal, 0.03, 0.97))) * vh).toFixed(1)}px)`);
+  // isi adegan turun relatif terhadap bingkai selama bingkai masuk (tepi atas naik menyingkap cakram), ukuran tetap
   const H = PO.panel?.offsetHeight ?? 0;
-  const naik = easeIO(seg(klem(1 - r.top / innerHeight), 0.2, 1.6));
-  po.style.setProperty('--sy', `${(-0.24 * H * (1 - naik)).toFixed(1)}px`);
+  const naik = easeIO(seg(naikPortal, 0.15, 1.5));
+  gaya(po, '--sy', `${(-0.24 * H * (1 - naik)).toFixed(1)}px`);
 }
 
 // ---------- bab untuk musik ----------

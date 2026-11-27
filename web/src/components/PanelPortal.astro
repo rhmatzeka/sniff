@@ -24,10 +24,15 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
               <svg class="po-awan kanan" viewBox="0 0 1600 700" preserveAspectRatio="none"><path d={aw2.badan} /></svg>
             </div>
             <div class="po-depan" data-dalam="2.2">
-              <picture>
-                <source media="(max-width:700px)" srcset="/komik/portal-lantai-kecil.webp" />
-                <img class="po-lantai" src="/komik/portal-lantai.webp" width="1344" height="640" alt="" loading="lazy" decoding="async" />
-              </picture>
+              <!-- lantai hidup: tiga salinan bergeser sedikit, tampil bergantian (efek "boil" tinta) + ayun angin -->
+              <div class="po-lantai-hidup">
+                {[1, 2, 3].map((n) => (
+                  <picture>
+                    <source media="(max-width:700px)" srcset="/komik/portal-lantai-kecil.webp" />
+                    <img class={`po-lantai b${n}`} src="/komik/portal-lantai.webp" width="1344" height="640" alt="" loading="lazy" decoding="async" />
+                  </picture>
+                ))}
+              </div>
             </div>
             <!-- monolit (aset transparan, rumput tinta di dasar) menembus bingkai atas, di atas lantai -->
             <div class="po-dinding" data-dalam="1.2">
@@ -53,7 +58,7 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 
 <style is:global>
 /* panel: rasio 1.3125 untuk dinding (gambar) + lantai tambahan di bawah -> total ~0.82 */
-.po{--ar-po:1.22;--tokoh-h:38%;--rx:0deg;--ry:0deg}
+.po{--ar-po:1.22;--tokoh-h:72%;--rx:0deg;--ry:0deg}
 .po .pt-panel.po-panel{background:none;aspect-ratio:var(--ar-po);width:min(84vw,1560px)}
 .po .pt-panel.po-panel::after{content:none}
 .po-geser{position:absolute;left:0;right:0;top:0;display:grid;justify-items:center;will-change:transform}
@@ -74,7 +79,7 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 .po-denyut{position:absolute;left:51.6%;top:39.4%;width:38%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(120,20,24,.0) 30%,rgba(120,20,24,.45) 62%,rgba(120,20,24,0) 72%);mix-blend-mode:multiply;animation:po-denyut 3.4s ease-in-out infinite}
 @keyframes po-denyut{50%{opacity:.25;transform:scale(1.04)}}
 /* lapisan depan: lantai (mulai di cakrawala) + angin + detektif berdiri di lantai menutupi bawah lingkaran */
-.po-depan{position:absolute;left:-4%;right:-4%;top:calc(-4% + 76% * 892 / 1137 * var(--ar-po) * .9);bottom:-34%}
+.po-depan{position:absolute;left:-4%;right:-4%;top:calc(-4% + 76% * 892 / 1137 * var(--ar-po) * .9);bottom:-6%}
 .po-depan-tokoh{z-index:2;pointer-events:none}
 /* bidang lantai menutup langit/awan di belakangnya (panel kini lebih panjang dari langitnya) */
 .po-depan:not(.po-depan-tokoh){background:#ebe8df;-webkit-mask:linear-gradient(transparent,#000 3%);mask:linear-gradient(transparent,#000 3%)}
@@ -100,6 +105,19 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
   .po .po-kamera{transform:none!important}
   .po .taruh{left:var(--mx,var(--x));top:var(--my,var(--y));width:var(--mw,var(--w))}
 }
+/* lantai: tiap salinan sedikit beda posisi/skala, bergantian 1/8 dtk (garis arsir bergetar seperti pasir ditiup angin) */
+.po-lantai-hidup{position:absolute;inset:0;animation:po-ayun 5.5s ease-in-out infinite alternate}
+.po-lantai.b2{transform:translate(-3px,2px) scale(1.012,1.02);opacity:0}
+.po-lantai.b3{transform:translate(3px,-1px) scale(.992,1.01);opacity:0}
+.po-lantai.b2{animation:po-boil .375s steps(1) infinite;animation-delay:-.125s}
+.po-lantai.b3{animation:po-boil .375s steps(1) infinite;animation-delay:-.25s}
+.po-lantai.b1{animation:po-boil1 .375s steps(1) infinite}
+@keyframes po-boil{0%{opacity:1}33.4%,100%{opacity:0}}
+@keyframes po-boil1{0%{opacity:1}33.4%{opacity:0}100%{opacity:0}}
+@keyframes po-ayun{to{transform:translateX(-1.6%) skewX(-2deg)}}
+/* bingkai portal tidak memudar/berputar saat masuk: padat sejak awal, tepi atasnya naik menyingkap adegan */
+.po .pt-panel.po-panel{opacity:1!important;animation:none!important}
+@media (prefers-reduced-motion:reduce){.po-lantai-hidup,.po-lantai{animation:none!important}.po-lantai.b2,.po-lantai.b3{display:none}}
 </style>
 
 <script>
