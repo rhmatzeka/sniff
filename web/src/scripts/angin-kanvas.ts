@@ -55,10 +55,11 @@ function pasang(kv: HTMLCanvasElement): void {
   };
   ukur();
   new ResizeObserver(() => { ukur(); gambar(performance.now() / 1000); }).observe(kv);
-  let tampak = false, jalan = false;
+  // 30 fps: garis angin dan debu bergerak di dalam panel (tidak terikat gulir), separuh beban GPU tanpa terlihat beda
+  let tampak = false, jalan = false, lalu = 0;
   const frame = (ms: number): void => {
     if (!tampak || document.hidden) { jalan = false; return; }
-    gambar(ms / 1000);
+    if (ms - lalu > 32) { lalu = ms; gambar(ms / 1000); }
     requestAnimationFrame(frame);
   };
   const mulai = (): void => { if (!jalan && tampak && !document.hidden) { jalan = true; requestAnimationFrame(frame); } };

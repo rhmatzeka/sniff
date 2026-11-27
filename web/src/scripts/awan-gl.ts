@@ -48,7 +48,11 @@ void main(){
 
 const geser = { pita: 0, gunung: 0 };
 /** Dipanggil komik-tinta.ts saat gulir: geser turun pita dan gunung (satuan viewBox). */
-export function geserAwan(pita: number, gunung: number): void { geser.pita = pita; geser.gunung = gunung; minta?.(); }
+export function geserAwan(pita: number, gunung: number): void {
+  if (geser.pita === pita && geser.gunung === gunung) return;
+  geser.pita = pita; geser.gunung = gunung; berubah = true; minta?.();
+}
+let berubah = true;
 let minta: (() => void) | null = null;
 
 export function hidupkanAwanGL(): boolean {
@@ -112,10 +116,11 @@ export function hidupkanAwanGL(): boolean {
   };
   ukur();
   new ResizeObserver(() => { ukur(); gambar(performance.now() / 1000); }).observe(kv);
-  let tampak = false, jalan = false;
+  // awan bergolak cukup 30 fps; saat posisinya digeser gulir, digambar tiap frame supaya ikut gulir mulus
+  let tampak = false, jalan = false, lalu = 0;
   const frame = (ms: number): void => {
     if (!tampak || document.hidden) { jalan = false; return; }
-    gambar(ms / 1000);
+    if (berubah || ms - lalu > 32) { berubah = false; lalu = ms; gambar(ms / 1000); }
     requestAnimationFrame(frame);
   };
   minta = (): void => { if (!jalan && tampak && !document.hidden) { jalan = true; requestAnimationFrame(frame); } };
