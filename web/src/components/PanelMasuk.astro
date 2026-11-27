@@ -1,78 +1,117 @@
 ---
 // Bab "melangkah masuk" (meniru koreografi santionispirits): satu halaman komik berisi empat panel aula pilar
-// (dua atas, dua bawah, satu gambar yang terlihat lewat empat jendela) dan panel BUNDAR di tengah berbingkai
-// putih tebal: cakram merah berpusar dengan siluet detektif (video mantel berkibar digelapkan) di depannya.
-// Bingkai bergulir biasa; isi panel bergeser pelan di dalamnya (CSS view-timeline, compositor). Mouse: lapisan
-// bergeser beda kedalaman (data-dalam, komik-tinta.ts). Kotak cerita lewat slot ([data-masuk]).
+// (satu gambar dilihat lewat empat jendela) dan panel BUNDAR di tengah. Tepi panel yang bersinggungan dengan
+// lingkaran melengkung mengikuti lingkaran (garis tinta panel sendiri, celah putih di antaranya), seperti
+// referensi: garis tinta digambar SVG (persegi panel dikurangi lingkaran + busur hanya di dalam panel).
+// Isi lingkaran: cakram merah berpusar berarsir dengan siluet detektif besar di tengah (video mantel berkibar
+// digelapkan). Bingkai bergulir biasa; isi bergeser pelan di dalam (view-timeline). Mouse: isi panel dan siluet
+// bergeser beda kedalaman di dalam bingkai yang diam (data-dalam di elemen dalam, bukan pada penengah).
 import VideoAlfa from './VideoAlfa.astro';
 interface Props { bab: number; judul: string; alt: string }
 const { bab, judul, alt } = Astro.props;
 const id = `ms-${bab}`;
-// jendela panel aula dalam pecahan bingkai: [kiri, atas, lebar, tinggi]
-const jendela: [number, number, number, number][] = [[0, 0, 0.47, 0.47], [0.53, 0, 0.47, 0.47], [0, 0.505, 0.47, 0.495], [0.53, 0.505, 0.47, 0.495]];
+
+/** Geometri tata letak dalam satuan viewBox 1000 x tinggi (rasio bingkai): panel [x, y, w, h] + lingkaran. */
+function tata(tinggi: number, diameter: number) {
+  const atasH = tinggi * 0.47, bawahY = tinggi * 0.505;
+  const panel: [number, number, number, number][] = [[0, 0, 470, atasH], [530, 0, 470, atasH], [0, bawahY, 470, tinggi - bawahY], [530, bawahY, 470, tinggi - bawahY]];
+  return { tinggi, panel, cx: 500, cy: tinggi / 2, r: diameter * 500 };
+}
+const D = tata(950, 0.74), M = tata(1150, 0.84);
+const svgGaris = (g: ReturnType<typeof tata>, k: string): string => {
+  const rect = g.panel.map(([x, y, w, h]) => `<rect x="${x}" y="${y.toFixed(1)}" width="${w}" height="${h.toFixed(1)}"/>`).join('');
+  return `<defs><mask id="ms-luar-${k}" maskUnits="userSpaceOnUse" x="-20" y="-20" width="1040" height="${g.tinggi + 40}"><rect x="-20" y="-20" width="1040" height="${g.tinggi + 40}" fill="#fff"/><circle cx="${g.cx}" cy="${g.cy}" r="${g.r}" fill="#000"/></mask>` +
+    `<clipPath id="ms-dalam-${k}">${rect}</clipPath></defs>` +
+    `<g mask="url(#ms-luar-${k})">${rect}</g><circle cx="${g.cx}" cy="${g.cy}" r="${g.r}" clip-path="url(#ms-dalam-${k})"/>`;
+};
+// arsiran melingkar di cakram (busur putus-putus seperti gravir referensi)
+let s = 11;
+const acak = (): number => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+let arsir = '';
+for (let i = 0; i < 70; i++) {
+  const r = 120 + acak() * 370, a0 = acak() * Math.PI * 2, pj = 0.15 + acak() * 0.55;
+  const x0 = 500 + r * Math.cos(a0), y0 = 500 + r * Math.sin(a0), x1 = 500 + r * Math.cos(a0 + pj), y1 = 500 + r * Math.sin(a0 + pj);
+  arsir += `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)}A${r.toFixed(1)} ${r.toFixed(1)} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" stroke-width="${(1 + acak() * 2.4).toFixed(1)}"/>`;
+}
+const pecah = (g: ReturnType<typeof tata>, i: number): number[] => g.panel[i]!.map((v, j) => v / (j % 2 ? g.tinggi : 1000));
 ---
 <section class="pt ms" data-bab={bab} aria-labelledby={id}>
   <h2 id={id} class="sembunyi">{judul}</h2>
-  <div class="ms-bingkai" data-dalam="0.5">
-    {jendela.map(([l, t, w, h]) => (
-      <div class="ms-panel" style={`left:${l * 100}%;top:${t * 100}%;width:${w * 100}%;height:${h * 100}%`}>
-        <div class="ms-aula" style={`left:${(-l / w) * 100}%;top:${(-t / h) * 100}%;width:${100 / w}%;height:${100 / h}%`}>
-          <picture>
-            <source media="(max-width:700px)" srcset="/komik/masuk-aula2-kecil.webp" />
-            <img class="muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/masuk-aula2.webp"
-              width="1600" height="1219" alt="" loading="eager" fetchpriority="low" decoding="async" />
-          </picture>
+  <div class="ms-bingkai">
+    {D.panel.map((_, i) => {
+      const [l, t, w, h] = pecah(D, i);
+      const [ml, mt, mw, mh] = pecah(M, i);
+      return (
+        <div class="ms-panel" style={`--l:${l};--t:${t};--w:${w};--h:${h};--ml:${ml};--mt:${mt};--mw:${mw};--mh:${mh}`}>
+          <div class="ms-aula">
+            <picture>
+              <source media="(max-width:700px)" srcset="/komik/masuk-aula2-kecil.webp" />
+              <img class="muat" data-dalam="0.35" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/masuk-aula2.webp"
+                width="1600" height="1219" alt="" loading="eager" fetchpriority="low" decoding="async" />
+            </picture>
+          </div>
         </div>
-      </div>
-    ))}
-    <!-- panel bundar: cincin putih tebal bergaris tinta, isi cakram merah + siluet -->
-    <!-- penengah terpisah: efek mouse (data-dalam) menulis properti translate, jadi lingkaran tidak boleh
-         memakai translate untuk menengahkan diri -->
+      );
+    })}
+    <!-- lingkaran: cincin warna kertas (celah) lalu cakram bergaris tinta -->
     <div class="ms-tengah">
-    <div class="ms-bulat" data-dalam="1.1" role="img" aria-label={alt}>
-      <div class="ms-cakram">
-        <img class="ms-pusar muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/masuk-cakram.webp"
-          width="900" height="900" alt="" loading="eager" fetchpriority="low" decoding="async" />
-        <div class="ms-tokoh" aria-hidden="true">
-          <VideoAlfa webm="/komik/tangga-tokoh.webm" webp="/komik/tangga-tokoh.webp" poster="/komik/tangga-tokoh-poster.webp"
-            alt="Siluet detektif melangkah masuk ke lingkaran merah, mantelnya berkibar" lebar={332} tinggi={640} />
+      <div class="ms-bulat" role="img" aria-label={alt}>
+        <div class="ms-cakram">
+          <img class="ms-pusar muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/masuk-cakram.webp"
+            width="900" height="900" alt="" loading="eager" fetchpriority="low" decoding="async" />
+          <svg class="ms-arsir" viewBox="0 0 1000 1000" aria-hidden="true" set:html={arsir}></svg>
+          <div class="ms-tokoh" aria-hidden="true">
+            <div class="ms-tokoh-dalam" data-dalam="0.9">
+              <VideoAlfa webm="/komik/tangga-tokoh.webm" webp="/komik/tangga-tokoh.webp" poster="/komik/tangga-tokoh-poster.webp"
+                alt="Siluet detektif melangkah masuk ke lingkaran merah, mantelnya berkibar" lebar={332} tinggi={640} />
+            </div>
+          </div>
         </div>
       </div>
     </div>
-    </div>
+    <!-- garis tinta panel: persegi dipotong lingkaran + busur hanya di dalam panel -->
+    <svg class="ms-garis d" viewBox={`0 0 1000 ${D.tinggi}`} preserveAspectRatio="none" aria-hidden="true" set:html={svgGaris(D, 'd')}></svg>
+    <svg class="ms-garis m" viewBox={`0 0 1000 ${M.tinggi}`} preserveAspectRatio="none" aria-hidden="true" set:html={svgGaris(M, 'm')}></svg>
     <slot />
   </div>
 </section>
 
 <style is:global>
-/* bingkai halaman: 84vw, tinggi .95 x lebar (HP 94vw, 1.15 x lebar) */
+/* bingkai halaman: muat satu layar, tinggi .95 x lebar (HP 94vw, 1.15 x lebar) */
 .ms{position:relative;height:auto!important;padding:12svh 0 14svh;background:var(--kertas-k)}
 .ms-bingkai{position:relative;width:min(80vw,calc(94svh / .95),1500px);aspect-ratio:1/.95;margin-inline:auto;view-timeline-name:--masuk;view-timeline-axis:block}
-.ms-panel{position:absolute;overflow:hidden;background:#f2f0ea;outline:4px solid var(--tinta);outline-offset:-2px}
-.ms-aula{position:absolute;will-change:transform}
-.ms-aula img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
-/* cincin: lingkaran putih tebal dengan garis tinta di tepi luar dan dalam; pusat di sela baris atas-bawah */
+.ms-panel{position:absolute;overflow:hidden;background:#f2f0ea;left:calc(var(--l) * 100%);top:calc(var(--t) * 100%);width:calc(var(--w) * 100%);height:calc(var(--h) * 100%)}
+/* gambar aula = selebar bingkai, digeser supaya keempat jendela menampilkan satu gambar */
+.ms-aula{position:absolute;left:calc(var(--l) / var(--w) * -100%);top:calc(var(--t) / var(--h) * -100%);width:calc(100% / var(--w));height:calc(100% / var(--h));will-change:transform}
+.ms-aula img{position:absolute;inset:-3%;width:106%;height:106%;display:block;object-fit:cover}
 .ms-tengah{position:absolute;inset:0;display:grid;place-items:center;z-index:2;pointer-events:none}
-.ms-bulat{position:relative;width:74%;aspect-ratio:1;border-radius:50%;
-  background:#f6f4ee;box-shadow:0 0 0 4px var(--tinta);padding:2.8%;pointer-events:auto}
-.ms-cakram{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 3.5px var(--tinta);background:#8c1714;isolation:isolate}
-.ms-pusar{position:absolute;inset:-4%;width:108%;height:108%;display:block;animation:ms-putar 60s linear infinite}
+.ms-bulat{position:relative;width:74%;aspect-ratio:1;border-radius:50%;background:var(--kertas-k);padding:2.8%;pointer-events:auto}
+.ms-cakram{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden;box-shadow:0 0 0 4px var(--tinta);background:#b61e1b;isolation:isolate}
+.ms-pusar{position:absolute;inset:-4%;width:108%;height:108%;display:block;filter:saturate(1.15) brightness(1.12);animation:ms-putar 60s linear infinite}
+.ms-arsir{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#3a0806;stroke-linecap:round;opacity:.5;mix-blend-mode:multiply;animation:ms-putar 90s linear infinite reverse}
 @keyframes ms-putar{to{transform:rotate(360deg)}}
-/* siluet: video detektif digelapkan, bagian bawah terpotong tepi lingkaran */
-.ms-tokoh{position:absolute;left:54%;top:20%;height:98%;aspect-ratio:332/640;translate:-50% 0;will-change:transform}
-.ms-tokoh video,.ms-tokoh img{width:100%;height:100%;display:block;object-fit:contain;filter:brightness(.1) contrast(1.3)}
+/* siluet besar di tengah, dasar terpotong tepi lingkaran (seperti tokoh referensi) */
+.ms-tokoh{position:absolute;left:0;right:0;top:15%;height:112%;display:flex;justify-content:center;will-change:transform}
+.ms-tokoh-dalam{height:100%;aspect-ratio:332/640}
+.ms-tokoh video,.ms-tokoh img{width:100%;height:100%;display:block;object-fit:contain;filter:brightness(.08) contrast(1.4)}
+.ms-garis{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:var(--tinta);stroke-width:4;z-index:3;pointer-events:none;overflow:visible}
+.ms-garis *{vector-effect:non-scaling-stroke}
+.ms-garis.m{display:none}
 .ms .taruh{position:absolute;left:var(--x);top:var(--y);width:var(--w);z-index:4}
 /* gulir: aula bergeser pelan di balik jendelanya, siluet sedikit maju (compositor, sinkron gulir) */
 @supports (animation-timeline: view()) {
   .stl .ms-aula{animation:ms-aula linear both;animation-timeline:--masuk;animation-range:cover 0% cover 100%}
   .stl .ms-tokoh{animation:ms-tokoh linear both;animation-timeline:--masuk;animation-range:cover 10% cover 90%}
 }
-@keyframes ms-aula{from{transform:translateY(-6%) scale(1.08)}to{transform:translateY(6%) scale(1.08)}}
-@keyframes ms-tokoh{from{transform:translateY(10%) scale(.94)}to{transform:translateY(-2%) scale(1.02)}}
+@keyframes ms-aula{from{transform:translateY(-5%)}to{transform:translateY(5%)}}
+@keyframes ms-tokoh{from{transform:translateY(8%) scale(.95)}to{transform:translateY(-2%) scale(1.02)}}
 @media (max-width:700px){
   .ms-bingkai{width:94vw;aspect-ratio:1/1.15}
+  .ms-panel{left:calc(var(--ml) * 100%);top:calc(var(--mt) * 100%);width:calc(var(--mw) * 100%);height:calc(var(--mh) * 100%)}
+  .ms-aula{left:calc(var(--ml) / var(--mw) * -100%);top:calc(var(--mt) / var(--mh) * -100%);width:calc(100% / var(--mw));height:calc(100% / var(--mh))}
   .ms-bulat{width:84%}
+  .ms-garis.d{display:none}.ms-garis.m{display:block}
   .ms .taruh{left:var(--mx,var(--x));top:var(--my,var(--y));width:var(--mw,var(--w))}
 }
-@media (prefers-reduced-motion:reduce){.ms-pusar,.ms-aula,.ms-tokoh{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.ms-pusar,.ms-arsir,.ms-aula,.ms-tokoh{animation:none!important}}
 </style>
