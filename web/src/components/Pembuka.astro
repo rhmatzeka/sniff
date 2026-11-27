@@ -3,6 +3,7 @@
 // awan putih naik, detektif muncul dari bawah panel, panel kecil dan kotak cerita masuk. Gulir digerakkan
 // komik-tinta.ts (variabel --p..), parallax pointer lewat data-dalam.
 import Kaca from './Kaca.astro';
+import VideoAlfa from './VideoAlfa.astro';
 import { bayangan, lantai, anginJalan, awanDidih } from '../data/tinta';
 import type { Gerak } from '../scripts/gerak';
 const aw = awanDidih(1600, 700, 5);
@@ -49,7 +50,7 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
       </div>
       <div class="pmb-lapis" data-dalam="0.8"><div class="pmb-tokoh" role="img" aria-label="Detektif bermantel coklat dan topi fedora terus berjalan menembus kabut">
         <svg class="bayang" viewBox="0 0 400 60" aria-hidden="true" set:html={bayangan()}></svg>
-        <img class="jalan" src="/komik/jalan.webp" alt="" width="429" height="620" decoding="async" />
+        <VideoAlfa kelas="jalan" webm="/komik/jalan-32.webm" webp="/komik/jalan-32.webp" poster="/komik/jalan-32-poster.webp" alt="" lebar={429} tinggi={620} />
       </div></div>
     </div></div>
     <div class="pmb-tepi" aria-hidden="true" data-bingkai></div>
@@ -106,7 +107,7 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
 .pmb-lapis{position:absolute;inset:0;z-index:2;pointer-events:none}
 .pmb-tokoh{position:absolute;left:0;right:0;margin-inline:auto;bottom:6%;height:70%;aspect-ratio:429/620;transform-origin:50% 100%;transform:translateY(125%);visibility:hidden}
 /* siklus jalan asli: 22 frame, 1,375 dtk (2 langkah) */
-.pmb-tokoh .jalan{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pmb-tokoh .jalan{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:contain}
 .pmb-tokoh .bayang{position:absolute;left:-28%;width:150%;bottom:-3%;height:7%}
 /* panel kecil hidup: kamera pelan di wajah, chat bermunculan di layar HP */
 .inset-tinta video{width:100%;height:100%;display:block;object-fit:cover}

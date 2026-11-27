@@ -126,15 +126,16 @@ function framePembuka(): void {
     if (awanGunung) gaya(awanGunung, 'transform', `translateY(${((1 - a) * mG).toFixed(1)}px)`);
   }
   if (P.awanD) gaya(P.awanD, 'transform', `scale(${1 + a * 0.08})`);
-  if (P.tanah) gaya(P.tanah, 'opacity', String(ease(seg(p, 0.45, 0.6))));
+  if (P.tanah) gaya(P.tanah, 'opacity', String(ease(seg(p, 0.3, 0.5))));
   // 4) detektif muncul dari bawah panel, lalu kamera mendorong pelan
-  const t = ease(seg(p, 0.42, 0.85));
+  // naik bersamaan dengan awan (seperti referensi: tudung tokoh sudah muncul selagi awan naik), tidak ada jeda kosong
+  const t = ease(seg(p, 0.14, 0.62));
   // mulai seluruhnya di bawah bingkai (topi tidak boleh mengintip di layar judul)
   if (P.tokoh) { gaya(P.tokoh, 'transform', `translateY(${(1 - t) * 125}%)`); gaya(P.tokoh, 'visibility', t > 0 ? 'visible' : 'hidden'); }
   if (P.isi) gaya(P.isi, 'transform', `scale(${1 + 0.06 * ease(seg(p, 0.7, 1))})`);
   // 5) panel kecil dan kotak cerita
   // keempat komponen masuk sendiri berurutan (jeda waktu di CSS) begitu detektif hampir sampai, tidak perlu digulir satu-satu
-  const kini = p >= 0.78;
+  const kini = p >= 0.66;
   picu(P.in1, kini, 'in1', 'whoosh');
   picu(P.c1, kini, 'c1');
   picu(P.in2, kini, 'in2', 'phone');
