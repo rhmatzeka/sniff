@@ -298,6 +298,40 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 .panel-k .ly.cr{inset:auto;left:calc(var(--cl) * 100%);top:calc(var(--ct) * 100%);width:calc(var(--cw) * 100%);height:calc(var(--ch) * 100%)}
 .panel-k.besar .ly.cr{left:calc((100vw - var(--bw)) * var(--opx,.5) + var(--cl) * var(--bw));top:calc((100% - var(--bw) * 9 / 16) / 2 + var(--ct) * var(--bw) * 9 / 16);width:calc(var(--cw) * var(--bw));height:calc(var(--ch) * var(--bw) * 9 / 16)}
 
+/* Dasar panel komik tinta (.pt): dipakai bab potret, tangga, portal, masuk, vonis (dulu di PanelTinta.astro) */
+:root{--kertas-k:#efede6}
+.pt{position:relative;height:var(--tinggi);background:var(--kertas-k)}
+.pt-lekat{position:sticky;top:0;height:100svh;overflow:hidden;display:grid;place-items:center}
+.pt-panel{position:relative;background:var(--tinta);aspect-ratio:var(--ar);will-change:transform,opacity;opacity:0}
+.pt-panel::after{content:'';position:absolute;inset:-2px;border:4px solid var(--tinta);filter:url(#goyang);pointer-events:none;z-index:3}
+.pt-lensa-bungkus{position:absolute;inset:0;overflow:hidden}
+.pt-trapesium .pt-panel{background:none}
+.pt-trapesium .pt-lensa-bungkus{clip-path:polygon(8% 0,92% 0,100% 100%,0 100%)}
+.pt-trapesium .pt-panel::after{content:none}
+.pt-lebar .pt-panel{width:min(88vw,calc(80svh * var(--ar)))}
+.pt-potret .pt-panel{height:min(80svh,calc(88vw / var(--ar)))}
+.pt-lensa{position:absolute;inset:0;will-change:transform}
+.pt-lensa canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pt-lensa canvas.diam{background:var(--gbr) 50% 50%/cover no-repeat}
+.pt-lensa .di{position:absolute;left:var(--x);top:var(--y);width:var(--w)}
+.pt-garis{position:absolute;inset:4%;width:92%;height:92%;opacity:.9}
+.pt .taruh{position:absolute;left:var(--x);top:var(--y);width:var(--w);z-index:4}
+.pt [data-masuk]{opacity:0;will-change:transform,opacity}
+@media (max-width:700px){
+  /* HP: bingkai potret tinggi selebar layar seperti referensi; ilustrasi (rasio asli, tidak gepeng) dipotong
+     di sekitar titik fokus --fx */
+  /* bingkai lebih tinggi dari layar (seperti referensi) yang ikut bergulir: atasnya mulai di 8% layar,
+     berakhir dengan bawahnya di 96% layar (translate digerakkan CSS scroll timeline atau JS cadangan) */
+  .pt-lebar .pt-panel{width:92vw;height:var(--mh,118svh);aspect-ratio:auto;max-width:none;translate:0 17svh}
+  .pt-lebar .pt-lensa{left:calc(46vw - var(--fx) * var(--mh,118svh) * var(--ar));right:auto;width:calc(var(--mh,118svh) * var(--ar))}
+  .pt-lebar .pt-lekat{overflow:hidden}
+  .pt .taruh{left:var(--mx,var(--x));top:var(--my,var(--y));width:var(--mw,var(--w))}
+  .pt .cerita{max-width:none}
+  /* portal: gambar hampir persegi, bingkai lebih pendek supaya dinding + detektif terlihat */
+  .pt-trapesium{--mh:62svh}
+}
+.tenang .pt [data-masuk],.tenang .pt-panel{opacity:1}
+
 /* Bingkai tinta panel besar (scripts/bingkai-tinta.ts) */
 .bingkai-tinta{position:absolute;left:-24px;top:-24px;width:calc(100% + 48px);height:calc(100% + 48px);overflow:visible;pointer-events:none;z-index:3}
 .bingkai-js .pt-panel.berbingkai::after{content:none}
