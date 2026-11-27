@@ -404,3 +404,7 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 html.lenis,html.lenis body{height:auto}
 .lenis.lenis-smooth{scroll-behavior:auto!important}
 .lenis.lenis-stopped{overflow:hidden}
+
+/* gambar/video adegan disembunyikan sampai selesai dimuat (komik-tinta.ts), lalu pudar masuk */
+.pmb img,.pt img,.pmb video,.pt video{transition:opacity .35s ease-out}
+.muat{opacity:0!important}

@@ -309,3 +309,9 @@ if (reduce) {
     }, { passive: true });
   }
 }
+
+// Gambar/video adegan bertanda .muat disembunyikan sampai selesai dimuat (atribut onload/onloadeddata di HTML,
+// jalan sebelum skrip ini termuat). Di sini hanya menyapu yang sudah selesai sebelum handler terpasang.
+document.querySelectorAll<HTMLImageElement | HTMLVideoElement>('.muat').forEach((el) => {
+  if (el instanceof HTMLImageElement ? el.complete && el.naturalWidth > 0 : el.readyState >= 2) el.classList.remove('muat');
+});
