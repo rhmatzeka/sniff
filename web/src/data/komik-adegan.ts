@@ -8,12 +8,3 @@ export const hp: Gerak = { gambar: '/komik/hp.webp', hp: '/komik/hp-kecil.webp',
   { tipe: 'kelip', kotak: [0.63, 0.32, 0.78, 0.68], kuat: 0.05, laju: 6 },
   { tipe: 'kedip', kotak: [0.38, 0.2, 0.425, 0.25], laju: 3.8 },
 ] };
-export const vonis: Gerak = { gambar: '/komik/vonis.webp', hp: '/komik/vonis-kecil.webp', efek: [
-  { tipe: 'angin', kotak: [0.08, 0.3, 0.42, 0.95], kuat: 0.012, laju: 1.6 },
-  { tipe: 'awan', kotak: [0.4, 0, 1, 0.85], kuat: 0.012, laju: 1 },
-  { tipe: 'hujan', kotak: [0, 0, 1, 1], kuat: 0.3, laju: 2 },
-] };
-export const mata: Gerak = { gambar: '/komik/mata.webp', efek: [
-  { tipe: 'kedip', kotak: [0.31, 0.43, 0.44, 0.61], laju: 3.2 },
-  { tipe: 'hujan', kotak: [0.5, 0, 1, 1], kuat: 0.3, laju: 2.4 },
-] };

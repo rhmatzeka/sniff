@@ -10,6 +10,7 @@ import Lenis from 'lenis';
 import { hidupkanLangitKuas } from './langit-kuas';
 import { hidupkanAwanGL, geserAwan as kirimGeserAwan } from './awan-gl';
 import { hidupkanAnginKanvas } from './angin-kanvas';
+import { hidupkanTintaNaik } from './tinta-naik';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // animasi masuk digerakkan gulir oleh CSS (global.css, @supports animation-timeline) kalau browser mendukung
@@ -277,6 +278,7 @@ hidupkanSemua();
 hidupkanBingkaiTinta();
 hidupkanLangitKuas();
 hidupkanAnginKanvas();
+hidupkanTintaNaik();
 // video tinta (jalan/menengok/potret) hanya diputar saat terlihat
 // WebKit (Safari, semua browser iOS) tidak menampilkan alpha VP9: video.alfa ditukar ke WebP animasinya
 const ua = navigator.userAgent;

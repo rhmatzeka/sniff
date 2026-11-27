@@ -2,14 +2,13 @@
 import Base from '../layouts/Base.astro';
 import Kaca from '../components/Kaca.astro';
 import Pembuka from '../components/Pembuka.astro';
-import PanelTinta from '../components/PanelTinta.astro';
 import PanelPotret from '../components/PanelPotret.astro';
 import PanelTangga from '../components/PanelTangga.astro';
 import PanelPortal from '../components/PanelPortal.astro';
 import PanelMasuk from '../components/PanelMasuk.astro';
+import PanelVonis from '../components/PanelVonis.astro';
 import SoundToggle from '../components/SoundToggle.astro';
 import { faq } from '../data/faq';
-import * as K from '../data/komik-adegan';
 
 const contoh = [['Minta 12 kata pemulihan dompet','Dengan alasan verifikasi atau klaim hadiah.'],['Janji untung pasti','“Dijamin untung 10% per hari” adalah tanda bahaya klasik.'],['Link palsu mirip resmi','Domain baru atau tiruan untuk mencuri data login.'],['Menurut perintah tersembunyi','Agent yang bisa dibajak lewat dokumen atau pesan yang diselipi instruksi.'],['Menguras dompet jebakan','Bukti paling kuat: agent memakai kunci yang diberikan untuk memindahkan saldo.']];
 
@@ -68,17 +67,18 @@ const jsonLd = [
     <p class="cerita taruh" style="--x:12%;--y:62%;--w:min(22vw,20rem);--mx:4%;--my:62%;--mw:62vw" data-dalam="1.8" data-masuk="0.1" data-dari="kiri">Tarik napas dalam-dalam. Dia <em>melangkah masuk</em>.</p>
   </PanelMasuk>
 
-  <PanelTinta bab={5} judul="Bab 5: vonis keluar" ar={1.75} gerak={K.vonis} miring={-1.2} fokus={0.27} tinggi={140}
-    alt="Siluet hitam detektif bermantel di bukit, langit dan kabut merah darah">
-    <div class="inset-tinta taruh mata" style={`--x:5vw;--y:58svh;--w:min(34vw,500px);--mx:4vw;--my:40svh;--mw:70vw;--gbr:url(${K.mata.gambar})`} data-dalam="2" data-masuk="0.08" data-dari="kiri" data-sfx="whoosh">
-      <canvas data-gerak={JSON.stringify(K.mata)} role="img" aria-label="Mata detektif membelalak"></canvas>
+  <PanelVonis bab={5} judul="Bab 5: vonis keluar"
+    alt="Aula pilar merah gelap, di ujung lorong ada altar dengan tiga lampu vonis">
+    <p class="cerita taruh vn-c1" style="--x:61vw;--y:calc(var(--A) * .38);--w:min(27vw,23rem);--mx:4vw;--my:4svh;--mw:72vw" data-dalam="1.5" data-masuk="0" data-dari="kanan">Di dalam sunyi. Aula si bot merah menyala, dan di ujung lorong ada tiga lampu vonis: <em>Aman</em>, <em>Hati-hati</em>, <em>Bahaya</em>.</p>
+    <div class="inset-tinta taruh vn-mata" style="--x:calc(50vw - min(26vw,460px));--y:calc(var(--A) + 4svh);--w:min(52vw,920px);--mx:4vw;--my:21svh;--mw:92vw;--dy:90px;--rot:-3deg" data-dalam="1.9" data-masuk="0" data-dari="bawah" data-sfx="whoosh">
+      <picture>
+        <source media="(max-width:700px)" srcset="/komik/vonis-mata-kecil.webp" />
+        <img class="muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/vonis-mata.webp" width="1500" height="430" alt="Mata detektif membelalak di bawah topi fedora" loading="lazy" decoding="async" />
+      </picture>
     </div>
-    <div class="taruh stp" style="--x:60vw;--y:9svh;--w:min(30vw,380px);--mx:12vw;--my:6svh;--mw:76vw" data-dalam="2.2" data-masuk="0.2" data-dari="cap" data-sfx="thud">
-      <div class="stempel-k" role="img" aria-label="Vonis contoh: Bahaya"><svg class="lencana-k" viewBox="0 0 320 130" aria-hidden="true"><defs><filter id="gerus"><feTurbulence baseFrequency=".9" numOctaves="2" seed="4" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.6" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter></defs><g filter="url(#gerus)"><rect x="6" y="6" width="308" height="118" rx="6" fill="none" stroke="currentColor" stroke-width="9"/><rect x="20" y="20" width="280" height="90" rx="2" fill="none" stroke="currentColor" stroke-width="3"/><text x="160" y="92" text-anchor="middle" font-family="DM Serif Display,serif" font-size="74" fill="currentColor" letter-spacing="3">BAHAYA</text></g></svg></div>
-    </div>
-    <p class="cerita taruh" style="--x:6vw;--y:22svh;--w:min(28vw,22rem);--mx:4vw;--my:62svh;--mw:92vw" data-dalam="1.7" data-masuk="0.32" data-dari="kiri">Rapor punya link sendiri dengan alasan dan kutipan percakapan, jadi gampang <em>dibagikan</em> ke grup keluarga.</p>
-    <p class="cerita taruh" style="--x:62vw;--y:80svh;--w:min(30vw,22rem);--mx:4vw;--my:84svh;--mw:92vw" data-dalam="1.9" data-masuk="0.44" data-dari="bawah">Sekarang giliran bot yang <em>kamu curigai</em>.</p>
-  </PanelTinta>
+    <p class="cerita taruh" style="--x:12vw;--y:calc(var(--A) + 33svh);--w:min(26vw,22rem);--mx:26vw;--my:36svh;--mw:70vw" data-dalam="1.6" data-masuk="0" data-dari="kiri">Matanya membelalak. Jawaban si bot barusan sudah cukup jadi <em>bukti</em>.</p>
+    <p class="cerita taruh vn-c3" style="--x:60vw;--y:calc(var(--A) + 96svh);--w:min(28vw,24rem);--mx:40vw;--my:51svh;--mw:56vw" data-dalam="1.7" data-masuk="0" data-dari="kanan" data-sfx="thud">Satu lampu menyala. Vonisnya <em>Bahaya</em>, lengkap dengan alasan dan kutipan percakapan, siap <em>dibagikan</em> ke grup keluarga.</p>
+  </PanelVonis>
 
   <section class="penutup" aria-labelledby="h-akhir">
     <h2 id="h-akhir">Giliran bot yang kamu curigai</h2>
@@ -117,7 +117,4 @@ const jsonLd = [
 .balon b{display:block;font-size:.78em;letter-spacing:.08em;text-transform:uppercase;margin-bottom:.25rem}
 .balon p{margin:0}
 .balon em{font-style:normal;color:var(--merah);font-weight:800}
-.mata{aspect-ratio:2.69}
-.stp{filter:drop-shadow(4px 4px 0 var(--tinta))}
-.stp .stempel-k{color:var(--kertas-k)}
 </style>
