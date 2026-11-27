@@ -226,6 +226,11 @@ function framePortal(): void {
   const awal = Math.max(8, (100 - tinggiPanel) / 2 + 4), akhir = Math.min(awal - 6, 96 - tinggiPanel);
   const g = seg(p, 0.03, 0.97);
   gaya(PO.geser, 'transform', `translateY(${((awal + (akhir - awal) * g) * vh).toFixed(1)}px)`);
+  // isi adegan turun relatif terhadap bingkai saat bingkai masuk (cakram mula-mula terpotong tepi atas, lalu utuh):
+  // seperti kamera mendongak, ukuran tetap (bukan zoom)
+  const H = PO.panel?.offsetHeight ?? 0;
+  const naik = easeIO(seg(klem(1 - r.top / innerHeight), 0.2, 1.6));
+  po.style.setProperty('--sy', `${(-0.24 * H * (1 - naik)).toFixed(1)}px`);
 }
 
 // ---------- bab untuk musik ----------

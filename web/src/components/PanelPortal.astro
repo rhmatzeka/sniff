@@ -14,7 +14,7 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
   <h2 id={id} class="sembunyi">{judul}</h2>
   <div class="pt-lekat">
     <div class="po-geser">
-      <div class="pt-panel po-panel" data-dalam="0.3" data-bingkai="0.27,0 0.73,0 1,1 0,1" data-bingkai-hp="0.32,0 0.68,0 1,1 0,1">
+      <div class="pt-panel po-panel" data-dalam="0.3" data-bingkai="0.08,0 0.92,0 1,1 0,1" data-bingkai-hp="0.32,0 0.68,0 1,1 0,1">
         <div class="po-klip">
           <div class="po-kamera">
             <!-- lapisan (dari jauh ke dekat) bergeser beda kedalaman mengikuti mouse (data-dalam) -->
@@ -53,14 +53,14 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 
 <style is:global>
 /* panel: rasio 1.3125 untuk dinding (gambar) + lantai tambahan di bawah -> total ~0.82 */
-.po{--ar-po:1.22;--tokoh-h:56%;--rx:0deg;--ry:0deg}
+.po{--ar-po:1.22;--tokoh-h:38%;--rx:0deg;--ry:0deg}
 .po .pt-panel.po-panel{background:none;aspect-ratio:var(--ar-po);width:min(84vw,1560px)}
 .po .pt-panel.po-panel::after{content:none}
 .po-geser{position:absolute;left:0;right:0;top:0;display:grid;justify-items:center;will-change:transform}
 .po-geser>.pt-panel{grid-area:1/1}
-.po-klip{position:absolute;inset:0;overflow:hidden;clip-path:polygon(27% 0,73% 0,100% 100%,0 100%);background:#ebe8df}
+.po-klip{position:absolute;inset:0;overflow:hidden;clip-path:polygon(8% 0,92% 0,100% 100%,0 100%);background:#ebe8df}
 /* kamera di dalam bingkai: adegan lebih besar dari jendela, menoleh mengikuti mouse (--rx/--ry diisi skrip di bawah) */
-.po-kamera{position:absolute;inset:-6%;transform-origin:50% 55%;will-change:transform;transform:perspective(1400px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.06);transform-style:preserve-3d}
+.po-kamera{position:absolute;inset:-6%;transform-origin:50% 55%;will-change:transform;transform:translateY(var(--sy,0px)) perspective(1400px) rotateX(var(--rx)) rotateY(var(--ry)) scale(1.06);transform-style:preserve-3d}
 /* langit: kertas + balok abu (bayangan monolit lain) + awan putih di samping */
 .po-langit{position:absolute;inset:-4% -6% 30% -6%}
 .po-slab{position:absolute;left:6%;top:10%;width:12%;height:46%;background:#3a3836}
@@ -68,13 +68,13 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 .po-awan.kiri{left:2%;width:34%;top:46%}
 .po-awan.kanan{right:2%;width:32%;top:30%}
 /* dinding monolit di tengah (lebih sempit dari panel), dasarnya sedikit di bawah cakrawala */
-.po-dinding{position:absolute;left:9%;width:82%;top:-20%;aspect-ratio:1137/892;z-index:1}
+.po-dinding{position:absolute;left:12%;width:76%;top:-4%;aspect-ratio:1137/892;z-index:1}
 .po-dinding img{position:absolute;inset:0;width:100%;height:100%;display:block}
 /* lingkaran merah berdenyut (pusat 51,6%/39,4%, diameter 38% lebar aset) */
 .po-denyut{position:absolute;left:51.6%;top:39.4%;width:38%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(120,20,24,.0) 30%,rgba(120,20,24,.45) 62%,rgba(120,20,24,0) 72%);mix-blend-mode:multiply;animation:po-denyut 3.4s ease-in-out infinite}
 @keyframes po-denyut{50%{opacity:.25;transform:scale(1.04)}}
 /* lapisan depan: lantai (mulai di cakrawala) + angin + detektif berdiri di lantai menutupi bawah lingkaran */
-.po-depan{position:absolute;left:-4%;right:-4%;top:calc(-20% + 82% * 892 / 1137 * var(--ar-po) * .9);bottom:-3%}
+.po-depan{position:absolute;left:-4%;right:-4%;top:calc(-4% + 76% * 892 / 1137 * var(--ar-po) * .9);bottom:-34%}
 .po-depan-tokoh{z-index:2;pointer-events:none}
 /* bidang lantai menutup langit/awan di belakangnya (panel kini lebih panjang dari langitnya) */
 .po-depan:not(.po-depan-tokoh){background:#ebe8df;-webkit-mask:linear-gradient(transparent,#000 3%);mask:linear-gradient(transparent,#000 3%)}
