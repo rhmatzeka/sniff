@@ -40,14 +40,14 @@ const id = `vn-${bab}`;
 </section>
 
 <style is:global>
-/* --A = tinggi aula (gambar 1800x1571 selebar layar). Wadah = aula + 170svh: aula menempel selama 170svh
+/* --A = tinggi aula (gambar 1800x1571 selebar layar). Wadah = aula + 200svh: aula menempel selama 200svh
    gulir, komponen di atasnya lewat dengan kecepatan gulir biasa. */
 .vn{--A:calc(100vw * 1571 / 1800);height:auto!important;background:#141110;overflow-x:clip}
 .vn-tinta{position:relative;height:120svh;background:linear-gradient(#efede6 12%,#8c8a85 55%,#141110 90%)}
 /* kanvas seukuran layar menempel di bloknya (tinta-naik.ts menggeser medan sesuai posisinya) */
 .vn-tinta canvas{position:sticky;top:0;width:100%;height:min(100svh,100%);display:block;opacity:0}
 .vn-tinta canvas.siap{opacity:1}
-.vn-wadah{position:relative;height:calc(var(--A) + 170svh);overflow:clip}
+.vn-wadah{position:relative;height:calc(var(--A) + 200svh);overflow:clip}
 .vn-aula{position:sticky;top:calc(100svh - var(--A));height:var(--A);overflow:hidden;background:#141110}
 /* sedikit lebih besar dari aula: parallax pointer tidak memperlihatkan tepi */
 .vn-panggung{position:absolute;inset:-1.2%}
@@ -68,6 +68,11 @@ const id = `vn-${bab}`;
 .vn-tokoh{position:absolute;z-index:3;left:calc(32vw - 20.7svh);bottom:-2svh;height:96svh;aspect-ratio:874/1980}
 .vn-tokoh img{width:100%;height:100%;display:block}
 /* inset mata hidup: wajah dengan bola mata kosong + lapisan bola mata (topeng alfa) berisi iris dan kelopak */
+/* jalur panel mata: panel naik bersama gulir, menempel di 12svh dari atas (diam) sampai ujung jalur, lalu keluar */
+.vn-mata-jalur{height:112svh;pointer-events:none}
+.vn-mata-lekat{position:sticky;top:12svh;width:min(52vw,920px);margin-inline:auto;pointer-events:auto}
+.vn .inset-tinta.vn-mata{position:relative;width:100%}
+.vn .cerita.vn-c2{left:-14%;top:calc(100% + 3svh);width:min(26vw,22rem)}
 .vn-mata{aspect-ratio:1500/430;box-shadow:6px 6px 0 rgba(0,0,0,.55)}
 .vn-mata>picture>img{width:100%;height:100%;display:block;object-fit:cover}
 .vn-bola{position:absolute;inset:0;overflow:hidden;-webkit-mask:url(/komik/vonis-mata-bola.webp) 0 0/100% 100% no-repeat;mask:url(/komik/vonis-mata-bola.webp) 0 0/100% 100% no-repeat}
@@ -78,15 +83,15 @@ const id = `vn-${bab}`;
 .vn-kelopak{position:absolute;width:9%;height:32%;background:#141110;border-radius:0 0 50% 50%/0 0 34% 34%;transform:translateY(-104%);animation:vn-kedip 5.2s infinite;will-change:transform}
 .vn-kelopak.ki{left:31.4%;top:37.2%}
 .vn-kelopak.ka{left:58.3%;top:37%}
-/* lirikan: pindah cepat tapi mulus (ease), lalu diam beberapa saat seperti mata yang waspada */
+/* lirikan kiri-kanan saja (tanpa naik-turun): pindah cepat tapi mulus, lalu diam beberapa saat */
 @keyframes vn-lirik{
-  0%,11%{transform:translate(0,0);animation-timing-function:cubic-bezier(.45,0,.2,1)}
-  14%,29%{transform:translate(-21%,3%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
-  32%,43%{transform:translate(19%,-3%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
-  46%,55%{transform:translate(15%,-9%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
-  58%,72%{transform:translate(2%,7%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
-  75%,87%{transform:translate(-15%,-1%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
-  90%,100%{transform:translate(0,0)}}
+  0%,11%{transform:translateX(0);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  14%,29%{transform:translateX(-21%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  32%,47%{transform:translateX(19%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  50%,58%{transform:translateX(7%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  61%,74%{transform:translateX(0);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  77%,88%{transform:translateX(-15%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  91%,100%{transform:translateX(0)}}
 @keyframes vn-kedip{
   0%,90%{transform:translateY(-104%);animation-timing-function:cubic-bezier(.5,0,.8,.4)}
   93%{transform:translateY(0);animation-timing-function:cubic-bezier(.2,.6,.5,1)}
@@ -98,6 +103,9 @@ const id = `vn-${bab}`;
   /* panggung = kotak gambar setinggi wadah, dipusatkan (lampu tetap di altar) */
   .vn-panggung{inset:auto;top:0;height:100%;aspect-ratio:1800/1571;left:calc(50% - 60svh * 1800 / 1571)}
   .vn-tokoh{left:-10vw;bottom:-1svh;height:58svh}
+  .vn-mata-jalur{height:auto}
+  .vn-mata-lekat{position:relative;top:auto;width:92vw}
+  .vn .cerita.vn-c2{left:22vw;width:70vw}
   .vn-lampu i{box-shadow:0 0 6px 1px var(--c)}
   .vn:has(.vn-c3.tampil) .vn-lampu .bahaya{box-shadow:0 0 8px 3px #ff6a4a,0 0 22px 8px rgba(255,70,40,.5);animation:none}
 }
