@@ -243,12 +243,18 @@ function frameBab(): void {
 }
 
 // ---------- parallax pointer ----------
-const lapis = [...document.querySelectorAll<HTMLElement>('[data-dalam]')].map((el) => ({ el, d: Number(el.dataset['dalam']) }));
+// Hanya lapisan di bagian yang sedang terlihat (bagian lain bertanda .luar-layar) yang ditulis, dan hanya kalau
+// nilainya berubah: dulu SEMUA lapisan di halaman ditulis tiap frame = hitung ulang gaya 10-16% waktu frame.
+const lapis = [...document.querySelectorAll<HTMLElement>('[data-dalam]')].map((el) => ({ el, d: Number(el.dataset['dalam']), bag: el.closest<HTMLElement>('.pmb, .pt'), lalu: '' }));
 let tx = 0, ty = 0, x = 0, y = 0, jalanPtr = false;
 function framePointer(): void {
   x += (tx - x) * 0.07; y += (ty - y) * 0.07;
-  for (const l of lapis) l.el.style.translate = `${(-x * l.d * 34).toFixed(2)}px ${(-y * l.d * 22).toFixed(2)}px`;
-  if (Math.abs(tx - x) + Math.abs(ty - y) > 0.001) requestAnimationFrame(framePointer); else jalanPtr = false;
+  for (const l of lapis) {
+    if (l.bag?.classList.contains('luar-layar')) continue;
+    const v = `${(-x * l.d * 34).toFixed(1)}px ${(-y * l.d * 22).toFixed(1)}px`;
+    if (v !== l.lalu) { l.lalu = v; l.el.style.translate = v; }
+  }
+  if (Math.abs(tx - x) + Math.abs(ty - y) > 0.002) requestAnimationFrame(framePointer); else jalanPtr = false;
 }
 
 let antre = false;
