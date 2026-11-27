@@ -24,12 +24,12 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
               <svg class="po-awan kanan" viewBox="0 0 1600 700" preserveAspectRatio="none"><path d={aw2.badan} /></svg>
             </div>
             <div class="po-depan" data-dalam="2.2">
-              <!-- lantai hidup: tiga salinan bergeser sedikit, tampil bergantian (efek "boil" tinta) + ayun angin -->
+              <!-- lantai: garis tinta memusat ke kaki portal (aset FLUX), ayun angin pelan -->
               <div class="po-lantai-hidup">
-                {[1, 2, 3].map((n) => (
+                {[1].map((n) => (
                   <picture>
-                    <source media="(max-width:700px)" srcset="/komik/portal-lantai-kecil.webp" />
-                    <img class={`po-lantai b${n}`} src="/komik/portal-lantai.webp" width="1344" height="640" alt="" loading="lazy" decoding="async" />
+                    <source media="(max-width:700px)" srcset="/komik/portal-lantai2-kecil.webp" />
+                    <img class={`po-lantai b${n}`} src="/komik/portal-lantai2.webp" width="1344" height="412" alt="" loading="lazy" decoding="async" />
                   </picture>
                 ))}
               </div>
@@ -37,8 +37,8 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
             <!-- monolit (aset transparan, rumput tinta di dasar) menembus bingkai atas, di atas lantai -->
             <div class="po-dinding" data-dalam="1.2">
               <picture>
-                <source media="(max-width:700px)" srcset="/komik/portal-monolit2-kecil.webp" />
-                <img src="/komik/portal-monolit2.webp" width="1137" height="892" alt={alt} loading="lazy" decoding="async" />
+                <source media="(max-width:700px)" srcset="/komik/portal-monolit3-kecil.webp" />
+                <img src="/komik/portal-monolit3.webp" width="1137" height="892" alt={alt} loading="lazy" decoding="async" />
               </picture>
               <i class="po-denyut" aria-hidden="true"></i>
             </div>
@@ -83,9 +83,12 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 .po-depan-tokoh{z-index:2;pointer-events:none}
 /* bidang lantai menutup langit/awan di belakangnya (panel kini lebih panjang dari langitnya) */
 .po-depan:not(.po-depan-tokoh){background:#ebe8df;-webkit-mask:linear-gradient(transparent,#000 3%);mask:linear-gradient(transparent,#000 3%)}
-.po-lantai{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block;object-fit:cover;object-position:50% 100%;-webkit-mask:linear-gradient(transparent,#000 14%);mask:linear-gradient(transparent,#000 14%)}
-.po-tokoh{position:absolute;left:50%;bottom:calc(100% - 6%);height:var(--tokoh-h,30%);aspect-ratio:332/640;translate:-50% 0;transform-origin:50% 100%}
-.po-tokoh video,.po-tokoh img{width:100%;height:100%;display:block;object-fit:contain}
+.po-lantai{position:absolute;left:0;bottom:0;width:100%;height:100%;display:block;object-fit:cover;object-position:50% 0}
+.po-tokoh{position:absolute;left:50%;bottom:calc(100% - 12%);height:var(--tokoh-h,30%);aspect-ratio:332/640;translate:-50% 0;transform-origin:50% 100%}
+.po-tokoh video,.po-tokoh img{position:relative;z-index:1;width:100%;height:100%;display:block;object-fit:contain}
+/* bayangan tinta di bawah kaki + memanjang ke kiri depan supaya tokoh menapak lantai */
+.po-tokoh::before{content:'';position:absolute;left:-22%;right:-48%;bottom:-3%;height:7%;border-radius:50%;
+  background:radial-gradient(ellipse at 42% 50%,#161616 0 34%,rgba(22,22,22,.6) 46%,rgba(22,22,22,0) 62%);transform:skewX(-35deg)}
 .po .taruh{position:absolute;left:var(--x);top:var(--y);width:var(--w);z-index:4}
 @media (max-width:700px){
   /* HP: tidak menempel, panel selebar layar bergulir biasa */
@@ -107,14 +110,7 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 }
 /* lantai: tiap salinan sedikit beda posisi/skala, bergantian 1/8 dtk (garis arsir bergetar seperti pasir ditiup angin) */
 .po-lantai-hidup{position:absolute;inset:0;animation:po-ayun 5.5s ease-in-out infinite alternate}
-.po-lantai.b2{transform:translate(-3px,2px) scale(1.012,1.02);opacity:0}
-.po-lantai.b3{transform:translate(3px,-1px) scale(.992,1.01);opacity:0}
-.po-lantai.b2{animation:po-boil .375s steps(1) infinite;animation-delay:-.125s}
-.po-lantai.b3{animation:po-boil .375s steps(1) infinite;animation-delay:-.25s}
-.po-lantai.b1{animation:po-boil1 .375s steps(1) infinite}
-@keyframes po-boil{0%{opacity:1}33.4%,100%{opacity:0}}
-@keyframes po-boil1{0%{opacity:1}33.4%{opacity:0}100%{opacity:0}}
-@keyframes po-ayun{to{transform:translateX(-1.6%) skewX(-2deg)}}
+@keyframes po-ayun{to{transform:translateX(-.8%) skewX(-1deg)}}
 /* bingkai portal tidak memudar/berputar saat masuk: padat sejak awal, tepi atasnya naik menyingkap adegan */
 .po .pt-panel.po-panel{opacity:1!important;animation:none!important}
 @media (prefers-reduced-motion:reduce){.po-lantai-hidup,.po-lantai{animation:none!important}.po-lantai.b2,.po-lantai.b3{display:none}}
