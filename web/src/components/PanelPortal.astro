@@ -3,11 +3,10 @@
 // monolit + lingkaran merah, di bawahnya lantai berarsir panjang yang memusat ke kaki portal. Desktop: panel lebih
 // tinggi dari layar, naik pelan memperlihatkan lantai sambil kamera mendorong masuk ke detektif (komik-tinta.ts
 // framePortal). HP: tidak menempel, bergulir biasa. Kotak cerita menempel ke panel (slot di dalam .po-geser).
-import type { Gerak } from '../scripts/gerak';
 import { anginData, awan } from '../data/tinta';
 import VideoAlfa from './VideoAlfa.astro';
-interface Props { bab: number; judul: string; alt: string; gerak: Gerak; tinggi?: number }
-const { bab, judul, alt, gerak, tinggi = 230 } = Astro.props;
+interface Props { bab: number; judul: string; alt: string; tinggi?: number }
+const { bab, judul, alt, tinggi = 230 } = Astro.props;
 const id = `po-${bab}`;
 const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 ---
@@ -24,13 +23,20 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
               <svg class="po-awan kiri" viewBox="0 0 1600 700" preserveAspectRatio="none"><path d={aw.badan} /></svg>
               <svg class="po-awan kanan" viewBox="0 0 1600 700" preserveAspectRatio="none"><path d={aw2.badan} /></svg>
             </div>
-            <div class="po-dinding" data-dalam="0.4">
-              <canvas data-gerak={JSON.stringify(gerak)} role="img" aria-label={alt} style={`--gbr:url(${gerak.gambar})`}></canvas>
-            </div>
             <div class="po-depan" data-dalam="0.8">
               <canvas class="po-lantai" aria-hidden="true"></canvas>
               <canvas class="po-angin" data-w="1600" data-h="900" aria-hidden="true"
                 data-angin={JSON.stringify(anginData(1600, 900, [{ garis: [12, 91, 0.05, 0.9, '#161616', [1.2, 2.6]] }, { butir: [50, 97, 0.05, 1, '#2a2622'] }]))}></canvas>
+            </div>
+            <!-- monolit (aset transparan, rumput tinta di dasar) menembus bingkai atas, di atas lantai -->
+            <div class="po-dinding" data-dalam="0.4">
+              <picture>
+                <source media="(max-width:700px)" srcset="/komik/portal-monolit-kecil.webp" />
+                <img src="/komik/portal-monolit.webp" width="1137" height="892" alt={alt} loading="lazy" decoding="async" />
+              </picture>
+              <i class="po-denyut" aria-hidden="true"></i>
+            </div>
+            <div class="po-depan po-depan-tokoh" data-dalam="0.8" aria-hidden="true">
               <div class="po-tokoh">
                 <VideoAlfa webm="/komik/tangga-tokoh.webm" webp="/komik/tangga-tokoh.webp" poster="/komik/tangga-tokoh-poster.webp"
                   alt="Detektif bermantel berdiri di depan portal, mantelnya berkibar ditiup angin" lebar={332} tinggi={640} />
@@ -55,19 +61,22 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
 .po-kamera{position:absolute;inset:0;transform-origin:50% 58%;will-change:transform}
 /* langit: kertas + balok abu (bayangan monolit lain) + awan putih di samping */
 .po-langit{position:absolute;inset:-4% -6% 30% -6%}
-.po-slab{position:absolute;left:9%;top:18%;width:13%;height:52%;background:#3a3836}
+.po-slab{position:absolute;left:6%;top:10%;width:12%;height:46%;background:#3a3836}
 .po-awan{position:absolute;fill:#fbfaf6;height:40%}
 .po-awan.kiri{left:2%;width:34%;top:46%}
 .po-awan.kanan{right:2%;width:32%;top:30%}
 /* dinding monolit di tengah (lebih sempit dari panel), dasarnya sedikit di bawah cakrawala */
-.po-dinding{position:absolute;left:19%;width:62%;top:9%;aspect-ratio:1344/880}
-.po-dinding canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.po-dinding canvas.diam{background:var(--gbr) 50% 50%/cover no-repeat}
+.po-dinding{position:absolute;left:10%;width:80%;top:-14%;aspect-ratio:1137/892;z-index:1}
+.po-dinding img{position:absolute;inset:0;width:100%;height:100%;display:block}
+/* lingkaran merah berdenyut (pusat 51,6%/39,4%, diameter 38% lebar aset) */
+.po-denyut{position:absolute;left:51.6%;top:39.4%;width:38%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle,rgba(120,20,24,.0) 30%,rgba(120,20,24,.45) 62%,rgba(120,20,24,0) 72%);mix-blend-mode:multiply;animation:po-denyut 3.4s ease-in-out infinite}
+@keyframes po-denyut{50%{opacity:.25;transform:scale(1.04)}}
 /* lapisan depan: lantai (mulai di cakrawala) + angin + detektif berdiri di lantai menutupi bawah lingkaran */
-.po-depan{position:absolute;left:-4%;right:-4%;top:calc(9% + 62% * 880 / 1344 * var(--ar-po) * .965);bottom:-3%}
+.po-depan{position:absolute;left:-4%;right:-4%;top:calc(-14% + 80% * 892 / 1137 * var(--ar-po) * .9);bottom:-3%}
+.po-depan-tokoh{z-index:2;pointer-events:none}
 .po-lantai{position:absolute;inset:0;width:100%;height:100%;display:block}
 .po-angin{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
-.po-tokoh{position:absolute;left:50%;bottom:calc(100% - 6%);height:var(--tokoh-h,40%);aspect-ratio:332/640;translate:-50% 0;transform-origin:50% 100%}
+.po-tokoh{position:absolute;left:50%;bottom:calc(100% - 9%);height:var(--tokoh-h,46%);aspect-ratio:332/640;translate:-50% 0;transform-origin:50% 100%}
 .po-tokoh video,.po-tokoh img{width:100%;height:100%;display:block;object-fit:contain}
 .po .taruh{position:absolute;left:var(--x);top:var(--y);width:var(--w);z-index:4}
 @media (max-width:700px){
@@ -77,11 +86,11 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
   .po .po-geser{position:relative;transform:none!important}
   /* HP: bingkai potret panjang (tinggi ~2,2x lebar) mengerucut ke atas seperti referensi: dinding monolit
      dengan lingkaran merah memenuhi lebar di separuh atas, lantai panjang bergaris memusat di separuh bawah */
-  .po{--ar-po:.45;--tokoh-h:27%}
+  .po{--ar-po:.45;--tokoh-h:30%}
   .po .pt-panel.po-panel{width:94vw}
   .po-klip{clip-path:polygon(24% 0,76% 0,100% 100%,0 100%)}
-  .po-dinding{left:-14%;width:128%;top:2%}
-  .po-depan{top:calc(2% + 128% * 880 / 1344 * var(--ar-po) * .965)}
+  .po-dinding{left:-12%;width:124%;top:-3%}
+  .po-depan{top:calc(-3% + 124% * 892 / 1137 * var(--ar-po) * .9)}
   .po-slab,.po-awan{display:none}
   .po .po-kamera{transform:none!important}
   .po .taruh{left:var(--mx,var(--x));top:var(--my,var(--y));width:var(--mw,var(--w))}
