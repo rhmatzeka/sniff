@@ -212,25 +212,18 @@ function frameTangga(): void {
 }
 
 // ---------- bab portal ----------
-// Desktop: panel tinggi naik pelan dari 14% layar sampai dasarnya di 94% layar, kamera mendorong ke detektif.
+// Bingkai bergulir biasa; adegan bergeser pelan di dalamnya. Dengan dukungan scroll timeline CSS yang
+// menggerakkannya (PanelPortal.astro); di sini cadangan untuk browser lain, langsung tanpa lerp (sinkron gulir).
 const po = $<HTMLElement>(document, '.po');
-const PO = po && { geser: $<HTMLElement>(po, '.po-geser'), panel: $<HTMLElement>(po, '.po-panel'), kamera: $<HTMLElement>(po, '.po-kamera') };
-let pPortal = 0, naikPortal = 0;
+const poGulir = po ? $<HTMLElement>(po, '.po-gulir') : null;
 function framePortal(): void {
-  if (!po || !PO || innerWidth < 700) return;
+  if (!po || !poGulir || stl) return;
   const r = kotak(po);
   if (r.bottom < -innerHeight || r.top > innerHeight * 1.5) return;
-  // diperhalus per frame (tik roda mouse tidak membuat isi melompat)
-  const tp = klem(-r.top / Math.max(1, r.height - innerHeight)), tn = klem(1 - r.top / innerHeight, 0, 2);
-  pPortal += (tp - pPortal) * 0.14; naikPortal += (tn - naikPortal) * 0.14;
-  if (Math.abs(tp - pPortal) + Math.abs(tn - naikPortal) > 0.0005) lanjutPembuka = true; else { pPortal = tp; naikPortal = tn; }
-  const vh = innerHeight / 100, tinggiPanel = (PO.panel?.offsetHeight ?? 0) / vh;
-  const awal = Math.max(8, (100 - tinggiPanel) / 2 + 4), akhir = Math.min(awal - 6, 96 - tinggiPanel);
-  gaya(PO.geser, 'transform', `translateY(${((awal + (akhir - awal) * easeIO(seg(pPortal, 0.03, 0.97))) * vh).toFixed(1)}px)`);
-  // isi adegan turun relatif terhadap bingkai selama bingkai masuk (tepi atas naik menyingkap cakram), ukuran tetap
-  const H = PO.panel?.offsetHeight ?? 0;
-  const naik = easeIO(seg(naikPortal, 0.15, 1.5));
-  gaya(po, '--sy', `${(-0.24 * H * (1 - naik)).toFixed(1)}px`);
+  // tepi atas bingkai dari dasar (0) ke puncak layar (1)
+  const g = poGulir.parentElement!.parentElement!.parentElement!;   // .po-geser
+  const c = klem((innerHeight - g.getBoundingClientRect().top) / innerHeight);
+  gaya(poGulir, 'transform', `translateY(${(-18.9 + 25.7 * c).toFixed(2)}%)`);
 }
 
 // ---------- bab untuk musik ----------
