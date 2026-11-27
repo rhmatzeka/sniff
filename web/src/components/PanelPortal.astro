@@ -27,11 +27,11 @@ const aw = awan(1600, 700, 37, 0.6), aw2 = awan(1600, 700, 52, 0.66);
               <svg class="po-awan kanan" viewBox="0 0 1600 700" preserveAspectRatio="none" aria-hidden="true"><path d={aw2.badan} /></svg>
               <picture>
                 <source media="(max-width:700px)" srcset="/komik/portal-lantai3-kecil.webp" />
-                <img class="po-lantai" src="/komik/portal-lantai3.webp" width="1800" height="1000" alt="" loading="lazy" decoding="async" />
+                <img class="po-lantai muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/portal-lantai3.webp" width="1800" height="1000" alt="" loading="eager" fetchpriority="low" decoding="async" />
               </picture>
               <picture>
                 <source media="(max-width:700px)" srcset="/komik/portal-monolit3-kecil.webp" />
-                <img class="po-monolit" src="/komik/portal-monolit3.webp" width="1137" height="892" alt={alt} loading="lazy" decoding="async" />
+                <img class="po-monolit muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/portal-monolit3.webp" width="1137" height="892" alt={alt} loading="eager" fetchpriority="low" decoding="async" />
               </picture>
               <i class="po-denyut" aria-hidden="true"></i>
               <div class="po-tokoh" aria-hidden="true">
