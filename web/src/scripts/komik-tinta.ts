@@ -120,8 +120,15 @@ function framePembuka(): void {
   const sisi = (hp ? 3 : 6.5) * b, atas = (hp ? 9 : 10) * b, bawah = (hp ? 3 : 5) * b;
   // ditulis langsung ke dua elemen pemakainya (bukan variabel CSS di wadah: itu menghitung ulang style seluruh isi pembuka)
   gaya(P.isiPanel, 'clipPath', `inset(${atas.toFixed(2)}svh ${sisi.toFixed(2)}vw ${bawah.toFixed(2)}svh ${sisi.toFixed(2)}vw)`);
-  gaya(P.tepi, 'inset', `${atas.toFixed(2)}svh ${sisi.toFixed(2)}vw ${bawah.toFixed(2)}svh ${sisi.toFixed(2)}vw`);
-  gaya(P.tepi, '--tepi', b.toFixed(3));
+  // bingkai: kotak akhir tetap (CSS), dipetakan ke kotak saat ini dengan translate + scale (compositor, tanpa layout)
+  if (P.tepi) {
+    const lw = P.lekat.clientWidth, lh = P.lekat.clientHeight, vw = innerWidth / 100, sv = lh / 100;
+    const sF = hp ? 3 : 6.5, aF = hp ? 9 : 10, bF = hp ? 3 : 5;
+    const fw = lw - 2 * sF * vw, fh = lh - (aF + bF) * sv;
+    const cw = lw - 2 * sisi * vw, ch = lh - (atas + bawah) * sv;
+    gaya(P.tepi, 'transform', `translate(${((sisi - sF) * vw).toFixed(1)}px,${((atas - aF) * sv).toFixed(1)}px) scale(${(cw / fw).toFixed(4)},${(ch / fh).toFixed(4)})`);
+    gaya(P.tepi, 'opacity', b.toFixed(3));
+  }
   // 2) judul + form naik dan memudar
   const j = easeIO(seg(p, 0.05, 0.4));
   document.documentElement.classList.toggle('judul-tampak', j < 0.6);
@@ -265,7 +272,21 @@ const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(()
 }); } };
 
 // Animasi CSS (awan, angin, denyut, mata, dst.) dihentikan di bagian yang tidak terlihat: hemat GPU/CPU.
-const luar = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('luar-layar', !e.isIntersecting)), { rootMargin: '200px 0px' });
+// Bagian di luar layar: animasi CSS berbasis waktu di dalamnya dijeda (Web Animations API, hanya elemen yang memang
+// beranimasi). Animasi yang digerakkan gulir (scroll/view timeline) tidak disentuh. Kelas .luar-layar dipakai JS
+// (parallax) dan sengaja tidak punya aturan CSS: mengganti kelas tidak memicu hitung ulang gaya isi bagian.
+const jedaAnimasi = (bag: Element, jeda: boolean): void => {
+  for (const a of bag.getAnimations({ subtree: true })) {
+    if (a.timeline !== document.timeline || !(a instanceof CSSAnimation)) continue;
+    if (jeda) { if (a.playState === 'running') a.pause(); } else if (a.playState === 'paused') a.play();
+  }
+};
+const luar = new IntersectionObserver((es) => es.forEach((e) => {
+  const keluar = !e.isIntersecting;
+  if (e.target.classList.contains('luar-layar') === keluar) return;
+  e.target.classList.toggle('luar-layar', keluar);
+  jedaAnimasi(e.target, keluar);
+}), { rootMargin: '200px 0px' });
 document.querySelectorAll('.pmb, .pt').forEach((el) => luar.observe(el));
 // Roda mouse melompat ~100 px per tik; tanpa penghalus, adegan parallax (portal, pembuka) tersentak tiap tik.
 // Lenis hanya untuk roda/trackpad (layar sentuh tetap gulir bawaan). Pembuka tidak lagi memakai lerp sendiri.

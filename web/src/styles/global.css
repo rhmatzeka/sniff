@@ -339,10 +339,10 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 .pp-panel .bingkai-tinta{z-index:1}
 .bingkai-js .tg-bingkai{display:none}
 .bingkai-js .pmb-tepi{border:none;filter:none}
-.pmb-tepi .bingkai-tinta{opacity:var(--tepi,0)}
 
 /* bagian di luar layar: animasi CSS dijeda (komik-tinta.ts) */
-.luar-layar,.luar-layar *{animation-play-state:paused!important}
+/* bagian di luar layar: animasi CSS berbasis waktu dijeda lewat Web Animations API (komik-tinta.ts), bukan aturan
+   ".luar-layar *" yang memaksa hitung ulang gaya SELURUH isi bagian tiap kali bagian masuk/keluar layar */
 
 /* HP: tombol suara di pojok kanan bawah supaya tidak menimpa judul */
 @media (max-width:700px){
