@@ -2,11 +2,12 @@
 // Bab vonis (meniru koreografi santionispirits sesudah halaman empat panel):
 //  1. peralihan: dari kertas, tinta garis vertikal naik makin rapat sampai hitam pekat (kanvas WebGL sekali
 //     gambar, scripts/tinta-naik.ts)
-//  2. aula pilar merah-hitam = bingkai setinggi layar yang menempel lalu DIAM, dibingkai seperti referensi: pilar
-//     tinggi, altar + tiga lampu di sepertiga bawah, lantai di dasar (tanpa hanyut: menggeser gambar aula sebesar
-//     itu tiap frame gulir bikin patah-patah di GPU laptop)
-//  3. panel mata naik dari bawah lalu DIAM lama di tengah atas (sticky 19svh, di atas altar, lampu tetap
-//     terlihat), baru keluar ke atas; iris melirik + kelopak berkedip (lapisan CSS)
+//  2. aula pilar merah-hitam = bingkai setinggi layar yang menempel, dibingkai seperti referensi: pilar tinggi,
+//     altar + tiga lampu di sepertiga bawah, lantai di dasar. Selama menempel aula naik pelan (~1/6 kecepatan
+//     gulir, scroll timeline di compositor) seperti kamera referensi, jadi tiap gulir selalu ada yang bergerak.
+//     Aula TIDAK ikut parallax mouse (translate per frame + animasi gulir = patah-patah di GPU laptop).
+//  3. panel mata lewat dengan kecepatan gulir biasa (TANPA ditahan: jeda diam = gulir terasa macet), melintasi
+//     titik referensi (tengah atas, di atas altar) saat lampu Bahaya menyala; iris melirik + kelopak berkedip
 //  4. detektif tampak belakang diam di kiri bawah (kepala di tengah layar, terpotong dasar), kotak cerita
 //     terakhir lewat, lampu Bahaya menyala (:has, tanpa JS).
 // HP: sama seperti desktop (referensi di HP juga menempel), aula dipotong tegak di sekitar altar.
@@ -20,7 +21,7 @@ const id = `vn-${bab}`;
   <div class="vn-tinta" aria-hidden="true"><canvas class="tinta-naik"></canvas></div>
   <div class="vn-wadah">
     <div class="vn-aula">
-      <div class="vn-panggung" data-dalam="0.25">
+      <div class="vn-panggung">
         <picture>
           <img class="muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/vonis-aula.webp"
             width="1800" height="1571" alt={alt} loading="lazy" decoding="async" />
@@ -41,21 +42,22 @@ const id = `vn-${bab}`;
 </section>
 
 <style is:global>
-/* --A = tinggi gambar aula selebar layar (1800x1571). Wadah = 340svh: bingkai aula (100svh) menempel selama
-   240svh gulir; panel mata menempel di dalamnya, kotak cerita lewat dengan kecepatan gulir biasa. */
+/* --A = tinggi gambar aula selebar layar (1800x1571). Wadah = 230svh: bingkai aula (100svh) menempel selama
+   130svh gulir; panel mata dan kotak cerita lewat di atasnya dengan kecepatan gulir biasa (selalu ada yang
+   bergerak, tidak ada gulir yang terasa menunggu). */
 .vn{--A:calc(100vw * 1571 / 1800);height:auto!important;background:#141110;overflow-x:clip}
 .vn-tinta{position:relative;height:120svh;background:linear-gradient(#efede6 12%,#8c8a85 55%,#141110 90%)}
 /* kanvas seukuran layar menempel di bloknya (tinta-naik.ts menggeser medan sesuai posisinya) */
 .vn-tinta canvas{position:sticky;top:0;width:100%;height:min(100svh,100%);display:block;opacity:0}
 .vn-tinta canvas.siap{opacity:1}
-.vn-wadah{position:relative;height:340svh;overflow:clip}
+.vn-wadah{position:relative;height:230svh;overflow:clip;view-timeline-name:--vonis;view-timeline-axis:block}
 .vn-aula{position:sticky;top:0;height:100svh;overflow:hidden;background:#141110}
 /* tepi atas bingkai memudar ke hitam (menyambung dasar tinta di atasnya, puncak pilar gelap seperti referensi) */
 .vn-aula::after{content:'';position:absolute;left:0;right:0;top:0;height:24svh;z-index:2;pointer-events:none;
   background:linear-gradient(#141110 0%,rgba(20,17,16,.92) 22%,rgba(20,17,16,.55) 55%,rgba(20,17,16,0) 100%)}
 /* kotak gambar aula (sedikit lebih besar dari layar untuk parallax pointer); lampu di 76% tinggi layar.
    Puncak gambar hitam pekat, jadi kalau layar lebih tinggi dari gambar, celah di atas tidak terlihat. */
-.vn-panggung{position:absolute;left:-1.2vw;width:102.4vw;height:calc(var(--A) * 1.024);top:calc(76svh - var(--A) * .6518)}
+.vn-panggung{position:absolute;left:-1.2vw;width:102.4vw;height:calc(var(--A) * 1.024);top:calc(76svh - var(--A) * .6518);will-change:transform}
 .vn-panggung img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
 /* tiga lampu vonis di atas altar (koordinat gambar aula): Aman, Hati-hati, Bahaya */
 .vn-lampu{position:absolute;left:47.5%;width:4.4%;top:61.5%;height:4.3%;display:flex;justify-content:space-between;align-items:flex-end}
@@ -73,9 +75,9 @@ const id = `vn-${bab}`;
 .vn-tokoh{position:absolute;z-index:3;left:16vw;top:50svh;height:100svh;aspect-ratio:874/1980}
 .vn-tokoh img{width:100%;height:100%;display:block}
 /* inset mata hidup: wajah dengan bola mata kosong + lapisan bola mata (topeng alfa) berisi iris dan kelopak */
-/* jalur panel mata: panel naik bersama gulir, DIAM di 19svh dari atas selama 160svh gulir, lalu keluar ke atas */
-.vn-mata-jalur{height:calc(160svh + min(52vw,920px) * 430 / 1500);pointer-events:none}
-.vn-mata-lekat{position:sticky;top:19svh;width:min(52vw,920px);margin-inline:auto;pointer-events:auto}
+/* panel mata ikut gulir 1:1 (tanpa sticky, tanpa efek meluncur, tanpa ikut mouse) */
+.vn-mata-jalur{pointer-events:none}
+.vn-mata-lekat{position:relative;width:min(52vw,920px);margin-inline:auto;pointer-events:auto}
 .vn .inset-tinta.vn-mata{position:relative;width:100%}
 .vn .cerita.vn-c2{left:auto;right:-6%;top:calc(100% + 3svh);width:min(26vw,22rem)}
 .vn-mata{aspect-ratio:1500/430;box-shadow:6px 6px 0 rgba(0,0,0,.55)}
@@ -101,6 +103,11 @@ const id = `vn-${bab}`;
   0%,90%{transform:translateY(-104%);animation-timing-function:cubic-bezier(.5,0,.8,.4)}
   93%{transform:translateY(0);animation-timing-function:cubic-bezier(.2,.6,.5,1)}
   97%,100%{transform:translateY(-104%)}}
+/* aula naik pelan selama bingkai menempel (contain = wadah menutupi layar penuh = fase menempel) */
+@supports (animation-timeline: view()) {
+  .stl .vn-panggung{animation:vn-hanyut linear both;animation-timeline:--vonis;animation-range:contain 0% contain 100%}
+}
+@keyframes vn-hanyut{from{transform:translateY(4svh)}to{transform:translateY(-18svh)}}
 /* HP (seperti referensi di HP): sama-sama bingkai setinggi layar yang menempel, aula dipotong tegak di sekitar
    altar (gambar 370vw, tengahnya = altar), panel mata diam di atas altar, detektif besar dari kiri bawah */
 @media (max-width:700px){
@@ -109,11 +116,10 @@ const id = `vn-${bab}`;
   .vn-panggung{left:calc(50vw - 185vw);width:370vw;height:var(--A);top:calc(76svh - var(--A) * .6365)}
   .vn-aula::after{height:18svh}
   .vn-tokoh{left:-23vw;top:46svh;height:62svh}
-  .vn-mata-jalur{height:calc(160svh + 92vw * 430 / 1500)}
   .vn-mata-lekat{width:92vw}
   .vn .cerita.vn-c2{left:18vw;right:auto;width:74vw}
   .vn-lampu i{box-shadow:0 0 6px 1px var(--c)}
   .vn:has(.vn-c3.tampil) .vn-lampu .bahaya{box-shadow:0 0 8px 3px #ff6a4a,0 0 22px 8px rgba(255,70,40,.5);animation:none}
 }
-@media (prefers-reduced-motion:reduce){.vn-lampu .bahaya,.vn-iris,.vn-kelopak{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.vn-lampu .bahaya,.vn-iris,.vn-kelopak,.vn-panggung{animation:none!important}}
 </style>
