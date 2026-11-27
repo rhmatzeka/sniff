@@ -23,12 +23,15 @@ a:hover{color:var(--darah)}
 .lompat:focus{left:0}
 .bungkus{width:min(100% - 2rem,64rem);margin-inline:auto}
 /* kop */
-.kop{position:absolute;inset:0 0 auto 0;z-index:20;display:flex;justify-content:space-between;align-items:flex-start;padding:1rem clamp(.8rem,3vw,1.6rem);gap:.8rem;pointer-events:none}
+.kop{position:fixed;inset:0 0 auto 0;z-index:20;display:flex;justify-content:space-between;align-items:flex-start;padding:1rem clamp(.8rem,3vw,1.6rem);gap:.8rem;pointer-events:none}
 .kop>*{pointer-events:auto}
 .logo{font-family:var(--judul);font-size:1.5rem;color:var(--tinta);text-decoration:none;display:inline-flex;align-items:center;gap:.5rem;line-height:1;padding-top:.45rem}
 .logo svg{color:var(--merah)}
-.gelap .logo{color:var(--kertas)}
-.gelap .logo svg{color:var(--kertas)}
+.gelap .logo{color:var(--kertas);transition:color .3s}
+.gelap .logo svg{color:var(--kertas);transition:color .3s}
+/* kop menempel sepanjang halaman: sesudah layar judul gelap lewat, logo jadi tinta di atas kertas */
+.judul-lewat .gelap .logo{color:var(--tinta)}
+.judul-lewat .gelap .logo svg{color:var(--merah)}
 .menu{display:flex;background:var(--putih);border:var(--garis);box-shadow:4px 4px 0 var(--tinta)}
 .menu a{color:var(--tinta);text-decoration:none;font-weight:800;font-size:.8rem;letter-spacing:.06em;padding:.7rem .95rem;line-height:1}
 .menu a+a{border-left:2px solid var(--tinta)}

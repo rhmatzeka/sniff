@@ -99,26 +99,34 @@ function mulaiAwan(): [number, number] {
   geserAwan = [gP, Math.max(gP, (batas - atasAlami) / sk)];
   return geserAwan;
 }
+let pHalus = 0, lanjutPembuka = false;
+const easeIO = (t: number): number => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 function framePembuka(): void {
   if (!pmb || !P?.lekat) return;
   const r = kotak(pmb);
   if (r.bottom < 0 || r.top > innerHeight) return;
-  const p = klem(-r.top / Math.max(1, r.height - innerHeight));
+  // kemajuan gulir diperhalus (lerp per frame): roda mouse melompat ~100 px per tik, jadi tanpa ini bingkai
+  // mengecil patah-patah; bagian ini lengket sehingga ketinggalan sedikit tidak menggeser isi
+  const target = klem(-r.top / Math.max(1, r.height - innerHeight));
+  pHalus = reduce ? target : pHalus + (target - pHalus) * 0.14;
+  if (Math.abs(target - pHalus) < 0.0004) pHalus = target; else lanjutPembuka = true;
+  const p = pHalus;
   const hp = innerWidth < 700;
-  // 1) layar penuh menyusut jadi panel berbingkai di atas kertas
-  const b = ease(seg(p, 0.02, 0.22));
+  // 1) layar penuh menyusut jadi panel berbingkai di atas kertas (pelan: sepertiga awal bagian)
+  const b = easeIO(seg(p, 0.03, 0.44));
   const sisi = (hp ? 3 : 6.5) * b, atas = (hp ? 9 : 10) * b, bawah = (hp ? 3 : 5) * b;
   // ditulis langsung ke dua elemen pemakainya (bukan variabel CSS di wadah: itu menghitung ulang style seluruh isi pembuka)
   gaya(P.isiPanel, 'clipPath', `inset(${atas.toFixed(2)}svh ${sisi.toFixed(2)}vw ${bawah.toFixed(2)}svh ${sisi.toFixed(2)}vw)`);
   gaya(P.tepi, 'inset', `${atas.toFixed(2)}svh ${sisi.toFixed(2)}vw ${bawah.toFixed(2)}svh ${sisi.toFixed(2)}vw`);
   gaya(P.tepi, '--tepi', b.toFixed(3));
   // 2) judul + form naik dan memudar
-  const j = ease(seg(p, 0.03, 0.25));
+  const j = easeIO(seg(p, 0.05, 0.4));
   document.documentElement.classList.toggle('judul-tampak', j < 0.6);
+  document.documentElement.classList.toggle('judul-lewat', j >= 0.6);
   if (P.judul) { gaya(P.judul, 'transform', `translateY(${-38 * j}svh)`); gaya(P.judul, 'opacity', String(1 - j)); gaya(P.judul, 'visibility', j > 0.98 ? 'hidden' : 'visible'); }
   // 3) awan naik dari bawah memenuhi separuh panel; posisi awalnya di bawah tulisan + tombol judul
   // (tulisan krem tidak terbaca di atas awan krem), dihitung dari ukuran layar
-  const a = ease(seg(p, 0.04, 0.5));
+  const a = ease(seg(p, 0.08, 0.6));
   const [mP, mG] = mulaiAwan();
   if (awanGL) kirimGeserAwan((1 - a) * mP, (1 - a) * mG);
   else {
@@ -126,16 +134,16 @@ function framePembuka(): void {
     if (awanGunung) gaya(awanGunung, 'transform', `translateY(${((1 - a) * mG).toFixed(1)}px)`);
   }
   if (P.awanD) gaya(P.awanD, 'transform', `scale(${1 + a * 0.08})`);
-  if (P.tanah) gaya(P.tanah, 'opacity', String(ease(seg(p, 0.3, 0.5))));
+  if (P.tanah) gaya(P.tanah, 'opacity', String(ease(seg(p, 0.42, 0.62))));
   // 4) detektif muncul dari bawah panel, lalu kamera mendorong pelan
   // naik bersamaan dengan awan (seperti referensi: tudung tokoh sudah muncul selagi awan naik), tidak ada jeda kosong
-  const t = ease(seg(p, 0.14, 0.62));
+  const t = ease(seg(p, 0.26, 0.72));
   // mulai seluruhnya di bawah bingkai (topi tidak boleh mengintip di layar judul)
   if (P.tokoh) { gaya(P.tokoh, 'transform', `translateY(${(1 - t) * 125}%)`); gaya(P.tokoh, 'visibility', t > 0 ? 'visible' : 'hidden'); }
-  if (P.isi) gaya(P.isi, 'transform', `scale(${1 + 0.06 * ease(seg(p, 0.7, 1))})`);
+  if (P.isi) gaya(P.isi, 'transform', `scale(${1 + 0.06 * ease(seg(p, 0.76, 1))})`);
   // 5) panel kecil dan kotak cerita
   // keempat komponen masuk sendiri berurutan (jeda waktu di CSS) begitu detektif hampir sampai, tidak perlu digulir satu-satu
-  const kini = p >= 0.66;
+  const kini = p >= 0.76;
   picu(P.in1, kini, 'in1', 'whoosh');
   picu(P.c1, kini, 'c1');
   picu(P.in2, kini, 'in2', 'phone');
@@ -242,7 +250,11 @@ function framePointer(): void {
 }
 
 let antre = false;
-const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => { antre = false; framePembuka(); framePanel(); frameTangga(); framePortal(); frameBab(); }); } };
+const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => {
+  antre = false; lanjutPembuka = false;
+  framePembuka(); framePanel(); frameTangga(); framePortal(); frameBab();
+  if (lanjutPembuka) gulir();   // lerp pembuka belum sampai: frame berikutnya
+}); } };
 
 // Animasi CSS (awan, angin, denyut, mata, dst.) dihentikan di bagian yang tidak terlihat: hemat GPU/CPU.
 const luar = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('luar-layar', !e.isIntersecting)), { rootMargin: '200px 0px' });
