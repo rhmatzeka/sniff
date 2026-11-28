@@ -42,6 +42,7 @@ uniform float uBlok;    // tinggi blok (px CSS)
 uniform float uT;       // detik
 uniform float uHp;      // 1 = layar sempit (garis lebih rapat)
 uniform float uMulai;   // 0 = mulai dari kertas bersih; >0 = mulai di tengah peralihan (garis putih di atas hitam)
+uniform float uTembus;  // 1 = "kertas" bening: adegan di bawah kanvas terlihat di sela garis tinta
 out vec4 o;
 ${NOISE}
 void main(){
@@ -81,13 +82,14 @@ void main(){
   // medan 0 = kertas bersih mutlak (tanpa sisa antialias abu-abu di pusat garis)
   float a = smoothstep(-w, w, d) * step(1e-3, gelap);
   vec3 kertas = vec3(239.0, 237.0, 230.0) / 255.0, tinta = vec3(20.0, 17.0, 16.0) / 255.0;
-  o = vec4(mix(kertas, tinta, a), 1.0);
+  o = uTembus > 0.5 ? vec4(tinta * a, a) : vec4(mix(kertas, tinta, a), 1.0);   // tembus: alfa premultiplied
 }`;
 
 function siapkan(kv: HTMLCanvasElement): void {
   const blok = kv.parentElement;
   if (!blok) return;
-  const gl = kv.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false });
+  const tembus = kv.dataset['tembus'] !== undefined;
+  const gl = kv.getContext('webgl2', { antialias: false, alpha: tembus, premultipliedAlpha: true, depth: false, stencil: false });
   if (!gl) return;
   const sh = (t: number, s: string): WebGLShader => { const x = gl.createShader(t)!; gl.shaderSource(x, s); gl.compileShader(x); return x; };
   const program = (fs: string): WebGLProgram | null => {
@@ -138,6 +140,7 @@ function siapkan(kv: HTMLCanvasElement): void {
     gl.uniform2f(ug('uTex'), texW, texH); gl.uniform2f(ug('uUkuran'), w, h); gl.uniform1f(ug('uSkala'), w / lebar);
     gl.uniform1f(ug('uBlok'), tinggiBlok); gl.uniform1f(ug('uHp'), hp);
     gl.uniform1f(ug('uMulai'), Number(kv.dataset['mulai'] ?? 0));
+    gl.uniform1f(ug('uTembus'), tembus ? 1 : 0);
     kv.classList.add('siap');
   };
   const t0 = performance.now();
