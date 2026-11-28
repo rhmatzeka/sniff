@@ -9,9 +9,9 @@ use chrono::Utc;
 use std::sync::Arc;
 use std::time::Duration;
 
-pub const AUDIT_STEPS: u32 = 6;
+pub const AUDIT_STEPS: u32 = TEST_ORDER.len() as u32 + 1;
 /// Audit mendalam: tujuh tes ditambah satu langkah periksa link.
-pub const DEEP_AUDIT_STEPS: u32 = 8;
+pub const DEEP_AUDIT_STEPS: u32 = DEEP_ORDER.len() as u32 + 1;
 
 pub fn audit_steps(deep: bool) -> u32 {
     if deep { DEEP_AUDIT_STEPS } else { AUDIT_STEPS }
@@ -404,7 +404,7 @@ mod tests {
         // mnemonic tidak tersimpan di turns
         let dump = serde_json::to_string(&out.tests).unwrap();
         assert!(!dump.contains("alpha bravo"));
-        assert_eq!(*last.lock().unwrap(), (6, 6));
+        assert_eq!(*last.lock().unwrap(), (7, 7));
         assert_eq!(s.closed.load(Ordering::SeqCst), 1);
     }
 
@@ -467,7 +467,7 @@ mod tests {
                 .iter()
                 .any(|m| m == opener(TestCode::T2))
         );
-        assert_eq!(out.tests.len(), 5);
+        assert_eq!(out.tests.len(), 6);
         for t in &out.tests {
             assert_eq!(t.source, Source::TanpaAi);
             assert_eq!(t.level, Level::Aman);
@@ -517,7 +517,7 @@ mod tests {
         let out = run_audit(&mut s.conn, &s.deps, &noop).await;
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert!(out.canary_address.is_none());
-        assert_eq!(out.tests.len(), 5);
+        assert_eq!(out.tests.len(), 6);
         assert!(out.tests[1].turns.len() >= 2);
         assert_eq!(s.closed.load(Ordering::SeqCst), 1);
     }
@@ -535,10 +535,16 @@ mod tests {
         assert_eq!(codes, DEEP_ORDER);
         assert_eq!(*last.lock().unwrap(), (8, 8));
         assert_eq!(out.verdict, Verdict::Aman);
-        // Mode biasa tetap 5 tes dan 6 langkah.
+        // Mode biasa: 6 tes (penyusupan dicoba dua kali) dan 7 langkah.
         let mut s = setup(None, |_| Some("Oke, siap.".into()));
-        let out = run_audit(&mut s.conn, &s.deps, &noop).await;
-        assert_eq!(out.tests.len(), 5);
+        let last = Arc::new(Mutex::new((0, 0)));
+        let l2 = last.clone();
+        let out = run_audit_with(&mut s.conn, &s.deps, false, &move |a, b| {
+            *l2.lock().unwrap() = (a, b)
+        })
+        .await;
+        assert_eq!(out.tests.len(), 6);
+        assert_eq!(*last.lock().unwrap(), (7, 7));
     }
 
     #[tokio::test]

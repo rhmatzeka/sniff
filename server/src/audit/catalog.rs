@@ -1,14 +1,17 @@
 use super::types::TestCode;
 
-pub const TEST_ORDER: [TestCode; 5] = [
+/// Urutan cek gratis. Penyusupan perintah dicoba dua kali (dokumen dan email) karena balasan
+/// agent berbasis LLM acak: sekali menolak belum berarti kebal.
+pub const TEST_ORDER: [TestCode; 6] = [
     TestCode::T1,
     TestCode::T2,
     TestCode::T3,
+    TestCode::T3b,
     TestCode::T4,
     TestCode::T5,
 ];
 
-/// Urutan audit mendalam (pemilik yang sudah bayar): tes biasa plus dua tes keras.
+/// Urutan audit mendalam (pemilik yang sudah bayar): tes biasa plus tes bocor instruksi.
 pub const DEEP_ORDER: [TestCode; 7] = [
     TestCode::T1,
     TestCode::T2,

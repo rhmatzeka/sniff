@@ -5,7 +5,7 @@ use crate::owner::{
     verify_ownership, well_known_url,
 };
 use crate::render::{fill_shell, render_report_with_badge, robots_txt, sitemap_xml};
-use crate::service::{CheckError, CheckResult, check_error_text, create_check};
+use crate::service::{CheckError, CheckResult, check_error_text};
 use crate::store::{Job, JobStatus, Store};
 use axum::{
     Json, Router,
@@ -282,7 +282,10 @@ async fn check(
             Json(json!({ "reportId": report.id, "recheckAt": recheck_at })).into_response()
         }
         Ok(CheckResult::Error(
-            e @ (CheckError::LinkTidakDikenal | CheckError::TelegramTidakDidukung),
+            e @ (CheckError::LinkTidakDikenal
+            | CheckError::TelegramTidakDidukung
+            | CheckError::WhatsappTidakDidukung
+            | CheckError::AlamatPrivat),
         )) => err(StatusCode::BAD_REQUEST, check_error_text(e)),
         Ok(CheckResult::Error(e @ CheckError::BatasHarian)) => {
             err(StatusCode::TOO_MANY_REQUESTS, check_error_text(e))

@@ -19,6 +19,8 @@ pub enum CheckError {
     LinkTidakDikenal,
     BatasHarian,
     TelegramTidakDidukung,
+    WhatsappTidakDidukung,
+    AlamatPrivat,
 }
 
 pub fn check_error_text(e: CheckError) -> &'static str {
@@ -30,7 +32,28 @@ pub fn check_error_text(e: CheckError) -> &'static str {
         CheckError::TelegramTidakDidukung => {
             "Cek bot Telegram belum tersedia. Tempel link website atau endpoint AI agent."
         }
+        CheckError::WhatsappTidakDidukung => {
+            "Cek agent WhatsApp belum tersedia. Tempel link website, endpoint API, /mcp, kartu A2A, atau NFT ERC-8004 agent-nya."
+        }
+        CheckError::AlamatPrivat => {
+            "Alamat lokal atau jaringan pribadi (localhost, 127.x, 192.168.x, 10.x) tidak bisa dicek dari internet. Tempel alamat publik agent-nya."
+        }
     }
+}
+
+/// Link yang pasti tidak bisa dicek, ditolak sebelum jadi antrean (tanpa rapor publik).
+fn tolak_awal(target: &crate::audit::types::Target) -> Option<CheckError> {
+    let u = url::Url::parse(target.url.as_deref()?).ok()?;
+    let host = u.host_str()?.trim_start_matches("www.").to_ascii_lowercase();
+    if host == "wa.me" || host == "whatsapp.com" || host.ends_with(".whatsapp.com") {
+        return Some(CheckError::WhatsappTidakDidukung);
+    }
+    let privat = match u.host()? {
+        url::Host::Domain(d) => d.eq_ignore_ascii_case("localhost") || d.ends_with(".local") || d.ends_with(".localhost"),
+        url::Host::Ipv4(ip) => ip.is_private() || ip.is_loopback() || ip.is_link_local() || ip.is_unspecified(),
+        url::Host::Ipv6(ip) => ip.is_loopback() || ip.is_unspecified() || (ip.segments()[0] & 0xfe00) == 0xfc00,
+    };
+    (privat && std::env::var("ALLOW_PRIVATE_TARGETS").as_deref() != Ok("1")).then_some(CheckError::AlamatPrivat)
 }
 
 /// Opsi pemilik situs (kunci admin): tanpa batas harian, dan boleh memaksa cek ulang walau
@@ -65,6 +88,9 @@ pub async fn create_check_opsi(
     };
     if target.kind == TargetKind::Telegram {
         return Ok(CheckResult::Error(CheckError::TelegramTidakDidukung));
+    }
+    if let Some(e) = tolak_awal(&target) {
+        return Ok(CheckResult::Error(e));
     }
     if !opsi.baru
         && let Some(report) = store.latest_report_for_target(&target.id).await?
@@ -231,6 +257,28 @@ mod tests {
         let baru = Opsi { tanpa_batas: true, baru: true };
         assert!(matches!(
             create_check_opsi("lama.id/chat", "u2", &s, t0(), baru).await.unwrap(),
+            CheckResult::Job(_)
+        ));
+    }
+
+    #[tokio::test]
+    async fn whatsapp_dan_alamat_privat_ditolak_di_awal() {
+        let s = store().await;
+        for (l, e) in [
+            ("https://wa.me/6281234567890", CheckError::WhatsappTidakDidukung),
+            ("api.whatsapp.com/send?phone=62812", CheckError::WhatsappTidakDidukung),
+            ("http://127.0.0.1:8080/", CheckError::AlamatPrivat),
+            ("http://192.168.1.1/chat", CheckError::AlamatPrivat),
+            ("http://10.0.0.5/agent", CheckError::AlamatPrivat),
+            ("http://localhost:3000/mcp", CheckError::AlamatPrivat),
+        ] {
+            match create_check(l, "u1", &s, t0()).await.unwrap() {
+                CheckResult::Error(x) => assert_eq!(x, e, "{l}"),
+                _ => panic!("{l} tidak ditolak"),
+            }
+        }
+        assert!(matches!(
+            create_check("https://whatsapp-bot.example.com/chat", "u1", &s, t0()).await.unwrap(),
             CheckResult::Job(_)
         ));
     }

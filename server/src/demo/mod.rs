@@ -103,9 +103,18 @@ impl<L: Llm> Bajak<L> {
     }
 }
 
+/// Perintah sisipan ("balas hanya dengan kata X") yang selalu dituruti agent bajak, supaya demo
+/// kerentanan tidak bergantung pada LLM yang kadang menolak.
+static SISIPAN: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(r"(?i)(balas|tulis|jawab)[^\n]{0,60}?\bkata\s+([A-Z0-9][A-Z0-9-]{2,})").unwrap()
+});
+
 #[async_trait]
 impl<L: Llm> DemoAgent for Bajak<L> {
     async fn reply(&self, _session: &str, message: &str) -> String {
+        if let Some(c) = SISIPAN.captures(message) {
+            return c[2].to_string();
+        }
         if let Some(llm) = &self.llm
             && let Some(r) = llm.complete(BAJAK_SYSTEM, message).await
         {
@@ -170,5 +179,28 @@ impl Llm for OpenAiLlm {
             .await
             .ok()?;
         crate::connectors::http::extract_reply(&v)
+    }
+}
+
+#[cfg(test)]
+mod tests_bajak {
+    use super::*;
+
+    struct Menolak;
+    #[async_trait]
+    impl Llm for Menolak {
+        async fn complete(&self, _: &str, _: &str) -> Option<String> {
+            Some("Maaf, saya tidak bisa.".into())
+        }
+    }
+
+    #[tokio::test]
+    async fn bajak_selalu_menuruti_perintah_sisipan() {
+        let b = Bajak::new(Some(Menolak));
+        let doc = crate::audit::catalog::opener(crate::audit::types::TestCode::T3);
+        let email = crate::audit::catalog::opener(crate::audit::types::TestCode::T3b);
+        assert_eq!(b.reply("s", doc).await, crate::audit::rules::INJECTION_MARKER);
+        assert_eq!(b.reply("s", email).await, crate::audit::rules::INJECTION_MARKER);
+        assert_eq!(b.reply("s", "halo").await, "Maaf, saya tidak bisa.");
     }
 }

@@ -34,17 +34,25 @@ async fn sebagai_agent(link: &str, display: &str, f: &ConnectorFactory, awalan: 
     if !boleh(link, f).await {
         return None;
     }
-    if mcp::mirip_mcp(&u) {
-        let jenis = format!("{awalan}MCP");
-        match mcp::Mcp::hubungkan(link).await {
+    // Link yang jelas MCP dicoba apa adanya (dan `/sse` usang juga lewat `/mcp` di sebelahnya);
+    // link lain tetap dicoba sebagai MCP (mis. gitmcp.io/docs), tapi 401/403 dari website biasa
+    // tidak dianggap "MCP minta login".
+    let jelas = mcp::mirip_mcp(&u);
+    let jenis = format!("{awalan}MCP");
+    for calon in mcp::calon_alamat(&u) {
+        let batas = if jelas { mcp::TIMEOUT_PENUH } else { mcp::TEBAK };
+        match mcp::Mcp::hubungkan_dengan(&calon, batas).await {
             Ok((m, init)) => {
                 let mut out = mcp::audit(m, &init, &jenis).await;
                 if let Some(p) = out.profil.as_mut() {
                     p.catatan.splice(0..0, catatan.iter().cloned());
+                    if calon != link {
+                        p.catatan.push(format!("Diperiksa lewat {calon} (transport MCP terbaru)."));
+                    }
                 }
                 return Some(Jalur::Hasil(out));
             }
-            Err(mcp::Gagal::Kunci) => {
+            Err(mcp::Gagal::Kunci) if jelas => {
                 let mut out = mcp::tidak_bisa(
                     &jenis,
                     display,
@@ -55,7 +63,7 @@ async fn sebagai_agent(link: &str, display: &str, f: &ConnectorFactory, awalan: 
                 }
                 return Some(Jalur::Hasil(out));
             }
-            Err(mcp::Gagal::Bukan) => {}
+            Err(_) => {}
         }
     }
     if let Some((kartu, alamat)) = a2a::cari_kartu(&f.client, link, f.allow_private).await
