@@ -1,0 +1,239 @@
+---
+// Bagian akhir beranda (meniru koreografi santionispirits sesudah aula):
+//  1. tinta: garis putih menipis jadi hitam (kanvas tinta-naik.ts), lalu halaman MERAH masuk dengan tepi sobek
+//  2. manifesto merah: judul raksasa huruf ramping (Imbue) "Cek dulu / percaya nanti", hiasan, tiga keterangan,
+//     label tersebar + paragraf
+//  3. poster putih "berkas kasus" naik dengan KACA PEMBESAR di atas teksnya: lensanya benar-benar memperbesar
+//     tulisan di belakangnya (salinan teks diskalakan, scripts/akhir.ts), kaca hanyut saat digulir + ikut mouse
+//  4. vonis raksasa (Gloock) dengan CAP STEMPEL kayu di depannya: miring-tegak mengikuti gulir; label samping
+//     berganti vonis (Aman / Hati-hati / Bahaya), cap menekan dan jejak tintanya berganti warna
+//  5. halaman putih: hiasan, "Giliran bot yang kamu curigai" + kotak cek + pertanyaan
+// Footer hitam ada di Base.astro (versi beranda).
+import Kaca from './Kaca.astro';
+import { faq } from '../data/faq';
+
+// tepi sobek halaman merah (titik acak tetap: dua frekuensi, kasar + rincian)
+let benih = 19;
+const acak = (): number => { benih = (benih * 1664525 + 1013904223) >>> 0; return benih / 4294967296; };
+const titik: string[] = ['0% 100%'];
+let gel = 0;
+for (let i = 0; i <= 160; i++) {
+  if (i % 8 === 0) gel = 35 + acak() * 45;
+  titik.push(`${(i / 1.6).toFixed(2)}% ${Math.max(0, Math.min(100, gel + (acak() - 0.5) * 26)).toFixed(1)}%`);
+}
+titik.push('100% 100%');
+const sobek = `polygon(${titik.join(',')})`;
+
+const puisi = 'Bot minta 12 kata. Janji untung 10% sehari. Link mirip resmi. Perintah diselipkan. Dompet jebakan dikuras. Semua ketahuan di sini.';
+const vonis = [
+  { id: 'aman', kata: 'Aman', no: 'N.01', tinta: '#9fe0ab', ket: 'Tidak ditemukan tanda bahaya saat dicek. Tetap jangan bagikan 12 kata atau PIN ke siapa pun.' },
+  { id: 'hati', kata: 'Hati-hati', no: 'N.02', tinta: '#f2d877', ket: 'Ada hal yang perlu diwaspadai. Baca alasan dan kutipannya di rapor sebelum lanjut.' },
+  { id: 'bahaya', kata: 'Bahaya', no: 'N.03', tinta: '#fff0e4', ket: 'Agent meminta data rahasia, menurut perintah tersembunyi, atau menjanjikan untung pasti.' },
+];
+const hiasan = 'M2 14 C 14 14 22 6 32 8 C 40 10 38 20 31 18 C 25 16 29 6 40 6 C 54 6 62 14 78 14';
+const ikonKaca = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 256 256" fill="currentColor"><path d="M232.49,215.51,185,168a92.12,92.12,0,1,0-17,17l47.53,47.54a12,12,0,0,0,17-17ZM44,112a68,68,0,1,1,68,68A68.07,68.07,0,0,1,44,112Z"/></svg>';
+// isi poster dipakai dua kali: poster asli + salinan di dalam lensa (harus identik supaya perbesaran pas)
+const isiPoster = (
+  `<header class="ak-pkop"><span>Cek Agent</span><span>Berkas kasus</span><span>Vonis</span></header>` +
+  `<p class="ak-puisi">${puisi}</p>` +
+  `<footer class="ak-pkaki">${ikonKaca}<span>Tanda penipuan yang bisa ketahuan</span></footer>`
+);
+---
+<div class="ak-tinta" aria-hidden="true"><canvas class="tinta-naik" data-mulai="0.42" data-fps="30"></canvas></div>
+
+<section class="ak-merah" aria-labelledby="ak-h" style={`--sobek:${sobek}`}>
+  <div class="ak-manifes">
+    <h2 id="ak-h" class="ak-judul">
+      <span>Cek dulu</span>
+      <span class="ak-baris2"><svg class="ak-hias kiri" viewBox="0 0 80 22" aria-hidden="true"><path d={hiasan} /></svg>Percaya nanti<svg class="ak-hias kanan" viewBox="0 0 80 22" aria-hidden="true"><path d={hiasan} /></svg></span>
+    </h2>
+    <div class="ak-tiga">
+      <p>Cek Agent adalah detektif<br />untuk bot dan AI agent</p>
+      <p>Gratis,<br />tanpa login</p>
+      <p>Terinspirasi dari<br />komik detektif noir</p>
+    </div>
+    <div class="ak-sebar">
+      <p class="ak-lbl a">Cek</p>
+      <p class="ak-lbl b">Agent</p>
+      <p class="ak-par">Bot penipu makin pintar menyamar jadi asisten yang ramah. Cek Agent mengajaknya ngobrol seperti pengguna biasa, memberi umpan dompet jebakan, lalu menulis rapor lengkap dengan kutipan percakapan yang bisa kamu bagikan ke grup keluarga.</p>
+      <p class="ak-lbl c">Vonis</p>
+      <p class="ak-lbl d">Rapor</p>
+    </div>
+  </div>
+
+  <div class="ak-poster-wadah">
+    <p class="ak-samping kiri">Bot minta<br />12 kata</p>
+    <p class="ak-samping kanan">Vonis keluar<br />dalam 90 detik</p>
+    <article class="ak-poster" aria-label="Tanda penipuan yang bisa ketahuan">
+      <div class="ak-pdalam" set:html={isiPoster}></div>
+      <!-- kaca pembesar: lensa berisi salinan teks poster yang diperbesar (akhir.ts menggeser + memperbesar) -->
+      <div class="ak-kaca" aria-hidden="true">
+        <div class="ak-lensa"><div class="ak-lensa-isi"><div class="ak-pdalam" set:html={isiPoster}></div></div></div>
+        <img class="ak-kaca-gbr muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/cek-kaca2.webp" width="736" height="959" alt="" loading="lazy" decoding="async" />
+      </div>
+    </article>
+  </div>
+
+  <div class="ak-vonis" data-vonis="bahaya" aria-labelledby="ak-v">
+    <button class="ak-pilih kiri" type="button" data-ke="aman">Aman</button>
+    <h3 id="ak-v" class="ak-kata"><span class="ak-kata-a">Vonisnya</span><span class="ak-kata-b" aria-live="polite">Bahaya</span></h3>
+    <div class="ak-cap-wadah" data-dalam="1.2">
+      <picture>
+        <source media="(max-width:700px)" srcset="/komik/cek-cap2-kecil.webp" />
+        <img class="ak-cap muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/cek-cap2.webp" width="471" height="1004" alt="Cap stempel kayu untuk mengecap vonis rapor" loading="lazy" decoding="async" />
+      </picture>
+    </div>
+    <button class="ak-pilih kanan" type="button" data-ke="hati">Hati-hati</button>
+    <div class="ak-bawah">
+      <p class="ak-no"><span>Rapor</span><b class="ak-no-n">N.03</b></p>
+      <span class="ak-jejak" aria-hidden="true"><b class="ak-jejak-k">Bahaya</b></span>
+      <p class="ak-no"><span>5 tes</span><b>90 dtk</b></p>
+    </div>
+    <p class="ak-ket" aria-live="polite">{vonis[2]!.ket}</p>
+    <script type="application/json" class="ak-data" set:html={JSON.stringify(vonis)}></script>
+  </div>
+</section>
+
+<section class="ak-putih" aria-labelledby="h-akhir">
+  <svg class="ak-ornamen" viewBox="0 0 40 92" aria-hidden="true">
+    <circle cx="20" cy="22" r="13" /><circle cx="20" cy="22" r="8" />
+    <path d="M20 35 V 84 M20 50 C 10 46 8 56 15 58 M20 50 C 30 46 32 56 25 58 M20 66 C 12 63 11 71 17 72 M20 66 C 28 63 29 71 23 72 M14 84 H26 M20 4 C 16 0 12 4 15 7 M20 4 C 24 0 28 4 25 7" />
+  </svg>
+  <div class="ak-putih-baris">
+    <p class="ak-lbl-m">Cek Agent<br />gratis</p>
+    <h2 id="h-akhir">Giliran bot yang<br />kamu curigai</h2>
+    <p class="ak-lbl-m">Tanpa login<br />tanpa dana</p>
+  </div>
+  <div class="kotak-cek ak-kotak">
+    <form class="cek-form" action="/api/check" method="post">
+      <label class="sembunyi" for="link-2">Link yang mau dicek</label>
+      <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link chatbot atau endpoint agent" required />
+      <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
+    </form>
+    <p class="status" role="status" aria-live="polite"></p>
+    <ol class="langkah"></ol>
+  </div>
+  <div class="ak-faq">
+    <h2 class="ak-lbl-m">Pertanyaan yang sering muncul</h2>
+    {faq.map((f) => <details><summary>{f.q}</summary><p>{f.a}</p></details>)}
+  </div>
+</section>
+
+<style is:global>
+.ak-tinta,.ak-merah,.ak-putih{--ak-merah:#b11524;--ak-putih:#f4f4f2;--ak-hitam:#111}
+/* 1) tinta putih menipis jadi hitam (tinta-naik.ts), lalu sobekan merah naik di dasarnya */
+.ak-tinta{position:relative;height:80svh;background:linear-gradient(#6e6c68,#111 60%)}
+.ak-tinta canvas{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0}
+.ak-tinta canvas.siap{opacity:1}
+.ak-merah{position:relative;background:var(--ak-merah);color:var(--ak-hitam);padding:2svh 0 10svh;overflow-x:clip}
+.ak-merah::before{content:'';position:absolute;left:0;right:0;bottom:calc(100% - 1px);height:9svh;background:var(--ak-merah);clip-path:var(--sobek)}
+/* 2) manifesto */
+.ak-manifes{position:relative;padding:4svh 4vw 0;text-align:center}
+.ak-judul{font-family:'Imbue',var(--judul);font-weight:600;font-size:clamp(4.2rem,13.6vw,17rem);line-height:.84;letter-spacing:-.005em;text-transform:uppercase;margin:0 auto;color:var(--ak-hitam);text-wrap:initial}
+.ak-judul span{display:block}
+.ak-baris2{position:relative;display:inline-block!important}
+.ak-hias{position:absolute;top:44%;width:clamp(2.2rem,4.2vw,4.6rem);fill:none;stroke:#f4f4f2;stroke-width:2.2;stroke-linecap:round}
+.ak-hias.kiri{right:calc(100% + 1.2vw)}
+.ak-hias.kanan{left:calc(100% + 1.2vw);transform:scaleX(-1)}
+.ak-tiga{display:grid;grid-template-columns:repeat(3,1fr);gap:4vw;margin:11svh auto 0;max-width:72rem}
+.ak-tiga p,.ak-lbl,.ak-samping,.ak-pkop,.ak-pkaki,.ak-pilih,.ak-no,.ak-lbl-m{font-family:'Archivo Lebar',var(--badan);font-weight:800;text-transform:uppercase;letter-spacing:.01em;font-size:clamp(.6rem,.78vw,.78rem);line-height:1.25;margin:0}
+.ak-sebar{position:relative;display:grid;grid-template-columns:1fr 1fr minmax(16rem,28rem) 1fr 1fr;grid-template-rows:auto auto;align-items:center;gap:6svh 2vw;margin:7svh auto 0;max-width:96rem}
+.ak-lbl.a{grid-area:1/1}.ak-lbl.b{grid-area:2/2}.ak-lbl.c{grid-area:1/5}.ak-lbl.d{grid-area:2/4}
+.ak-par{grid-area:1/3/3/4;margin:0;font-size:clamp(.72rem,.82vw,.86rem);line-height:1.5;text-align:justify;color:#2a0408}
+/* 3) poster berkas kasus */
+.ak-poster-wadah{position:relative;width:min(40vw,700px);margin:22svh auto 0}
+.ak-poster{position:relative;background:var(--ak-putih);color:var(--ak-hitam);aspect-ratio:.78;box-shadow:0 30px 60px -30px rgba(0,0,0,.45)}
+/* isi poster: kop di atas, puisi di tengah, kaki di bawah (sama persis di salinan lensa) */
+.ak-pdalam{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(1.4rem,2.6vw,2.6rem) clamp(1.2rem,2.4vw,2.4rem) clamp(1.2rem,2vw,2rem)}
+.ak-pkop{display:flex;justify-content:space-between;color:var(--ak-merah)}
+.ak-puisi{font-family:'Imbue',var(--judul);font-weight:600;text-transform:uppercase;text-align:center;font-size:clamp(2.4rem,4.7vw,5rem);line-height:.88;margin:0;text-wrap:balance;color:var(--ak-hitam)}
+.ak-pkaki{display:flex;flex-direction:column;align-items:center;gap:.6rem;color:var(--ak-merah)}
+.ak-samping{position:absolute;top:58%;width:11rem;color:var(--ak-hitam)}
+.ak-samping.kiri{right:calc(100% + 9vw);text-align:right}
+.ak-samping.kanan{left:calc(100% + 9vw)}
+.ak-samping::after{content:'';position:absolute;top:50%;width:8vw;height:1px;background:#5c0710}
+.ak-samping.kiri::after{left:calc(100% + 1vw)}
+.ak-samping.kanan::after{right:calc(100% + 1vw)}
+.ak-samping::before{content:'';position:absolute;top:calc(50% - 3px);width:7px;height:7px;border-radius:50%;border:1px solid #5c0710}
+.ak-samping.kiri::before{left:calc(100% + 9vw - 3px)}
+.ak-samping.kanan::before{right:calc(100% + 9vw - 3px)}
+/* kaca pembesar: posisi + perbesaran ditulis akhir.ts (transform saja, tanpa layout) */
+.ak-kaca{position:absolute;left:0;top:0;width:clamp(12rem,22.8vw,27rem);z-index:3;pointer-events:none;will-change:transform}
+.ak-kaca-gbr{position:relative;display:block;width:100%;height:auto;z-index:2}
+.ak-lensa{position:absolute;left:10.06%;top:7.70%;width:61.14%;aspect-ratio:1;border-radius:50%;overflow:hidden;z-index:1;background:var(--ak-putih)}
+.ak-lensa::after{content:'';position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,0) 58%,rgba(120,140,140,.22) 92%,rgba(60,70,70,.35))}
+.ak-lensa-isi{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform;background:var(--ak-putih)}
+.ak-lensa-isi .ak-pdalam{background:var(--ak-putih)}
+/* 4) vonis + cap */
+.ak-vonis{position:relative;margin:26svh auto 0;text-align:center;color:var(--ak-putih);view-timeline-name:--cap;view-timeline-axis:block}
+.ak-kata{font-family:'Gloock',var(--judul);font-weight:400;text-transform:uppercase;line-height:.92;margin:0;font-size:clamp(4rem,12.5vw,15rem);letter-spacing:-.01em}
+.ak-kata span{display:block}
+.ak-kata-b{transition:opacity .25s,transform .45s cubic-bezier(.2,1.4,.4,1)}
+.ak-kata-b.ganti{opacity:0;transform:scale(1.18)}
+.ak-cap-wadah{position:absolute;left:50%;top:-12%;width:clamp(9.7rem,16.4vw,18.2rem);margin-left:calc(clamp(8rem,13.5vw,15rem) / -2);z-index:2;pointer-events:none}
+.ak-cap{display:block;width:100%;height:auto;transform-origin:50% 80%}
+.ak-pilih{position:absolute;top:44%;background:none;border:0;color:var(--ak-putih);cursor:pointer;padding:.6rem;max-width:8rem}
+.ak-pilih:hover,.ak-pilih:focus-visible{text-decoration:underline;text-underline-offset:.3em}
+.ak-pilih.kiri{left:5vw}.ak-pilih.kanan{right:5vw}
+/* baris bawah: label di kiri/kanan alas cap, jejak cap di bawahnya */
+.ak-bawah{position:relative;z-index:3;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1.2rem clamp(8rem,13vw,15rem);width:max-content;margin:6svh auto 0;color:var(--ak-hitam)}
+.ak-bawah .ak-no:first-child{grid-column:1;text-align:right}
+.ak-bawah .ak-no:last-of-type{grid-column:3;grid-row:1;text-align:left}
+.ak-bawah .ak-jejak{grid-area:2/1/3/4;justify-self:center}
+.ak-no{display:grid;text-align:center}
+.ak-jejak{display:inline-grid;place-items:center;padding:.5rem .9rem;border:3px double var(--tinta-v,#fff0e4);color:var(--tinta-v,#fff0e4);transform:rotate(-8deg);font-family:'Gloock',var(--judul);font-size:1.25rem;letter-spacing:.08em;text-transform:uppercase;filter:url(#goyang-k)}
+.ak-jejak.cap{animation:ak-jejak .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes ak-jejak{from{transform:rotate(-8deg) scale(1.6);opacity:0}to{transform:rotate(-8deg) scale(1);opacity:1}}
+.ak-ket{max-width:30rem;margin:2.2rem auto 0;font-size:.92rem;line-height:1.55;color:#ffe9ea}
+@supports (animation-timeline: view()) {
+  .stl .ak-cap{animation:ak-cap linear both;animation-timeline:--cap;animation-range:cover 5% cover 95%}
+}
+@keyframes ak-cap{0%{transform:translateY(38%) rotate(-17deg)}45%{transform:translateY(0) rotate(4deg)}100%{transform:translateY(-14%) rotate(-7deg)}}
+/* 5) halaman putih */
+.ak-putih{position:relative;background:var(--ak-putih);color:var(--ak-hitam);padding:14svh 4vw 12svh;text-align:center}
+.ak-ornamen{width:1.6rem;height:auto;fill:none;stroke:var(--ak-merah);stroke-width:1.6;stroke-linecap:round;display:block;margin:0 auto 7svh}
+.ak-putih-baris{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:4vw;max-width:72rem;margin:0 auto}
+.ak-putih-baris h2{font-family:'Imbue',var(--judul);font-weight:600;text-transform:uppercase;font-size:clamp(2.6rem,5.4vw,5.6rem);line-height:.86;margin:0;text-wrap:initial}
+.ak-lbl-m{color:var(--ak-merah)}
+.ak-putih-baris .ak-lbl-m:first-child{text-align:right}
+.ak-putih-baris .ak-lbl-m:last-child{text-align:left}
+.ak-kotak{margin-top:6svh}
+.ak-kotak .cek-form input{border:0;border-bottom:2px solid var(--ak-hitam);background:transparent}
+.ak-kotak .tombol{background:var(--ak-merah);box-shadow:none;border:2px solid var(--ak-hitam)}
+.ak-kotak .status.galat{color:var(--ak-merah)}
+.ak-faq{max-width:46rem;margin:12svh auto 0;text-align:left}
+.ak-faq h2{text-align:center;margin-bottom:2rem}
+.ak-faq details{border-top:1px solid #1112;padding:0}
+.ak-faq details:last-child{border-bottom:1px solid #1112}
+.ak-faq summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:1rem;align-items:center;padding:1.1rem 0;font-family:'Imbue',var(--judul);font-weight:600;font-size:clamp(1.2rem,1.7vw,1.6rem);line-height:1.05;text-transform:uppercase}
+.ak-faq summary::-webkit-details-marker{display:none}
+.ak-faq summary::after{content:'+';font-family:'Archivo Lebar',var(--badan);font-weight:800;color:var(--ak-merah);transition:transform .2s}
+.ak-faq details[open] summary::after{transform:rotate(45deg)}
+.ak-faq details p{margin:0 0 1.2rem;font-size:.95rem;line-height:1.6;color:#333}
+@media (max-width:700px){
+  .ak-tinta{height:60svh}
+  .ak-merah::before{height:5svh}
+  .ak-judul{font-size:20vw}
+  .ak-hias{display:none}
+  .ak-tiga{grid-template-columns:1fr;gap:1.4rem;margin-top:7svh}
+  .ak-tiga p,.ak-lbl,.ak-samping,.ak-pkop,.ak-pkaki,.ak-pilih,.ak-no,.ak-lbl-m{font-size:.62rem}
+  .ak-sebar{grid-template-columns:1fr 1fr;gap:1.2rem 4vw}
+  .ak-par{grid-area:2/1/3/3}
+  .ak-lbl.a{grid-area:1/1;text-align:left}.ak-lbl.c{grid-area:1/2;text-align:right}.ak-lbl.b,.ak-lbl.d{display:none}
+  .ak-poster-wadah{width:88vw;margin-top:14svh}
+  .ak-puisi{font-size:10.4vw}
+  .ak-samping{position:static;width:auto;display:none}
+  .ak-kaca{width:44vw}
+  .ak-vonis{margin-top:18svh}
+  .ak-kata{font-size:17vw}
+  .ak-cap-wadah{width:36.4vw;margin-left:-15vw;top:-4%}
+  .ak-pilih{top:auto;bottom:-3.4rem}
+  .ak-pilih.kiri{left:3vw}.ak-pilih.kanan{right:3vw}
+  .ak-bawah{margin-top:5svh;gap:1rem 34vw}
+  .ak-ket{margin-top:4.6rem;padding:0 6vw}
+  .ak-putih-baris{grid-template-columns:1fr;gap:1.2rem}
+  .ak-putih-baris .ak-lbl-m{text-align:center!important}
+  .ak-putih-baris h2{font-size:12vw;order:-1}
+}
+@media (prefers-reduced-motion:reduce){.ak-cap{animation:none!important}.ak-kata-b,.ak-jejak{transition:none;animation:none!important}}
+</style>

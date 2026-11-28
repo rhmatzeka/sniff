@@ -82,10 +82,21 @@ const icon =
     <main id="isi" class={gelap ? '' : 'bungkus'}>
       {bare ? <Fragment set:html={'<!--cek:report-->'} /> : <slot />}
     </main>
-    <footer class="kaki">
-      <p class="narasi-k"><span><em>Cek Agent</em>: cek bot dan AI agent sebelum kamu percaya. Hasil cek berlaku untuk saat pengecekan dan bukan jaminan. <a href="/daftar">Audit mendalam</a></span></p>
-      {gelap && <p class="kredit">Musik: <a href="https://www.silvermansound.com" rel="noopener" target="_blank">Shane Ivers – silvermansound.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>)</p>}
-    </footer>
+    {gelap ? (
+      <footer class="kaki-hitam">
+        <a class="kh-logo" href="/" aria-label="Cek Agent, beranda"><span class="kh-lambang"><Kaca size={44} /></span><span>Cek Agent</span></a>
+        <div class="kh-kanan">
+          <p class="kh-judul">Audit mendalam</p>
+          <p><a href="/daftar">Pemilik agent? Daftarkan audit mendalam</a></p>
+          <p class="kh-ket">Hasil cek berlaku untuk saat pengecekan dan bukan jaminan.</p>
+          <p class="kh-ket">Musik: <a href="https://www.silvermansound.com" rel="noopener" target="_blank">Shane Ivers – silvermansound.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>)</p>
+        </div>
+      </footer>
+    ) : (
+      <footer class="kaki">
+        <p class="narasi-k"><span><em>Cek Agent</em>: cek bot dan AI agent sebelum kamu percaya. Hasil cek berlaku untuk saat pengecekan dan bukan jaminan. <a href="/daftar">Audit mendalam</a></span></p>
+      </footer>
+    )}
     <script>import "../scripts/cek.ts";</script>
   </body>
 </html>

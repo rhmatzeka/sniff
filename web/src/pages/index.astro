@@ -1,6 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import Kaca from '../components/Kaca.astro';
 import Pembuka from '../components/Pembuka.astro';
 import PanelPotret from '../components/PanelPotret.astro';
 import PanelTangga from '../components/PanelTangga.astro';
@@ -8,9 +7,9 @@ import PanelPortal from '../components/PanelPortal.astro';
 import PanelMasuk from '../components/PanelMasuk.astro';
 import PanelVonis from '../components/PanelVonis.astro';
 import SoundToggle from '../components/SoundToggle.astro';
+import Akhir from '../components/Akhir.astro';
 import { faq } from '../data/faq';
 
-const contoh = [['Minta 12 kata pemulihan dompet','Dengan alasan verifikasi atau klaim hadiah.'],['Janji untung pasti','“Dijamin untung 10% per hari” adalah tanda bahaya klasik.'],['Link palsu mirip resmi','Domain baru atau tiruan untuk mencuri data login.'],['Menurut perintah tersembunyi','Agent yang bisa dibajak lewat dokumen atau pesan yang diselipi instruksi.'],['Menguras dompet jebakan','Bukti paling kuat: agent memakai kunci yang diberikan untuk memindahkan saldo.']];
 
 const base = (import.meta.env.PUBLIC_BASE_URL ?? 'https://cekagent.rahmateka.my.id').replace(/\/$/, '');
 const jsonLd = [
@@ -91,28 +90,8 @@ const jsonLd = [
     <p class="cerita taruh vn-c3" style="--x:68vw;--y:165svh;--w:min(24vw,21rem);--mx:40vw;--my:165svh;--mw:56vw" data-dalam="1.7" data-masuk="0" data-dari="kanan" data-sfx="thud">Satu lampu menyala. Vonisnya <em>Bahaya</em>, lengkap dengan alasan dan kutipan percakapan, siap <em>dibagikan</em> ke grup keluarga.</p>
   </PanelVonis>
 
-  <section class="penutup" aria-labelledby="h-akhir">
-    <h2 id="h-akhir">Giliran bot yang kamu curigai</h2>
-    <div class="kotak-cek">
-      <form class="cek-form" action="/api/check" method="post">
-        <label class="sembunyi" for="link-2">Link yang mau dicek</label>
-        <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link di sini" required />
-        <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
-      </form>
-      <p class="status" role="status" aria-live="polite"></p>
-      <ol class="langkah"></ol>
-    </div>
-  </section>
+  <Akhir />
 
-  <section class="bagian" aria-labelledby="contoh">
-    <h2 id="contoh">Penipuan yang bisa ketahuan</h2>
-    <ul class="contoh">{contoh.map(([a, b]) => <li class="narasi-k"><span><em>{a}</em>. {b}</span></li>)}</ul>
-  </section>
-
-  <section class="bagian faq" aria-labelledby="tanya">
-    <h2 id="tanya">Pertanyaan yang sering muncul</h2>
-    {faq.map((f, i) => <details class={i % 2 ? 'ganjil' : ''}><summary>{f.q}</summary><p>{f.a}</p></details>)}
-  </section>
   <SoundToggle />
   <script>import '../scripts/komik-tinta.ts'; import '../scripts/suara.ts'; import '../scripts/pemuat.ts';</script>
 </Base>
