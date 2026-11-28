@@ -456,13 +456,21 @@ async fn serve() -> anyhow::Result<()> {
         None => (None, None),
     };
     let mut owner = cek_agent::owner::OwnerCfg::new(
-        env_opt("MIDTRANS_SERVER_KEY"),
+        env_opt("PAYMENKU_API_KEY"),
+        env_opt("PAYMENKU_WEBHOOK_SECRET"),
         cek_agent::owner::parse_price(env_opt("AUDIT_PRICE_IDR").as_deref()),
     );
     owner.allow_private = allow_private;
     owner.tg_about = tg_about;
-    if owner.server_key.is_none() {
-        tracing::warn!("MIDTRANS_SERVER_KEY belum diisi: pembayaran audit mendalam belum aktif");
+    if let Some(u) = env_opt("PUBLIC_BASE_URL") {
+        owner.return_url = format!("{}/daftar?bayar=selesai", u.trim_end_matches('/'));
+    }
+    if !owner.bayar_aktif() {
+        tracing::warn!(
+            "PAYMENKU_API_KEY / PAYMENKU_WEBHOOK_SECRET belum diisi: pembayaran audit mendalam belum aktif"
+        );
+    } else if owner.sandbox() {
+        tracing::info!("pembayaran Paymenku mode SANDBOX (kunci sk_test_)");
     }
     let deps = Arc::new(WorkerDeps {
         store,

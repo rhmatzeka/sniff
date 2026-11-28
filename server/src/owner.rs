@@ -1,12 +1,16 @@
-//! Alur pemilik: bukti kepemilikan, pembayaran QRIS (Midtrans Snap sandbox) dan notifikasinya.
+//! Alur pemilik: bukti kepemilikan, pembayaran QRIS lewat Paymenku (paymenku.com) dan webhook-nya.
 
 use crate::audit::types::{Target, TargetKind};
 use futures::future::BoxFuture;
 use serde_json::json;
-use sha2::{Digest, Sha512};
+use hmac::{Hmac, Mac};
+use sha2::Sha256;
 use std::sync::Arc;
 
-pub const MIDTRANS_SANDBOX_URL: &str = "https://app.sandbox.midtrans.com/snap/v1/transactions";
+/// API Paymenku. Sandbox atau produksi ditentukan awalan kunci (`sk_test_` / `sk_live_`).
+pub const PAYMENKU_URL: &str = "https://paymenku.com/api/v1";
+/// Webhook lebih tua dari ini ditolak (mencegah kiriman ulang oleh pihak lain).
+const WEBHOOK_MAKS_UMUR_DTK: i64 = 600;
 pub const DEFAULT_PRICE_IDR: u64 = 149_000;
 const WELL_KNOWN: &str = "/.well-known/cek-agent.txt";
 const MAX_BODY: usize = 64 * 1024;
@@ -19,11 +23,16 @@ pub type TgAbout = Arc<dyn Fn(&str) -> BoxFuture<'static, anyhow::Result<String>
 /// Pengaturan alur pemilik di server.
 #[derive(Clone)]
 pub struct OwnerCfg {
-    /// None = pembayaran belum aktif (claim dan verifikasi tetap jalan).
+    /// Kunci API Paymenku (`sk_test_…` / `sk_live_…`). None = pembayaran belum aktif (claim dan
+    /// verifikasi tetap jalan).
     pub server_key: Option<String>,
+    /// Rahasia penanda tangan webhook Paymenku. Tanpa ini pembayaran juga belum aktif.
+    pub webhook_secret: Option<String>,
     pub price_idr: u64,
-    /// Alamat penuh endpoint Snap (sandbox bawaan; uji memakai server palsu).
-    pub midtrans_url: String,
+    /// Alamat dasar API Paymenku (uji memakai server palsu).
+    pub paymenku_url: String,
+    /// Halaman tujuan setelah bayar.
+    pub return_url: String,
     pub client: reqwest::Client,
     /// Izinkan target di jaringan privat (`ALLOW_PRIVATE_TARGETS=1`, hanya uji lokal).
     pub allow_private: bool,
@@ -34,11 +43,23 @@ pub struct OwnerCfg {
 }
 
 impl OwnerCfg {
-    pub fn new(server_key: Option<String>, price_idr: u64) -> Self {
+    /// Pembayaran aktif kalau kunci API dan rahasia webhook sama-sama ada.
+    pub fn bayar_aktif(&self) -> bool {
+        self.server_key.is_some() && self.webhook_secret.is_some()
+    }
+
+    /// Kunci sandbox (`sk_test_`): webhook harus `is_sandbox: true`, dan sebaliknya.
+    pub fn sandbox(&self) -> bool {
+        self.server_key.as_deref().is_some_and(|k| k.starts_with("sk_test_"))
+    }
+
+    pub fn new(server_key: Option<String>, webhook_secret: Option<String>, price_idr: u64) -> Self {
         Self {
             server_key,
+            webhook_secret,
             price_idr,
-            midtrans_url: MIDTRANS_SANDBOX_URL.into(),
+            paymenku_url: PAYMENKU_URL.into(),
+            return_url: "https://cekagent.rahmateka.my.id/daftar?bayar=selesai".into(),
             client: crate::connectors::select::default_client(),
             allow_private: false,
             tg_about: None,
@@ -132,68 +153,85 @@ pub async fn verify_ownership(
     }
 }
 
-/// Buat transaksi Snap (QRIS saja) dan kembalikan `redirect_url`.
-pub async fn create_qris_transaction(
-    order_id: &str,
-    amount_idr: u64,
-    server_key: &str,
-) -> anyhow::Result<String> {
-    create_qris_transaction_at(
-        &reqwest::Client::new(),
-        MIDTRANS_SANDBOX_URL,
-        order_id,
-        amount_idr,
-        server_key,
-    )
-    .await
+/// Data pembeli yang wajib dikirim ke Paymenku.
+pub struct Pembeli<'a> {
+    pub nama: &'a str,
+    pub email: &'a str,
 }
 
+/// Buat transaksi QRIS di Paymenku dan kembalikan `pay_url` (halaman bayar berisi QR).
 pub async fn create_qris_transaction_at(
     client: &reqwest::Client,
-    url: &str,
+    base_url: &str,
     order_id: &str,
     amount_idr: u64,
-    server_key: &str,
+    api_key: &str,
+    pembeli: &Pembeli<'_>,
+    return_url: &str,
 ) -> anyhow::Result<String> {
     let resp = client
-        .post(url)
-        .basic_auth(server_key, Some(""))
+        .post(format!("{}/transaction/create", base_url.trim_end_matches('/')))
+        .bearer_auth(api_key)
+        .header("accept", "application/json")
         .timeout(std::time::Duration::from_secs(20))
         .json(&json!({
-            "transaction_details": {"order_id": order_id, "gross_amount": amount_idr},
-            "enabled_payments": ["other_qris"],
+            "channel_code": "qris",
+            "amount": amount_idr,
+            "reference_id": order_id,
+            "customer_name": pembeli.nama,
+            "customer_email": pembeli.email,
+            "return_url": return_url,
+            "order_items": [{"name": "Audit mendalam Cek Agent", "quantity": 1}],
         }))
         .send()
         .await?;
     let status = resp.status();
     let body: serde_json::Value = resp.json().await.unwrap_or_default();
-    if !status.is_success() {
-        anyhow::bail!("Midtrans menolak transaksi ({status})");
+    if !status.is_success() || body.get("status").and_then(|v| v.as_str()) != Some("success") {
+        // Pesan Paymenku boleh dicatat (tidak memuat kunci); jangan dikirim ke pengguna.
+        let pesan = body.get("message").and_then(|v| v.as_str()).unwrap_or("");
+        anyhow::bail!("Paymenku menolak transaksi ({status}): {pesan}");
     }
-    body.get("redirect_url")
+    body.pointer("/data/pay_url")
         .and_then(|v| v.as_str())
         .map(str::to_string)
-        .ok_or_else(|| anyhow::anyhow!("Midtrans tidak mengirim redirect_url"))
+        .ok_or_else(|| anyhow::anyhow!("Paymenku tidak mengirim pay_url"))
 }
 
-/// sha512 hex dari `order_id + status_code + gross_amount + server_key`.
-pub fn verify_midtrans_signature(
-    order_id: &str,
-    status_code: &str,
-    gross_amount: &str,
-    server_key: &str,
+/// Tanda tangan webhook Paymenku: hex HMAC-SHA256 dari `timestamp + "." + isi mentah`, dengan
+/// rahasia webhook. Timestamp (detik Unix) yang terlalu jauh dari `sekarang` ditolak.
+pub fn verify_paymenku_signature(
+    secret: &str,
+    timestamp: &str,
+    raw_body: &[u8],
     signature: &str,
+    sekarang: i64,
 ) -> bool {
-    let expect = hex::encode(Sha512::digest(format!(
-        "{order_id}{status_code}{gross_amount}{server_key}"
-    )));
-    let got = signature.trim().to_ascii_lowercase();
-    expect.len() == got.len()
-        && expect
-            .bytes()
-            .zip(got.bytes())
-            .fold(0u8, |acc, (a, b)| acc | (a ^ b))
-            == 0
+    if let Ok(t) = timestamp.trim().parse::<i64>() {
+        // Milidetik juga diterima.
+        let t = if t > 100_000_000_000 { t / 1000 } else { t };
+        if (sekarang - t).abs() > WEBHOOK_MAKS_UMUR_DTK {
+            return false;
+        }
+    } else if timestamp.trim().is_empty() {
+        return false;
+    }
+    let Ok(got) = hex::decode(signature.trim()) else {
+        return false;
+    };
+    let Ok(mut mac) = Hmac::<Sha256>::new_from_slice(secret.as_bytes()) else {
+        return false;
+    };
+    mac.update(timestamp.trim().as_bytes());
+    mac.update(b".");
+    mac.update(raw_body);
+    mac.verify_slice(&got).is_ok()
+}
+
+/// Rupiah dari string desimal Paymenku ("149000.00"); None kalau bukan bilangan bulat rupiah.
+pub fn rupiah(s: &str) -> Option<u64> {
+    let a: f64 = s.trim().parse().ok()?;
+    (a >= 0.0 && (a - a.round()).abs() < 0.005).then(|| a.round() as u64)
 }
 
 #[cfg(test)]
@@ -270,80 +308,82 @@ mod tests {
         assert!(!verify_ownership(&t, CODE, &client(), None).await);
     }
 
+    pub fn tanda_tangan(secret: &str, ts: &str, body: &str) -> String {
+        let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes()).unwrap();
+        mac.update(format!("{ts}.{body}").as_bytes());
+        hex::encode(mac.finalize().into_bytes())
+    }
+
     #[test]
-    fn signature_is_sha512_of_concat() {
-        let sig = hex::encode(Sha512::digest("ord-1200149000.00kunci"));
-        assert!(verify_midtrans_signature(
-            "ord-1",
-            "200",
-            "149000.00",
-            "kunci",
-            &sig
-        ));
-        assert!(!verify_midtrans_signature(
-            "ord-1",
-            "200",
-            "149000.00",
-            "salah",
-            &sig
-        ));
-        assert!(!verify_midtrans_signature(
-            "ord-2",
-            "200",
-            "149000.00",
-            "kunci",
-            &sig
-        ));
-        assert!(!verify_midtrans_signature(
-            "ord-1",
-            "200",
-            "149000.00",
-            "kunci",
-            ""
-        ));
+    fn signature_is_hmac_sha256_of_timestamp_dot_body() {
+        let body = r#"{"event":"payment.status_updated","status":"paid"}"#;
+        let now = 1_800_000_000;
+        let ts = now.to_string();
+        let sig = tanda_tangan("rahasia", &ts, body);
+        assert!(verify_paymenku_signature("rahasia", &ts, body.as_bytes(), &sig, now));
+        assert!(!verify_paymenku_signature("salah", &ts, body.as_bytes(), &sig, now));
+        assert!(!verify_paymenku_signature("rahasia", &ts, b"{}", &sig, now));
+        assert!(!verify_paymenku_signature("rahasia", &ts, body.as_bytes(), "", now));
+        assert!(!verify_paymenku_signature("rahasia", "", body.as_bytes(), &sig, now));
+        // terlalu tua
+        assert!(!verify_paymenku_signature("rahasia", &ts, body.as_bytes(), &sig, now + 3600));
+        // milidetik
+        let ms = (now * 1000).to_string();
+        let sig_ms = tanda_tangan("rahasia", &ms, body);
+        assert!(verify_paymenku_signature("rahasia", &ms, body.as_bytes(), &sig_ms, now));
     }
 
     #[tokio::test]
-    async fn qris_transaction_posts_snap_request() {
+    async fn qris_transaction_posts_paymenku_request() {
         let s = MockServer::start().await;
-        // base64("SB-kunci:")
         Mock::given(method("POST"))
-            .and(path("/snap/v1/transactions"))
-            .and(header("authorization", "Basic U0Ita3VuY2k6"))
+            .and(path("/api/v1/transaction/create"))
+            .and(header("authorization", "Bearer sk_test_kunci"))
             .and(body_partial_json(json!({
-                "transaction_details": {"order_id": "ord-1", "gross_amount": 149000},
-                "enabled_payments": ["other_qris"],
+                "channel_code": "qris", "amount": 149000, "reference_id": "ord-1",
+                "customer_name": "Pemilik agent", "customer_email": "a@b.id",
+                "return_url": "https://x/daftar",
             })))
-            .respond_with(ResponseTemplate::new(201).set_body_json(json!({
-                "token": "tok", "redirect_url": "https://app.sandbox.midtrans.com/snap/v4/redirection/tok"
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "status": "success",
+                "data": {"trx_id": "SBOX1", "reference_id": "ord-1", "amount": "149000.00", "status": "pending",
+                    "pay_url": "https://paymenku.com/pay/SBOX1"}
             })))
             .expect(1)
             .mount(&s)
             .await;
         let url = create_qris_transaction_at(
             &client(),
-            &format!("{}/snap/v1/transactions", s.uri()),
+            &format!("{}/api/v1", s.uri()),
             "ord-1",
             149_000,
-            "SB-kunci",
+            "sk_test_kunci",
+            &Pembeli { nama: "Pemilik agent", email: "a@b.id" },
+            "https://x/daftar",
         )
         .await
         .unwrap();
-        assert_eq!(
-            url,
-            "https://app.sandbox.midtrans.com/snap/v4/redirection/tok"
-        );
+        assert_eq!(url, "https://paymenku.com/pay/SBOX1");
     }
 
     #[tokio::test]
     async fn qris_transaction_error_is_err() {
         let s = MockServer::start().await;
         Mock::given(method("POST"))
-            .respond_with(ResponseTemplate::new(401))
+            .respond_with(ResponseTemplate::new(401).set_body_json(json!({"status": "error", "message": "Unauthorized"})))
             .mount(&s)
             .await;
-        let r = create_qris_transaction_at(&client(), &s.uri(), "o", 1, "k").await;
+        let p = Pembeli { nama: "n", email: "e@x.id" };
+        let r = create_qris_transaction_at(&client(), &s.uri(), "o", 1, "k", &p, "https://x").await;
         assert!(r.is_err());
+    }
+
+    #[test]
+    fn rupiah_dari_desimal() {
+        assert_eq!(rupiah("149000.00"), Some(149_000));
+        assert_eq!(rupiah("15305"), Some(15_305));
+        assert_eq!(rupiah("10.5"), None);
+        assert_eq!(rupiah("x"), None);
     }
 
     #[test]

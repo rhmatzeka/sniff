@@ -45,7 +45,9 @@ Isi `.env` (mulai dari `server/.env.example`). Jangan tempel nilai rahasia di ch
 | `REGISTRY_ADDRESS` | Alamat kontrak `ReportRegistry` yang sudah dideploy. |
 | `SCAM_DRAIN_ADDRESS` | Dompet milik "penipu" demo tujuan kuras canary. |
 | `SAFE_BROWSING_KEY` | Google Safe Browsing, untuk cek link. Boleh kosong (cek link dilewati). |
-| `MIDTRANS_SERVER_KEY` | Server key Midtrans sandbox (QRIS audit mendalam). |
+| `PAYMENKU_API_KEY` | Kunci API Paymenku untuk QRIS audit mendalam: `sk_test_…` (sandbox, tanpa KYC) atau `sk_live_…` (perlu KYC). Dashboard: merchant.paymenku.com → Settings → API Keys. |
+| `PAYMENKU_WEBHOOK_SECRET` | Rahasia webhook Paymenku. URL callback di dashboard: `https://cekagent.rahmateka.my.id/api/owner/paymenku`. Tanpa kunci + rahasia ini pembayaran belum aktif. |
+| `CEK_PER_HARI` | Batas cek gratis per orang per 24 jam, bawaan 5. `0` = tanpa batas (masa uji coba). |
 | `AUDIT_PRICE_IDR` | Harga audit mendalam, bawaan 149000. |
 | `CHROME_PATH` | Opsional, path Chrome kalau bukan lokasi standar. |
 | `DEMO_RATE_MAX`, `DEMO_RATE_WINDOW_SECS` | Batas laju demo per IP, bawaan 120 permintaan per 600 detik. Semua auditor dari srv datang lewat satu IP tunnel, jadi jangan diturunkan terlalu kecil. |
@@ -107,7 +109,7 @@ Hal yang tidak bisa diuji otomatis dan harus dicek langsung dengan layanan sungg
 - [x] Kontrak `ReportRegistry` dideploy di Monad testnet, alamat ada di `.env`.
 - [ ] `./cek-agent smoke-canary` di srv: mencetak dua tx hash (isi dan kuras) dan nonce akhir; buka keduanya di testnet.monadscan.com.
 - [ ] `PUBLIC_BASE_URL` terisi dengan URL publik (tanpa ini link rapor dan sitemap salah), `REQUESTER_SALT` terisi nilai acak (bukan bawaan), dan `ADMIN_KEY` terisi (kosong = halaman admin mati). `serve` dan `bot` mencatat peringatan di log kalau salah satunya kosong.
-- [ ] Kunci Midtrans sandbox terisi dan QRIS audit mendalam bisa dibuat dan dibayar di simulator sandbox.
+- [ ] Kunci Paymenku sandbox (`sk_test_`) + rahasia webhook terisi, QRIS audit mendalam bisa dibuat dan dibayar lewat `simulator_url` sandbox, lalu job audit mendalam muncul.
 - [ ] Tunnel Cloudflare aktif: kedua `curl` di atas berhasil.
 - [ ] Wallet penulis (`WRITER_PRIVATE_KEY`) masih punya cukup MON testnet untuk beberapa rapor dan canary.
 - [ ] Latihan penuh lewat `scripts/demo-rehearsal.md`, catat durasi tiap langkah.

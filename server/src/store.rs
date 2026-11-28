@@ -620,8 +620,9 @@ impl Store {
     }
 
     /// Tandai pesanan lunas dan buat tepat satu job `deep` (satu transaksi). Pesanan apa pun yang
-    /// pernah diterbitkan untuk target boleh dilunasi; nominal dicocokkan dengan nominal pesanan
-    /// itu sendiri. `None` kalau pesanan tidak dikenal, nominal beda, atau sudah diproses.
+    /// pernah diterbitkan untuk target boleh dilunasi; nominal yang dibayar minimal sebesar
+    /// nominal pesanan itu sendiri (biaya QRIS bisa ditanggung pembeli, jadi boleh lebih).
+    /// `None` kalau pesanan tidak dikenal, kurang bayar, atau sudah diproses.
     /// Melewati jeda 24 jam dan batas pemohon.
     pub async fn settle_order(
         &self,
@@ -633,7 +634,7 @@ impl Store {
         let mut tx = self.pool.begin().await?;
         let target_id: Option<String> = sqlx::query_scalar(
             "UPDATE orders SET paid_at = ? WHERE order_id = ? AND paid_at IS NULL \
-             AND amount_idr = ? RETURNING target_id",
+             AND amount_idr <= ? RETURNING target_id",
         )
         .bind(ts(now))
         .bind(order_id)
