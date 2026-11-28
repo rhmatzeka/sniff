@@ -33,6 +33,14 @@ pub fn check_error_text(e: CheckError) -> &'static str {
     }
 }
 
+/// Opsi pemilik situs (kunci admin): tanpa batas harian, dan boleh memaksa cek ulang walau
+/// rapor < 24 jam sudah ada.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Opsi {
+    pub tanpa_batas: bool,
+    pub baru: bool,
+}
+
 /// Mulai satu pengecekan: link Telegram ditolak (cek bot Telegram dihapus), rapor < 24 jam
 /// dikembalikan seketika, job aktif dipakai bersama, selain itu job baru (maksimal 5 per
 /// pemohon per 24 jam).
@@ -42,13 +50,25 @@ pub async fn create_check(
     store: &Store,
     now: DateTime<Utc>,
 ) -> anyhow::Result<CheckResult> {
+    create_check_opsi(input, requester, store, now, Opsi::default()).await
+}
+
+pub async fn create_check_opsi(
+    input: &str,
+    requester: &str,
+    store: &Store,
+    now: DateTime<Utc>,
+    opsi: Opsi,
+) -> anyhow::Result<CheckResult> {
     let Some(target) = detect_target(input) else {
         return Ok(CheckResult::Error(CheckError::LinkTidakDikenal));
     };
     if target.kind == TargetKind::Telegram {
         return Ok(CheckResult::Error(CheckError::TelegramTidakDidukung));
     }
-    if let Some(report) = store.latest_report_for_target(&target.id).await? {
+    if !opsi.baru
+        && let Some(report) = store.latest_report_for_target(&target.id).await?
+    {
         let recheck_at = report.created_at + Duration::hours(24);
         if recheck_at > now {
             return Ok(CheckResult::Cached { report, recheck_at });
@@ -57,10 +77,11 @@ pub async fn create_check(
     if let Some(job) = store.active_job_for_target(&target.id).await? {
         return Ok(CheckResult::Job(job));
     }
-    if store
-        .count_jobs_since(requester, now - Duration::hours(24))
-        .await?
-        >= DAILY_LIMIT
+    if !opsi.tanpa_batas
+        && store
+            .count_jobs_since(requester, now - Duration::hours(24))
+            .await?
+            >= DAILY_LIMIT
     {
         return Ok(CheckResult::Error(CheckError::BatasHarian));
     }
@@ -192,6 +213,26 @@ mod tests {
                 .unwrap(),
             0
         );
+    }
+
+    #[tokio::test]
+    async fn pemilik_tanpa_batas_dan_bisa_cek_ulang() {
+        let s = store().await;
+        for i in 0..7 {
+            let pem = Opsi { tanpa_batas: true, baru: false };
+            let r = create_check_opsi(&format!("pemilik{i}.id/chat"), "u1", &s, t0(), pem)
+                .await
+                .unwrap();
+            assert!(matches!(r, CheckResult::Job(_)), "cek ke-{i}");
+        }
+        // rapor < 24 jam: biasa dapat cache, pemilik dengan `baru` dapat job baru
+        saved_report(&s, "lama.id/chat", t0()).await;
+        assert!(matches!(create_check("lama.id/chat", "u2", &s, t0()).await.unwrap(), CheckResult::Cached { .. }));
+        let baru = Opsi { tanpa_batas: true, baru: true };
+        assert!(matches!(
+            create_check_opsi("lama.id/chat", "u2", &s, t0(), baru).await.unwrap(),
+            CheckResult::Job(_)
+        ));
     }
 
     #[tokio::test]

@@ -10,6 +10,12 @@ import Base from '../layouts/Base.astro';
       <button class="tombol" type="submit">Buka</button>
     </form>
     <p id="admin-status" class="status" role="status"></p>
+    <div id="admin-pemilik" class="admin-pemilik" hidden>
+      <h2>Mode pemilik</h2>
+      <p>Browser ini bisa cek tanpa batas 5 per hari, dan bisa memaksa cek ulang walau rapor kurang dari 24 jam sudah ada. Kunci disimpan di browser ini saja.</p>
+      <button id="pemilik-tombol" class="tombol" type="button">Aktifkan di browser ini</button>
+      <p id="pemilik-status" class="status" role="status"></p>
+    </div>
     <ul id="admin-daftar" class="temuan"></ul>
   </section>
   <script>import '../scripts/admin.ts';</script>
