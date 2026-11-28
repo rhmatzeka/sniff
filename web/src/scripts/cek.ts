@@ -72,10 +72,14 @@ async function kirim(form: HTMLFormElement): Promise<void> {
     tombol.disabled = false;
   };
   try {
+    const kunci = localStorage.getItem(KUNCI_PEMILIK);
+    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    if (kunci) headers['x-cek-pratinjau'] = kunci;
+    const baru = wadah?.querySelector<HTMLInputElement>('.pemilik-ulang input')?.checked ?? false;
     const res = await fetch('/api/check', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ link }),
+      headers,
+      body: JSON.stringify({ link, baru }),
     });
     const data = (await res.json()) as { reportId?: string; jobId?: string; error?: string };
     if (!res.ok) {
@@ -95,7 +99,25 @@ async function kirim(form: HTMLFormElement): Promise<void> {
   }
 }
 
+// Mode pemilik (diaktifkan di /admin): tanpa batas harian + pilihan cek ulang.
+const KUNCI_PEMILIK = 'cek-pemilik';
+const modePemilik = ((): boolean => {
+  try {
+    return localStorage.getItem(KUNCI_PEMILIK) !== null;
+  } catch {
+    return false;
+  }
+})();
+
 for (const form of document.querySelectorAll<HTMLFormElement>('.cek-form')) {
+  if (modePemilik) {
+    const label = document.createElement('label');
+    label.className = 'pemilik-ulang';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    label.append(cb, ' Mode pemilik: cek ulang walau sudah ada rapor < 24 jam');
+    form.after(label);
+  }
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     void kirim(form);

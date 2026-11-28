@@ -171,6 +171,7 @@ pub fn api_router(state: AppState) -> Router {
         .route("/api/owner/verify", post(owner_verify))
         .route("/api/owner/midtrans", post(owner_midtrans))
         .route("/api/admin/flags", get(admin_flags))
+        .route("/api/admin/pemilik", get(admin_pemilik))
         .route("/api/admin/reports/{id}/hide", post(admin_hide))
         .route("/sitemap.xml", get(sitemap))
         .route("/robots.txt", get(robots))
@@ -247,6 +248,9 @@ fn requester(
 #[derive(Deserialize)]
 struct CheckBody {
     link: String,
+    /// Hanya berlaku untuk pemilik: abaikan rapor < 24 jam.
+    #[serde(default)]
+    baru: bool,
 }
 
 async fn check(
@@ -255,14 +259,24 @@ async fn check(
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     body: Bytes,
 ) -> Response {
-    let Ok(CheckBody { link }) = serde_json::from_slice(&body) else {
+    let Ok(CheckBody { link, baru }) = serde_json::from_slice(&body) else {
         return err(
             StatusCode::BAD_REQUEST,
             check_error_text(CheckError::LinkTidakDikenal),
         );
     };
     let who = requester(&headers, peer, &st.salt);
-    match create_check(&link, &who, &st.store, chrono::Utc::now()).await {
+    // Mode pemilik: header x-cek-pratinjau berisi kunci admin = tanpa batas harian, dan boleh
+    // memaksa cek ulang (`baru`).
+    let pemilik = admin_ok(
+        &st,
+        headers.get("x-cek-pratinjau").and_then(|v| v.to_str().ok()),
+    );
+    let opsi = crate::service::Opsi {
+        tanpa_batas: pemilik,
+        baru: pemilik && baru,
+    };
+    match crate::service::create_check_opsi(&link, &who, &st.store, chrono::Utc::now(), opsi).await {
         Ok(CheckResult::Job(job)) => Json(json!({ "jobId": job.id })).into_response(),
         Ok(CheckResult::Cached { report, recheck_at }) => {
             Json(json!({ "reportId": report.id, "recheckAt": recheck_at })).into_response()
@@ -397,6 +411,15 @@ fn admin_ok(st: &AppState, key: Option<&str>) -> bool {
         == 0
 }
 
+/// Cek kunci untuk mode pemilik (dipakai halaman admin sebelum menyimpan kunci di browser).
+async fn admin_pemilik(State(st): State<AppState>, headers: HeaderMap) -> Response {
+    if admin_ok(&st, headers.get("x-cek-pratinjau").and_then(|v| v.to_str().ok())) {
+        Json(json!({ "ok": true })).into_response()
+    } else {
+        err(StatusCode::UNAUTHORIZED, "Tidak diizinkan.")
+    }
+}
+
 async fn admin_flags(State(st): State<AppState>, Query(q): Query<KeyQuery>) -> Response {
     if !admin_ok(&st, q.key.as_deref()) {
         return err(StatusCode::UNAUTHORIZED, "Tidak diizinkan.");
@@ -444,7 +467,7 @@ async fn owner_claim(
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     body: Bytes,
 ) -> Response {
-    let Ok(CheckBody { link }) = serde_json::from_slice(&body) else {
+    let Ok(CheckBody { link, .. }) = serde_json::from_slice(&body) else {
         return err(
             StatusCode::BAD_REQUEST,
             check_error_text(CheckError::LinkTidakDikenal),
@@ -522,7 +545,7 @@ async fn owner_verify(
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     body: Bytes,
 ) -> Response {
-    let Ok(CheckBody { link }) = serde_json::from_slice(&body) else {
+    let Ok(CheckBody { link, .. }) = serde_json::from_slice(&body) else {
         return err(
             StatusCode::BAD_REQUEST,
             check_error_text(CheckError::LinkTidakDikenal),
@@ -859,6 +882,30 @@ mod tests {
         assert_eq!(s, StatusCode::BAD_REQUEST);
         let (s, _) = call(&st, "POST", "/api/check", Some(r#"{"x":1}"#), &[]).await;
         assert_eq!(s, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn pemilik_tanpa_batas_dengan_kunci_admin() {
+        let st = state().await;
+        let ip = ("cf-connecting-ip", "5.6.7.8");
+        for i in 0..5 {
+            let body = format!(r#"{{"link":"p{i}.id/chat"}}"#);
+            call(&st, "POST", "/api/check", Some(&body), &[ip]).await;
+        }
+        let (s, _) = call(&st, "POST", "/api/check", Some(r#"{"link":"p9.id/chat"}"#), &[ip]).await;
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+        // kunci salah tetap kena batas, kunci benar lolos
+        let salah = [ip, ("x-cek-pratinjau", "salah")];
+        let (s, _) = call(&st, "POST", "/api/check", Some(r#"{"link":"p9.id/chat"}"#), &salah).await;
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+        let benar = [ip, ("x-cek-pratinjau", "rahasia")];
+        let (s, b) = call(&st, "POST", "/api/check", Some(r#"{"link":"p9.id/chat"}"#), &benar).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(json(&b)["jobId"].is_string());
+        let (s, _) = call(&st, "GET", "/api/admin/pemilik", None, &[("x-cek-pratinjau", "rahasia")]).await;
+        assert_eq!(s, StatusCode::OK);
+        let (s, _) = call(&st, "GET", "/api/admin/pemilik", None, &[("x-cek-pratinjau", "x")]).await;
+        assert_eq!(s, StatusCode::UNAUTHORIZED);
     }
 
     #[tokio::test]

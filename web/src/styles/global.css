@@ -480,3 +480,5 @@ html.lenis,html.lenis body{height:auto}
 /* penghalang ringan penyalinan aset (lihat scripts/jaga-desain.ts) */
 img,video,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
 .hak-cipta{font-size:.72rem;opacity:.7;margin:.6rem 0 0;max-width:46rem;text-align:center}
+.pemilik-ulang{display:flex;gap:.45rem;align-items:center;font-size:.78rem;margin:.35rem 0 0;cursor:pointer}
+.admin-pemilik{margin-top:2rem}

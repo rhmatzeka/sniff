@@ -15,9 +15,13 @@ enum Command {
     /// Jalankan worker audit dan pemantau canary
     Serve,
     /// Antrekan satu pengecekan dari baris perintah dan cetak hasilnya sebagai JSON
+    /// Antrekan cek dari server (pemilik: tanpa batas harian)
     Enqueue {
-        /// Link website, endpoint agent, atau bot Telegram
+        /// Link website, endpoint agent, /mcp, kartu A2A, atau NFT ERC-8004
         link: String,
+        /// Cek ulang walau rapor < 24 jam sudah ada
+        #[arg(long)]
+        baru: bool,
     },
     /// Jalankan server agent demo (jujur, penipu, bajak)
     Demo,
@@ -53,8 +57,8 @@ async fn main() {
                 std::process::exit(1);
             }
         }
-        Command::Enqueue { link } => {
-            if let Err(e) = enqueue(&link).await {
+        Command::Enqueue { link, baru } => {
+            if let Err(e) = enqueue(&link, baru).await {
                 eprintln!("enqueue gagal: {e}");
                 std::process::exit(1);
             }
@@ -556,10 +560,11 @@ async fn wait_for_signal() {
     }
 }
 
-async fn enqueue(link: &str) -> anyhow::Result<()> {
-    use cek_agent::service::{CheckResult, check_error_text, create_check};
+async fn enqueue(link: &str, baru: bool) -> anyhow::Result<()> {
+    use cek_agent::service::{CheckResult, Opsi, check_error_text, create_check_opsi};
     let store = open_store().await?;
-    let v = match create_check(link, "cli", &store, chrono::Utc::now()).await? {
+    let opsi = Opsi { tanpa_batas: true, baru };
+    let v = match create_check_opsi(link, "cli", &store, chrono::Utc::now(), opsi).await? {
         CheckResult::Job(job) => serde_json::json!({
             "type": "job", "id": job.id, "status": job.status,
             "done": job.done, "total": job.total, "target": job.target.display,

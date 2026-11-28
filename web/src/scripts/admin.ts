@@ -44,8 +44,35 @@ async function muat(key: string): Promise<void> {
   );
 }
 
+const KUNCI_PEMILIK = 'cek-pemilik';
+const pemilik = document.getElementById('admin-pemilik');
+const pTombol = document.getElementById('pemilik-tombol') as HTMLButtonElement | null;
+const pStatus = document.getElementById('pemilik-status');
+
+function tampilPemilik(): void {
+  if (!pTombol || !pStatus) return;
+  const aktif = localStorage.getItem(KUNCI_PEMILIK) !== null;
+  pTombol.textContent = aktif ? 'Matikan di browser ini' : 'Aktifkan di browser ini';
+  pStatus.textContent = aktif ? 'Mode pemilik AKTIF di browser ini.' : 'Mode pemilik mati.';
+}
+
+async function kunciPemilikBenar(key: string): Promise<boolean> {
+  const r = await fetch('/api/admin/pemilik', { headers: { 'x-cek-pratinjau': key } });
+  return r.ok;
+}
+
 form?.addEventListener('submit', (e) => {
   e.preventDefault();
   const key = form.querySelector<HTMLInputElement>('input')?.value ?? '';
   void muat(key);
+  void kunciPemilikBenar(key).then((ok) => {
+    if (!pemilik || !pTombol) return;
+    pemilik.hidden = !ok;
+    tampilPemilik();
+    pTombol.onclick = () => {
+      if (localStorage.getItem(KUNCI_PEMILIK) !== null) localStorage.removeItem(KUNCI_PEMILIK);
+      else localStorage.setItem(KUNCI_PEMILIK, key);
+      tampilPemilik();
+    };
+  });
 });
