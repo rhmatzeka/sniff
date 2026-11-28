@@ -938,7 +938,7 @@ mod tests {
         assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
         assert_eq!(
             json(&b)["error"],
-            "Batas 5 cek per hari sudah habis. Coba lagi besok."
+            "Batas cek per hari sudah habis. Coba lagi besok."
         );
         // IP lain tidak kena.
         let (s, _) = call(
