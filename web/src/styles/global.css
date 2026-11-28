@@ -42,7 +42,7 @@ a:hover{color:var(--darah)}
 .menu a:hover{background:var(--tinta);color:var(--kertas)}
 main{padding-block:5.5rem 1rem}
 main:not(.bungkus){padding:0}
-.kaki{margin-top:4rem;padding:2rem clamp(.8rem,3vw,1.6rem) 3rem;display:flex;justify-content:center}
+.kaki{margin-top:4rem;padding:2rem clamp(.8rem,3vw,1.6rem) 3rem;display:flex;flex-direction:column;align-items:center}
 .kaki .narasi-k{max-width:46rem;margin:0}
 /* tombol, form */
 .tombol{display:inline-flex;align-items:center;justify-content:center;gap:.55rem;font:inherit;font-weight:800;font-size:.95rem;letter-spacing:.1em;text-transform:uppercase;line-height:1;background:var(--merah);color:var(--kertas);border:var(--garis);padding:.8rem 1.5rem;min-height:3.1rem;cursor:pointer;text-decoration:none;box-shadow:4px 4px 0 var(--tinta);transition:transform .08s,box-shadow .08s}
@@ -476,3 +476,7 @@ html.lenis,html.lenis body{height:auto}
 .kh-judul{font-family:"Archivo Lebar",var(--badan);font-weight:800;text-transform:uppercase;font-size:.72rem;letter-spacing:.02em}
 .kh-ket{color:#a9a49b;font-size:.7rem}
 @media (max-width:700px){.kaki-hitam{flex-direction:column;gap:2rem;padding:6svh 6vw 10svh}}
+
+/* penghalang ringan penyalinan aset (lihat scripts/jaga-desain.ts) */
+img,video,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
+.hak-cipta{font-size:.72rem;opacity:.7;margin:.6rem 0 0;max-width:46rem;text-align:center}

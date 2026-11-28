@@ -358,11 +358,32 @@ pub fn sitemap_xml(base_url: &str, reports: &[Report]) -> String {
     out
 }
 
+/// Bot AI (pelatihan, pencarian AI, agent yang mengambil halaman) dilarang di seluruh situs;
+/// mesin pencari biasa boleh, kecuali admin dan API.
+const BOT_AI: &[&str] = &[
+    "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ChatGPT-Agent", "ClaudeBot", "Claude-Web",
+    "Claude-User", "Claude-SearchBot", "anthropic-ai", "CCBot", "PerplexityBot",
+    "Perplexity-User", "Google-Extended", "GoogleOther", "Google-CloudVertexBot",
+    "Applebot-Extended", "Bytespider", "Amazonbot", "meta-externalagent", "meta-externalfetcher",
+    "FacebookBot", "Diffbot", "ImagesiftBot", "Omgilibot", "cohere-ai", "cohere-training-data-crawler",
+    "YouBot", "Timpibot", "AI2Bot", "DuckAssistBot", "MistralAI-User", "PetalBot", "img2dataset",
+    "FirecrawlAgent", "Kangaroo Bot", "Webzio-Extended", "iaskspider", "PanguBot",
+];
+
 pub fn robots_txt(base_url: &str) -> String {
-    format!(
+    let mut s = String::from(
+        "# Desain, ilustrasi, dan animasi Cek Agent dilindungi hak cipta.\n\
+         # Dilarang dipakai untuk melatih atau menjadi masukan AI.\n\n",
+    );
+    for b in BOT_AI {
+        s.push_str(&format!("User-agent: {b}\n"));
+    }
+    s.push_str("Disallow: /\n\n");
+    s.push_str(&format!(
         "User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api\n\nSitemap: {}/sitemap.xml\n",
         base(base_url)
-    )
+    ));
+    s
 }
 
 #[cfg(test)]
@@ -701,6 +722,9 @@ mod tests {
         assert!(t.contains("Disallow: /admin"));
         assert!(t.contains("Disallow: /api"));
         assert!(t.contains("Sitemap: https://cek.test/sitemap.xml"));
+        assert!(t.contains("User-agent: GPTBot\n"));
+        assert!(t.contains("User-agent: ClaudeBot\n"));
+        assert!(t.contains("Disallow: /\n\nUser-agent: *"));
     }
 
     #[test]
