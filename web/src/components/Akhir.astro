@@ -107,10 +107,10 @@ const isiPoster = (
   <div class="kotak-cek ak-kotak">
     <form class="cek-form" action="/api/check" method="post">
       <label class="sembunyi" for="link-2">Link yang mau dicek</label>
-      <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link chatbot atau endpoint agent" required />
+      <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Link agent, /mcp, kartu A2A, atau NFT ERC-8004" required />
       <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
     </form>
-    <p class="ak-bisa">Bisa dicek: website ber-chatbot (termasuk widget gelembung di pojok), Space Hugging Face, dan API AI agent. Belum bisa: WhatsApp, Telegram, dan chatbot di balik login.</p>
+    <p class="ak-bisa">Bisa dicek: agent A2A, server MCP, agent terdaftar ERC-8004, API AI agent (OpenAI, Dify, Flowise, Rasa), Space Hugging Face, dan agent di website. Belum bisa: agent di WhatsApp/Telegram atau di balik login.</p>
     <p class="status" role="status" aria-live="polite"></p>
     <ol class="langkah"></ol>
   </div>

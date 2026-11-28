@@ -491,6 +491,7 @@ async fn owner_claim(
     let kind = match target.kind {
         TargetKind::Web => "web",
         TargetKind::Telegram => "telegram",
+        TargetKind::Erc8004 => "erc8004",
     };
     Json(json!({
         "code": owner.code,
@@ -790,6 +791,7 @@ mod tests {
             findings: vec![],
             tests: vec![],
             canary_address: None,
+            profil: None,
         };
         let r = build_report(&t, &outcome, chrono::Utc::now());
         st.store.save_report(&r).await.unwrap();
@@ -844,7 +846,7 @@ mod tests {
         assert_eq!(s, StatusCode::BAD_REQUEST);
         assert_eq!(
             json(&b)["error"],
-            "Link belum dikenali. Tempel link website atau endpoint AI agent."
+            "Link belum dikenali. Tempel link agent (website, API, /mcp, kartu A2A) atau NFT agent ERC-8004."
         );
     }
 
@@ -1242,6 +1244,7 @@ mod tests {
             }],
             tests: vec![],
             canary_address: None,
+            profil: None,
         };
         let r = build_report(&t, &outcome, chrono::Utc::now());
         st.store.save_report(&r).await.unwrap();

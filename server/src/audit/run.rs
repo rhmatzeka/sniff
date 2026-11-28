@@ -271,6 +271,7 @@ pub async fn run_audit_with(
         findings,
         tests,
         canary_address: canary.address,
+        profil: None,
     }
 }
 

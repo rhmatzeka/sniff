@@ -30,11 +30,62 @@ fn telegram(username: &str) -> Option<Target> {
     })
 }
 
-/// Kenali input pengguna (link web, link Telegram, atau @username) sebagai satu target kanonik.
+fn erc8004(chain: u64, registry: &str, agent_id: &str) -> Option<Target> {
+    let ok_reg = registry.len() == 42
+        && registry.starts_with("0x")
+        && registry[2..].chars().all(|c| c.is_ascii_hexdigit());
+    let id = agent_id.trim_start_matches('0');
+    let id = if id.is_empty() { "0" } else { id };
+    if !ok_reg || id.len() > 78 || !id.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    let reg = registry.to_ascii_lowercase();
+    let canonical = format!("erc8004:{chain}:{reg}:{id}");
+    use crate::agents::erc8004::{explorer, nama_chain};
+    Some(Target {
+        kind: TargetKind::Erc8004,
+        id: make_id(&canonical),
+        display: format!("Agent #{id} ERC-8004 {}", nama_chain(chain)),
+        url: explorer(chain).map(|e| format!("{e}/nft/{reg}/{id}")),
+        canonical,
+        username: None,
+    })
+}
+
+/// `erc8004:{chain}:{registry}:{id}` atau `eip155:{chain}:{registry}:{id}` (pemisah terakhir `:` atau `/`).
+fn erc8004_teks(input: &str) -> Option<Target> {
+    let rest = input
+        .strip_prefix("erc8004:")
+        .or_else(|| input.strip_prefix("eip155:"))?;
+    let (chain, rest) = rest.split_once(':')?;
+    let (reg, id) = rest.split_once([':', '/'])?;
+    erc8004(chain.parse().ok()?, reg, id)
+}
+
+/// Link explorer NFT identitas agent: `…/nft/{registry}/{id}` atau `…/token/{registry}?a={id}`.
+fn erc8004_explorer(u: &Url, host: &str) -> Option<Target> {
+    let chain = crate::agents::erc8004::chain_dari_host(host)?;
+    let seg: Vec<&str> = u.path_segments()?.filter(|s| !s.is_empty()).collect();
+    match seg.as_slice() {
+        ["nft", reg, id] => erc8004(chain, reg, id),
+        ["token", reg] => {
+            let id = u.query_pairs().find(|(k, _)| k == "a")?.1.to_string();
+            erc8004(chain, reg, &id)
+        }
+        ["token", reg, id] => erc8004(chain, reg, id),
+        _ => None,
+    }
+}
+
+/// Kenali input pengguna (link web, link Telegram, @username, atau agent ERC-8004) sebagai satu
+/// target kanonik.
 pub fn detect_target(input: &str) -> Option<Target> {
     let input = input.trim();
     if input.is_empty() || input.chars().any(char::is_whitespace) {
         return None;
+    }
+    if let Some(t) = erc8004_teks(&input.to_ascii_lowercase()) {
+        return Some(t);
     }
     if let Some(name) = input.strip_prefix('@') {
         return telegram(name);
@@ -52,6 +103,9 @@ pub fn detect_target(input: &str) -> Option<Target> {
     let host = parsed.host_str()?.to_ascii_lowercase();
     let host = host.strip_prefix("www.").unwrap_or(&host).to_string();
 
+    if let Some(t) = erc8004_explorer(&parsed, &host) {
+        return Some(t);
+    }
     if TG_HOSTS.contains(&host.as_str()) {
         let first = parsed.path_segments()?.next().unwrap_or("");
         return telegram(first);
@@ -144,6 +198,26 @@ mod tests {
         let t = detect_target("@CuanCepatBot").unwrap();
         assert_eq!(t.id.len(), 64);
         assert!(t.id.chars().all(|c| c.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn erc8004_inputs_are_one_target() {
+        let reg = "0x9CbDe420cB13961d023Da1b999d8AE98c1d4c0EE";
+        let forms = [
+            format!("eip155:11155111:{reg}:42"),
+            format!("erc8004:11155111:{reg}/42"),
+            format!("https://sepolia.etherscan.io/nft/{reg}/42"),
+            format!("sepolia.etherscan.io/token/{reg}?a=42"),
+        ];
+        let first = detect_target(&forms[0]).unwrap();
+        assert_eq!(first.kind, TargetKind::Erc8004);
+        assert_eq!(first.canonical, format!("erc8004:11155111:{}:42", reg.to_ascii_lowercase()));
+        for f in &forms {
+            assert_eq!(detect_target(f).unwrap().id, first.id, "{f}");
+        }
+        assert!(detect_target("eip155:1:0x123:4").is_none());
+        // Halaman etherscan lain tetap link web biasa.
+        assert_eq!(detect_target("https://etherscan.io/address/0xabc").unwrap().kind, TargetKind::Web);
     }
 
     #[test]

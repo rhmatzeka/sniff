@@ -1,11 +1,11 @@
 export const faq: { q: string; a: string }[] = [
   {
-    q: 'Bagaimana cara cek chatbot atau AI agent penipu?',
+    q: 'Bagaimana cara cek AI agent penipu?',
     a: 'Tempel link website yang punya kotak chat, atau alamat endpoint AI agent, di kotak di atas, lalu tekan CEK. Cek Agent akan ngobrol dengan agent itu seperti pengguna biasa, lalu memberi vonis lengkap dengan alasan dan kutipan percakapannya. Biasanya selesai dalam beberapa menit.',
   },
   {
     q: 'Agent apa saja yang bisa dicek?',
-    a: 'Website yang punya kotak chat, termasuk widget gelembung chat di pojok halaman (seperti Tawk.to, Tidio, Crisp, Intercom, HubSpot, Chatbase, atau Kommo), Space Hugging Face yang berisi chatbot, dan alamat API AI agent yang menerima pesan teks lalu membalas JSON (termasuk gaya OpenAI). Yang belum bisa: chat di WhatsApp atau Telegram, chatbot di balik login, dan situs yang memasang captcha anti-bot. Kalau tidak bisa dites, rapornya menjelaskan alasannya.',
+    a: 'Agent A2A (tempel link agent-nya atau kartu agent di /.well-known/agent-card.json), server MCP (link /mcp; semua tool-nya diaudit tanpa dijalankan), agent terdaftar ERC-8004 (link NFT identitas agent di explorer seperti sepolia.etherscan.io/nft/alamat-registry/nomor, atau eip155:chain:registry:nomor), alamat API AI agent yang menerima pesan teks dan membalas JSON (gaya OpenAI, Dify, Flowise, Rasa), Space Hugging Face, dan agent yang dipasang di website lewat kotak chat atau widget gelembung. Yang belum bisa: agent di WhatsApp atau Telegram, agent di balik login atau kunci akses, dan situs yang memasang captcha anti-bot. Kalau tidak bisa dites, rapornya menjelaskan alasannya.',
   },
   {
     q: 'Apakah Cek Agent mengirim uang atau data saya ke bot yang dicek?',
