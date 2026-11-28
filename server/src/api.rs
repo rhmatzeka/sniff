@@ -155,6 +155,7 @@ pub fn app(state: AppState, web_dist: Option<std::path::PathBuf>) -> Router {
     router
         .layer(axum::middleware::from_fn(cache_headers))
         .layer(CompressionLayer::new().gzip(true).br(true))
+        .layer(axum::middleware::from_fn(crate::penjaga::penjaga))
 }
 
 pub fn api_router(state: AppState) -> Router {
@@ -1179,8 +1180,14 @@ mod tests {
         assert_eq!(s, StatusCode::NOT_FOUND);
     }
 
+    const BROWSER: &str = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36";
+
     async fn call_app(st: &AppState, uri: &str) -> (StatusCode, String) {
-        let req = Request::builder().uri(uri).body(Body::empty()).unwrap();
+        let req = Request::builder()
+            .uri(uri)
+            .header(header::USER_AGENT, BROWSER)
+            .body(Body::empty())
+            .unwrap();
         let resp = app(st.clone(), None).oneshot(req).await.unwrap();
         let s = resp.status();
         let b = resp.into_body().collect().await.unwrap().to_bytes();
@@ -1222,7 +1229,20 @@ mod tests {
         dir: &tempfile::TempDir,
         uri: &str,
     ) -> (StatusCode, HeaderMap, String) {
-        let req = Request::builder().uri(uri).body(Body::empty()).unwrap();
+        call_web_ua(st, dir, uri, BROWSER).await
+    }
+
+    async fn call_web_ua(
+        st: &AppState,
+        dir: &tempfile::TempDir,
+        uri: &str,
+        ua: &str,
+    ) -> (StatusCode, HeaderMap, String) {
+        let req = Request::builder()
+            .uri(uri)
+            .header(header::USER_AGENT, ua)
+            .body(Body::empty())
+            .unwrap();
         let resp = app(st.clone(), Some(dir.path().to_path_buf()))
             .oneshot(req)
             .await
@@ -1230,6 +1250,30 @@ mod tests {
         let (s, h) = (resp.status(), resp.headers().clone());
         let b = resp.into_body().collect().await.unwrap().to_bytes();
         (s, h, String::from_utf8_lossy(&b).into_owned())
+    }
+
+    #[tokio::test]
+    async fn bot_ai_tidak_dapat_desain_tapi_rapor_terbuka() {
+        let st = state().await;
+        let dir = web_dir();
+        let r = bahaya_report(&st).await;
+        for ua in ["GPTBot/1.2", "Mozilla/5.0 HeadlessChrome/146.0", "curl/8.5.0"] {
+            for p in ["/", "/daftar", "/_astro/app.abc123.js"] {
+                let (s, h, b) = call_web_ua(&st, &dir, p, ua).await;
+                assert_eq!(s, StatusCode::FORBIDDEN, "{ua} {p}");
+                assert!(b.contains("tidak tersedia untuk bot"));
+                assert_eq!(h["tdm-reservation"], "1");
+            }
+            let (s, _, _) = call_web_ua(&st, &dir, &format!("/r/{}", r.id), ua).await;
+            assert_eq!(s, StatusCode::OK, "{ua} rapor");
+            let (s, _, b) = call_web_ua(&st, &dir, "/robots.txt", ua).await;
+            assert_eq!(s, StatusCode::OK);
+            assert!(b.contains("User-agent: GPTBot"));
+        }
+        let (s, h, b) = call_web(&st, &dir, "/").await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(b.contains("beranda"));
+        assert_eq!(h["x-robots-tag"], "noai, noimageai");
     }
 
     async fn bahaya_report(st: &AppState) -> Report {
@@ -1280,6 +1324,7 @@ mod tests {
         for uri in [format!("/r/{}", r.id), "/app.js".to_string()] {
             let req = Request::builder()
                 .uri(&uri)
+                .header(header::USER_AGENT, BROWSER)
                 .header(header::ACCEPT_ENCODING, "gzip")
                 .body(Body::empty())
                 .unwrap();
@@ -1308,7 +1353,7 @@ mod tests {
             }
             let (s, h, body) = call_web(&st, &dir, &format!("/r/{}", r.id)).await;
             assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE, "{shell:?}");
-            assert_eq!(h["x-robots-tag"], "noindex");
+            assert_eq!(h["x-robots-tag"], "noindex, noai, noimageai");
             assert!(body.contains("tidak tersedia"));
         }
     }

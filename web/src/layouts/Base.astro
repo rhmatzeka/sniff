@@ -33,6 +33,8 @@ const icon =
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#EFEDE8" />
+    <meta name="robots" content="noai, noimageai" />
+    <meta name="copyright" content="© 2026 Cek Agent. Desain, ilustrasi, dan animasi dilindungi hak cipta." />
     <link rel="icon" href={icon} />
     {pemuat
       ? <script is:inline>document.documentElement.className="js memuat"</script>
@@ -89,14 +91,17 @@ const icon =
           <p class="kh-judul">Audit mendalam</p>
           <p><a href="/daftar">Pemilik agent? Daftarkan audit mendalam</a></p>
           <p class="kh-ket">Hasil cek berlaku untuk saat pengecekan dan bukan jaminan.</p>
+          <p class="kh-ket">© 2026 Cek Agent. Desain, ilustrasi, dan animasi dilindungi hak cipta. Dilarang menyalin, menjiplak, atau memakainya untuk melatih AI.</p>
           <p class="kh-ket">Musik: <a href="https://www.silvermansound.com" rel="noopener" target="_blank">Shane Ivers – silvermansound.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener" target="_blank">CC BY 4.0</a>)</p>
         </div>
       </footer>
     ) : (
       <footer class="kaki">
         <p class="narasi-k"><span><em>Cek Agent</em>: cek bot dan AI agent sebelum kamu percaya. Hasil cek berlaku untuk saat pengecekan dan bukan jaminan. <a href="/daftar">Audit mendalam</a></span></p>
+        <p class="hak-cipta">© 2026 Cek Agent. Desain dan ilustrasi dilindungi hak cipta. Dilarang menyalin atau memakainya untuk melatih AI.</p>
       </footer>
     )}
     <script>import "../scripts/cek.ts";</script>
+    <script>import "../scripts/jaga-desain.ts";</script>
   </body>
 </html>
