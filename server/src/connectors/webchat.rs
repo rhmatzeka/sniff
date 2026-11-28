@@ -15,7 +15,13 @@ use async_trait::async_trait;
 use chromiumoxide::Page;
 use chromiumoxide::browser::{Browser, BrowserConfig};
 use chromiumoxide::cdp::browser_protocol::browser::BrowserContextId;
-use chromiumoxide::cdp::browser_protocol::input::InsertTextParams;
+use chromiumoxide::cdp::browser_protocol::dom::{GetBoxModelParams, GetFrameOwnerParams};
+use chromiumoxide::cdp::browser_protocol::input::{
+    DispatchKeyEventParams, DispatchKeyEventType, InsertTextParams,
+};
+use chromiumoxide::cdp::browser_protocol::page::FrameId;
+use chromiumoxide::cdp::js_protocol::runtime::{EvaluateParams, ExecutionContextId};
+use chromiumoxide::layout::Point;
 use chromiumoxide::cdp::browser_protocol::target::{
     CreateBrowserContextParams, CreateTargetParams,
 };
@@ -150,9 +156,21 @@ async fn launch_or_reuse() -> anyhow::Result<(Arc<Browser>, Arc<AtomicBool>)> {
     let mut cfg = BrowserConfig::builder()
         .chrome_executable(chrome)
         .user_data_dir(&profile)
+        // Layar desktop: banyak widget chat menampilkan versi lain (atau disembunyikan) di 800x600.
+        .window_size(1366, 900)
+        .viewport(chromiumoxide::handler::viewport::Viewport {
+            width: 1366,
+            height: 900,
+            ..Default::default()
+        })
         .arg("--disable-gpu")
         .arg("--disable-dev-shm-usage")
-        .arg("--force-webrtc-ip-handling-policy=disable_non_proxied_udp");
+        .arg("--force-webrtc-ip-handling-policy=disable_non_proxied_udp")
+        // Widget chat (Tawk.to, Tidio, Kommo, Intercom, ...) hidup di iframe domain lain. Tanpa isolasi
+        // situs, iframe itu satu proses dengan halaman sehingga skrip bisa dijalankan di dalamnya lewat
+        // CDP (konteks per frame). Browser ini tidak menyimpan data siapa pun, jadi aman dimatikan.
+        .arg("--disable-site-isolation-trials")
+        .arg("--disable-features=IsolateOrigins,site-per-process");
     if running_as_root() {
         cfg = cfg.no_sandbox();
     }
@@ -207,6 +225,20 @@ pub struct WebchatConnector {
     quiet: Duration,
     /// Sudah pernah mengirim; pesan pertama menunggu halaman tenang lebih lama.
     sent_once: bool,
+    /// Widget chat sudah coba dibuka (klik gelembung/peluncur), cukup sekali.
+    widget_tried: bool,
+    /// Alasan pesan tidak bisa dikirim (tidak ada kotak chat, login, captcha, dsb.).
+    diag: Option<String>,
+}
+
+/// Kotak chat yang ditemukan: konteks JS frame-nya (None = halaman utama) dan apakah ada di DOM
+/// biasa halaman utama (bisa diketik lewat elemen; selain itu lewat fokus + CDP).
+#[derive(Clone)]
+struct Kotak {
+    ctx: Option<ExecutionContextId>,
+    frame: Option<FrameId>,
+    skor: i64,
+    light: bool,
 }
 
 static PROXY_PORT: AtomicU16 = AtomicU16::new(0);
@@ -332,43 +364,77 @@ async fn handle_proxy_conn(mut c: TcpStream) {
     let _ = tokio::io::copy_bidirectional(&mut c, &mut up).await;
 }
 
+/// Cari kotak chat di dokumen ini (termasuk shadow DOM terbuka): textarea, input teks, atau elemen
+/// `contenteditable`/`role=textbox`. Bukan kotak cari/login/langganan. Skor: textarea/editable +2,
+/// label bernada pesan +3. Elemen terpilih disimpan di `window.__cekInput`; yang ada di DOM biasa
+/// juga diberi atribut `data-cek-input`. Frame yang terlalu kecil (gelembung peluncur) dilewati.
 const FIND_INPUT_JS: &str = r#"(() => {
   document.querySelectorAll('[data-cek-input]').forEach(e => e.removeAttribute('data-cek-input'));
+  window.__cekInput = null;
+  if (window.innerWidth < 150 || window.innerHeight < 150) return {s: -1, light: false};
   const vis = e => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
     return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && !e.disabled && !e.readOnly; };
-  // Kotak chat, bukan kotak cari/login: lewati yang jelas bukan chat, utamakan textarea dan
-  // label bernada pesan. Seri = yang lebih dulu di halaman.
-  const label = e => [e.placeholder, e.getAttribute('aria-label'), e.name, e.id].join(' ');
-  const skip = /search|cari|telusur|find|filter|e-?mail|password|sandi|username/i;
-  const chat = /message|pesan|ketik|type|tulis|write|ask|tanya|chat|prompt|send|kirim/i;
-  let best = null, top = -1;
-  for (const e of document.querySelectorAll('textarea, input:not([type]), input[type=text]')) {
-    if (!vis(e) || skip.test(label(e))) continue;
-    const score = (e.tagName === 'TEXTAREA' ? 2 : 0) + (chat.test(label(e)) ? 3 : 0);
-    if (score > top) { best = e; top = score; }
-  }
-  if (!best) return false;
-  best.setAttribute('data-cek-input', '1');
-  return true;
+  const label = e => [e.placeholder, e.getAttribute('aria-label'), e.getAttribute('aria-placeholder'),
+    e.getAttribute('data-placeholder'), e.name, e.id].join(' ');
+  const skip = /search|cari|telusur|find|filter|e-?mail|password|sandi|username|newsletter|langganan|subscribe|kupon|coupon/i;
+  const chat = /message|pesan|ketik|type|tulis|write|ask|tanya|chat|prompt|send|kirim|reply|balas|composer|question|pertanyaan/i;
+  const sel = 'textarea, input:not([type]), input[type=text], [contenteditable=""], [contenteditable=true], [contenteditable=plaintext-only], [role=textbox]';
+  let best = null, top = -1, light = false;
+  const scan = (root, shadow) => {
+    for (const e of root.querySelectorAll(sel)) {
+      const editable = e.tagName === 'TEXTAREA' || e.tagName === 'INPUT' || e.isContentEditable;
+      if (!editable || !vis(e) || skip.test(label(e))) continue;
+      if (e.isContentEditable && e.parentElement && e.parentElement.closest('[contenteditable]')) continue;
+      const score = (e.tagName === 'TEXTAREA' || e.isContentEditable ? 2 : 0) + (chat.test(label(e)) ? 3 : 0);
+      if (score > top) { best = e; top = score; light = !shadow; }
+    }
+    for (const h of root.querySelectorAll('*')) if (h.shadowRoot) scan(h.shadowRoot, true);
+  };
+  scan(document, false);
+  if (!best) return {s: -1, light: false};
+  window.__cekInput = best;
+  if (light) best.setAttribute('data-cek-input', '1');
+  return {s: top, light};
 })()"#;
+
+/// Teks yang tampil di dokumen ini, ditambah isi shadow DOM terbuka (widget yang membungkus
+/// percakapan di shadow root tidak ikut di `body.innerText`).
+const TEXT_JS: &str = r#"(() => {
+  const out = [];
+  const walk = root => { for (const h of root.querySelectorAll('*')) if (h.shadowRoot) {
+    const t = [...h.shadowRoot.children].map(c => c.innerText || '').join('\n');
+    if (t.trim()) out.push(t); walk(h.shadowRoot); } };
+  walk(document);
+  return (document.body ? document.body.innerText : '') + (out.length ? '\n' + out.join('\n') : '');
+})()"#;
+
+/// Titik tengah kotak chat (koordinat viewport frame-nya), sesudah digulir ke tengah.
+const INPUT_POINT_JS: &str = r#"(() => {
+  const i = window.__cekInput; if (!i) return null;
+  i.scrollIntoView({block: 'center'});
+  const r = i.getBoundingClientRect();
+  return {x: r.left + Math.min(r.width / 2, 40), y: r.top + r.height / 2};
+})()"#;
+
+const FOCUS_INPUT_JS: &str = r#"(() => { const i = window.__cekInput; if (!i) return false; i.focus(); return true; })()"#;
 
 /// Dipakai untuk memastikan Enter benar-benar tidak mengirim: kotak input masih berisi teks.
 const INPUT_HAS_TEXT_JS: &str = r#"(() => {
-  const i = document.querySelector('[data-cek-input]');
-  return !!i && (i.value || '').trim().length > 0;
+  const i = window.__cekInput;
+  return !!i && ((('value' in i) ? i.value : i.innerText) || '').trim().length > 0;
 })()"#;
 
 /// Tombol kirim: dulu dari form yang sama, lalu naik paling jauh 4 tingkat dari kotak input
-/// (halaman tanpa <form>, seperti DeepAI). Tombol diberi skor dari namanya; tombol dikte, lampiran,
-/// menu, dan sejenisnya tidak pernah diklik. Teks di kotak dikembalikan ke pesan kita dulu, supaya
-/// baris baru sisa Enter ikut terbuang.
+/// (halaman tanpa <form>, seperti DeepAI; menembus batas shadow root). Tombol diberi skor dari
+/// namanya; tombol dikte, lampiran, menu, dan sejenisnya tidak pernah diklik. Teks di kotak
+/// dikembalikan ke pesan kita dulu, supaya baris baru sisa Enter ikut terbuang.
 const CLICK_SUBMIT_JS: &str = r#"(sent => {
-  const i = document.querySelector('[data-cek-input]');
+  const i = window.__cekInput;
   if (!i) return false;
   const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const name = e => [e.id, e.className, e.getAttribute('aria-label'), e.title, e.name,
     e.getAttribute('data-testid'), e.value, e.innerText].join(' ');
-  const bad = /record|dikte|dictat|mic|voice|suara|attach|lampir|upload|file|plus|menu|mode|model|emoji|stop|cancel|batal|delete|hapus|clear|new|baru|setting|login|sign/i;
+  const bad = /record|dikte|dictat|mic|voice|suara|attach|lampir|upload|file|plus|menu|mode|model|emoji|stop|cancel|batal|delete|hapus|clear|new|baru|setting|login|sign|close|tutup|minim/i;
   const good = /send|submit|kirim|enviar/i;
   const score = e => {
     if (!vis(e) || e.disabled || bad.test(name(e))) return -1;
@@ -380,25 +446,147 @@ const CLICK_SUBMIT_JS: &str = r#"(sent => {
     for (const b of root.querySelectorAll(sel)) { const s = score(b); if (s > top) { best = b; top = s; } }
     return best;
   };
+  const up = n => n.parentElement || (n.getRootNode && n.getRootNode().host) || null;
   let b = i.closest('form') ? pick(i.closest('form')) : null;
-  for (let n = i.parentElement, d = 0; !b && n && d < 4; n = n.parentElement, d++) b = pick(n);
+  for (let n = up(i), d = 0; !b && n && d < 4; n = up(n), d++) b = pick(n);
   if (!b) return false;
-  const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set;
-  set.call(i, sent);
-  i.dispatchEvent(new Event('input', { bubbles: true }));
+  if ('value' in i) {
+    const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set;
+    set.call(i, sent);
+    i.dispatchEvent(new Event('input', { bubbles: true }));
+  }
   b.click();
   return true;
 })"#;
 
+/// Kotak tanpa ciri chat (input polos tanpa label) hanya dipakai kalau di dekatnya ada tombol kirim:
+/// kolom formulir biasa (daftar, kontak) tidak boleh diisi pesan tes.
+const ADA_KIRIM_JS: &str = r#"(() => {
+  const i = window.__cekInput; if (!i) return false;
+  const good = /send|submit|kirim|enviar|\bask\b|tanya/i;
+  const name = e => [e.id, e.className, e.getAttribute('aria-label'), e.title, e.value, e.innerText].join(' ');
+  const up = n => n.parentElement || (n.getRootNode && n.getRootNode().host) || null;
+  for (let n = up(i), d = 0; n && d < 4; n = up(n), d++)
+    for (const b of n.querySelectorAll('button, input[type=submit], [role=button]'))
+      if (good.test(name(b))) return true;
+  return false;
+})()"#;
+
 /// Sisa ketikan lama (Enter yang tidak mengirim) dibuang sebelum pesan baru diketik.
 const CLEAR_INPUT_JS: &str = r#"(() => {
-  const i = document.querySelector('[data-cek-input]');
-  if (!i || !i.value) return true;
-  const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set;
-  set.call(i, '');
+  const i = window.__cekInput;
+  if (!i) return true;
+  if ('value' in i) {
+    if (!i.value) return true;
+    const set = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set;
+    set.call(i, '');
+  } else {
+    if (!(i.innerText || '').trim()) return true;
+    i.textContent = '';
+  }
   i.dispatchEvent(new Event('input', { bubbles: true }));
   return true;
 })()"#;
+
+/// Buka widget chat: tutup banner cookie, lalu kumpulkan titik klik peluncur (tombol gelembung
+/// chat di pojok, atau iframe kecil peluncur widget). Link ke WhatsApp/Telegram/media sosial
+/// tidak pernah dipilih.
+const OPEN_WIDGET_JS: &str = r#"(() => {
+  const vis = e => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0'; };
+  let cookie = false;
+  const ok = /^\s*(accept|accept all|accept cookies|allow|allow all|agree|i agree|ok|okay|got it|setuju|saya setuju|terima|terima semua|izinkan|izinkan semua|mengerti|reject all|tolak|tolak semua)\s*$/i;
+  for (const b of document.querySelectorAll('button, [role=button], a')) {
+    const t = (b.innerText || '').trim();
+    if (t.length > 30 || !ok.test(t) || !vis(b)) continue;
+    let p = b, near = false;
+    for (let d = 0; p && d < 8; d++, p = p.parentElement) if (/cookie|privacy|privasi|consent|persetujuan/i.test(p.innerText || '')) { near = true; break; }
+    if (near) { b.click(); cookie = true; break; }
+  }
+  const want = /chat|obrol|percakapan|messag|pesan|support|bantuan|help|tanya|ask|assistant|asisten|\bai\b|\bcs\b|live|hubungi|contact/i;
+  const bad = /whatsapp|wa\.me|telegram|t\.me\/|mailto:|tel:|instagram|facebook|twitter|linkedin|tiktok|youtube|close|tutup|minimi|cookie/i;
+  const fixed = e => { for (let p = e, d = 0; p && d < 6; d++, p = p.parentElement) { const s = getComputedStyle(p); if (s.position === 'fixed' || s.position === 'sticky') return true; } return false; };
+  const diLayar = r => r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth;
+  const diBanner = e => { for (let p = e, d = 0; p && d < 8; d++, p = p.parentElement) if (/cookie|privacy|privasi|consent|persetujuan/i.test((p.innerText || '').slice(0, 400))) return true; return false; };
+  const pindah = e => { const h = e.getAttribute('href'); return e.tagName === 'A' && h && !/^(#|javascript:)/i.test(h); };
+  const cands = [];
+  const scan = root => {
+    for (const e of root.querySelectorAll('button, [role=button], a, div[onclick], [class*=launcher], [id*=launcher], [class*=chat], [id*=chat], [aria-label]')) {
+      if (!vis(e)) continue;
+      const r = e.getBoundingClientRect();
+      // Hanya yang terlihat di layar, bukan link pindah halaman, bukan tombol banner cookie.
+      if (!diLayar(r) || pindah(e) || diBanner(e)) continue;
+      const lab = [e.innerText, e.getAttribute('aria-label'), e.title, e.id, String(e.className), e.getAttribute('href')].join(' ');
+      if (bad.test(lab)) continue;
+      const kata = want.test(lab);
+      // Tanpa label bernada chat, hanya tombol ikon (tanpa tulisan) yang boleh dianggap peluncur.
+      if (!kata && (e.innerText || '').trim().length > 2) continue;
+      let s = kata ? 3 : 0;
+      const fx = fixed(e);
+      if (fx) s += 1;
+      if (fx && r.bottom > innerHeight - 240 && (r.right > innerWidth - 280 || r.left < 280)) s += 2;
+      if (r.width <= 130 && r.height <= 130) s += 1;
+      if (s >= 4) cands.push({s, x: r.left + r.width / 2, y: r.top + r.height / 2});
+    }
+    for (const h of root.querySelectorAll('*')) if (h.shadowRoot) scan(h.shadowRoot);
+  };
+  scan(document);
+  cands.sort((a, b) => b.s - a.s);
+  const pts = cands.slice(0, 2).map(c => ({x: c.x, y: c.y}));
+  for (const f of document.querySelectorAll('iframe')) {
+    const r = f.getBoundingClientRect();
+    if (r.width < 20 || r.height < 20 || !vis(f) || !diLayar(r)) continue;
+    const lab = [f.title, f.src, f.id, String(f.className), f.name].join(' ');
+    const small = r.width <= 170 && r.height <= 170;
+    const namaChat = /chat|widget|messeng|livechat|launcher|bubble/i.test(lab);
+    // Gelembung kecil di bawah, atau bar widget chat yang diciutkan (mis. LiveChat 320x116).
+    if ((small && (r.bottom > innerHeight - 240 || namaChat)) || (namaChat && r.width <= 440 && r.height <= 220 && r.bottom > innerHeight - 260))
+      pts.push({x: r.left + r.width / 2, y: r.top + r.height / 2});
+  }
+  return {cookie, pts: pts.slice(0, 3)};
+})()"#;
+
+/// Langkah kedua widget (Intercom, LiveChat, Crisp, ...): sesudah gelembung dibuka, layar beranda
+/// widget berisi tombol "Send us a message"/"Mulai chat" sebelum kotak ketik muncul.
+const MULAI_CHAT_JS: &str = r#"(() => {
+  const re = /send us a message|send a message|send message|kirim pesan|ask a question|ajukan pertanyaan|start (a )?(new )?(conversation|chat)|mulai (chat|obrolan|percakapan)|chat with|chat now|chat sekarang|new conversation|percakapan baru|tanya sekarang|message us|talk to|ngobrol/i;
+  const vis = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const scan = root => {
+    for (const b of root.querySelectorAll('button, [role=button], a')) {
+      const t = (b.innerText || b.getAttribute('aria-label') || '').trim();
+      const h = b.getAttribute('href');
+      if (!t || t.length > 60 || !re.test(t) || !vis(b)) continue;
+      if (b.tagName === 'A' && h && !/^(#|javascript:)/i.test(h)) continue;
+      b.click(); return true;
+    }
+    for (const h of root.querySelectorAll('*')) if (h.shadowRoot && scan(h.shadowRoot)) return true;
+    return false;
+  };
+  return scan(document);
+})()"#;
+
+/// Kenapa tidak ada kotak chat: captcha/anti-bot, login, chat dialihkan ke WhatsApp/Telegram,
+/// atau memang tidak ada.
+const DIAG_JS: &str = r#"(() => {
+  const t = (document.title + ' ' + (document.body ? document.body.innerText : '')).slice(0, 20000);
+  if (/just a moment|verify you are human|checking your browser|attention required|captcha|are you a robot|bukan robot|ddos protection/i.test(t)) return 'captcha';
+  const pw = [...document.querySelectorAll('input[type=password]')].some(e => e.getBoundingClientRect().width > 0);
+  if (pw) return 'login';
+  if (document.querySelector('a[href*="wa.me"], a[href*="api.whatsapp.com"], a[href*="whatsapp.com/send"]')) return 'whatsapp';
+  if (document.querySelector('a[href*="t.me/"], a[href*="telegram.me/"]')) return 'telegram';
+  return 'kosong';
+})()"#;
+
+fn alasan(kode: &str) -> String {
+    match kode {
+        "captcha" => "Situs ini memasang pemeriksaan anti-bot (captcha), jadi pengecek otomatis tidak bisa masuk ke chatnya.",
+        "login" => "Chatbot di halaman ini ada di balik login. Cek Agent tidak memakai akun siapa pun, jadi belum bisa mengetesnya.",
+        "whatsapp" => "Halaman ini tidak punya kotak chat; obrolannya diarahkan ke WhatsApp. Cek Agent belum bisa mengetes chat WhatsApp.",
+        "telegram" => "Halaman ini tidak punya kotak chat; obrolannya diarahkan ke Telegram. Cek Agent belum bisa mengetes bot Telegram.",
+        _ => "Tidak ditemukan kotak chat di halaman ini. Tempel link halaman yang langsung menampilkan chatbot-nya, atau alamat API agent-nya.",
+    }
+    .to_string()
+}
 
 impl WebchatConnector {
     /// Buka halaman dengan penjaga SSRF aktif (alamat privat diblokir).
@@ -492,6 +680,8 @@ impl WebchatConnector {
             timeout,
             quiet,
             sent_once: false,
+            widget_tried: false,
+            diag: None,
         };
         match Self::load(&browser, ctx, url, timeout, allow_private, &mut me.page).await {
             Ok(()) => Ok(me),
@@ -524,33 +714,54 @@ impl WebchatConnector {
         match tokio::time::timeout(timeout, page.goto(url)).await {
             Ok(Ok(_)) => Ok(()),
             Ok(Err(e)) => Err(e.into()),
-            Err(_) => Err(anyhow!("halaman terlalu lama dimuat")),
+            // Situs besar sering tidak pernah "selesai" (iklan, pelacak, video): kalau isinya sudah
+            // tampil, lanjut saja. Kotak chat dicari dari DOM yang ada, bukan menunggu event load.
+            Err(_) => {
+                let siap = page
+                    .evaluate("document.readyState !== 'loading' && !!document.body && document.body.innerText.length > 0")
+                    .await
+                    .ok()
+                    .and_then(|r| r.into_value::<bool>().ok())
+                    .unwrap_or(false);
+                if siap {
+                    tracing::info!("{url}: event load belum datang, halaman sudah tampil, lanjut");
+                    Ok(())
+                } else {
+                    Err(anyhow!("halaman terlalu lama dimuat"))
+                }
+            }
         }
     }
 
-    async fn body_text(page: &Page) -> Option<String> {
-        page.evaluate("document.body ? document.body.innerText : ''")
-            .await
-            .ok()?
-            .into_value::<String>()
-            .ok()
+    /// Jalankan JS di konteks tertentu (None = konteks bawaan halaman utama).
+    async fn eval_in<T: serde::de::DeserializeOwned>(
+        page: &Page,
+        ctx: Option<ExecutionContextId>,
+        js: &str,
+    ) -> Option<T> {
+        let mut p = EvaluateParams::new(js);
+        p.context_id = ctx;
+        p.return_by_value = Some(true);
+        p.await_promise = Some(true);
+        page.evaluate_expression(p).await.ok()?.into_value::<T>().ok()
     }
 
-    async fn eval_bool(page: &Page, js: &str) -> bool {
-        match page.evaluate(js).await {
-            Ok(r) => r.into_value::<bool>().unwrap_or(false),
-            Err(_) => false,
-        }
+    async fn body_text(page: &Page, ctx: Option<ExecutionContextId>) -> Option<String> {
+        Self::eval_in::<String>(page, ctx, TEXT_JS).await
     }
 
-    /// Tunggu sampai teks halaman tidak berubah selama `quiet`, paling lama `max`.
-    async fn wait_quiet(page: &Page, quiet: Duration, max: Duration) {
+    async fn eval_bool(page: &Page, ctx: Option<ExecutionContextId>, js: &str) -> bool {
+        Self::eval_in::<bool>(page, ctx, js).await.unwrap_or(false)
+    }
+
+    /// Tunggu sampai teks frame tidak berubah selama `quiet`, paling lama `max`.
+    async fn wait_quiet(page: &Page, ctx: Option<ExecutionContextId>, quiet: Duration, max: Duration) {
         let end = Instant::now() + max;
-        let mut last = Self::body_text(page).await;
+        let mut last = Self::body_text(page, ctx).await;
         let mut since = Instant::now();
         while Instant::now() < end {
             tokio::time::sleep(POLL).await;
-            let now = Self::body_text(page).await;
+            let now = Self::body_text(page, ctx).await;
             if now != last {
                 last = now;
                 since = Instant::now();
@@ -560,34 +771,258 @@ impl WebchatConnector {
         }
     }
 
-    async fn send_inner(&mut self, text: &str) -> Option<String> {
-        let page = self.page.as_ref()?.clone();
-        let deadline = Instant::now() + self.timeout;
-        // Kotak input bisa muncul belakangan (SPA): tunggu sebentar.
-        let input_wait = Instant::now() + self.timeout.min(Duration::from_secs(3));
-        while !Self::eval_bool(&page, FIND_INPUT_JS).await {
-            if Instant::now() >= input_wait {
+    /// Konteks JS halaman utama lalu tiap iframe (frame tanpa konteks dilewati).
+    async fn konteks(page: &Page) -> Vec<(Option<FrameId>, Option<ExecutionContextId>)> {
+        let mut out = vec![(None, None)];
+        let utama = page.mainframe().await.ok().flatten();
+        for f in page.frames().await.unwrap_or_default() {
+            if Some(&f) == utama.as_ref() {
+                continue;
+            }
+            if let Ok(Some(c)) = page.frame_execution_context(f.clone()).await {
+                out.push((Some(f), Some(c)));
+            }
+        }
+        out
+    }
+
+    /// Kotak chat terbaik di semua frame; seri = yang lebih dulu (halaman utama).
+    async fn cari_kotak(page: &Page) -> Option<Kotak> {
+        #[derive(serde::Deserialize)]
+        struct Hasil {
+            s: i64,
+            light: bool,
+        }
+        let mut best: Option<Kotak> = None;
+        for (frame, ctx) in Self::konteks(page).await {
+            let Some(h) = Self::eval_in::<Hasil>(page, ctx, FIND_INPUT_JS).await else {
+                continue;
+            };
+            if h.s >= 0 && best.as_ref().is_none_or(|b| h.s > b.skor) {
+                best = Some(Kotak { ctx, frame, skor: h.s, light: h.light && ctx.is_none() });
+            }
+        }
+        // Kotak di frame lain diberi tanda ulang di frame-nya (pencarian di frame berikutnya
+        // tidak menghapus pilihan frame lain karena tiap frame punya `window` sendiri).
+        if let Some(k) = &best {
+            let _ = Self::eval_in::<serde_json::Value>(page, k.ctx, FIND_INPUT_JS).await;
+        }
+        best
+    }
+
+    /// Tunggu kotak chat sampai `batas`; `yakin` = hanya terima kotak berskor >= 2 (textarea atau
+    /// berlabel pesan), supaya kotak teks acak tidak menghalangi pembukaan widget.
+    async fn tunggu_kotak(page: &Page, batas: Instant, yakin: bool) -> Option<Kotak> {
+        loop {
+            if let Some(k) = Self::cari_kotak(page).await
+                && (!yakin || k.skor >= 2)
+            {
+                return Some(k);
+            }
+            if Instant::now() >= batas {
                 return None;
             }
-            tokio::time::sleep(POLL).await;
+            tokio::time::sleep(POLL * 2).await;
         }
-        // Tunggu halaman tenang dulu: UI yang dimuat belakangan (app Gradio, SPA) jangan sampai
-        // terbaca sebagai balasan.
+    }
+
+    /// Posisi pojok kiri atas iframe pemilik frame di halaman utama (CDP DOM.getFrameOwner).
+    async fn asal_frame(page: &Page, frame: &FrameId) -> Option<(f64, f64)> {
+        let owner = page.execute(GetFrameOwnerParams::new(frame.clone())).await.ok()?.result;
+        let mut p = GetBoxModelParams::default();
+        p.backend_node_id = Some(owner.backend_node_id);
+        let m = page.execute(p).await.ok()?.result.model;
+        let q = m.content.inner();
+        Some((*q.first()?, *q.get(1)?))
+    }
+
+    /// Klik kotak chat dengan mouse sungguhan (ikut memindah fokus ke iframe-nya), lalu fokus.
+    async fn fokus(page: &Page, k: &Kotak) -> bool {
+        #[derive(serde::Deserialize)]
+        struct Titik {
+            x: f64,
+            y: f64,
+        }
+        if let Some(t) = Self::eval_in::<Option<Titik>>(page, k.ctx, INPUT_POINT_JS).await.flatten() {
+            let (ox, oy) = match &k.frame {
+                Some(f) => Self::asal_frame(page, f).await.unwrap_or((0.0, 0.0)),
+                None => (0.0, 0.0),
+            };
+            let _ = page.click(Point::new(ox + t.x, oy + t.y)).await;
+        }
+        Self::eval_bool(page, k.ctx, FOCUS_INPUT_JS).await
+    }
+
+    async fn tekan_enter(page: &Page) -> Option<()> {
+        let mut down = DispatchKeyEventParams::new(DispatchKeyEventType::KeyDown);
+        down.key = Some("Enter".into());
+        down.code = Some("Enter".into());
+        down.text = Some("\r".into());
+        down.windows_virtual_key_code = Some(13);
+        down.native_virtual_key_code = Some(13);
+        let mut up = down.clone();
+        up.r#type = DispatchKeyEventType::KeyUp;
+        up.text = None;
+        page.execute(down).await.ok()?;
+        page.execute(up).await.ok()?;
+        Some(())
+    }
+
+    /// Kotak chat belum ada: coba buka widget (tutup banner cookie, klik gelembung/peluncur),
+    /// sekali per percakapan. Widget yang dimuat belakangan diberi satu kesempatan lagi.
+    async fn buka_widget(&mut self, page: &Page) -> Option<Kotak> {
+        #[derive(serde::Deserialize)]
+        struct Titik {
+            x: f64,
+            y: f64,
+        }
+        #[derive(serde::Deserialize)]
+        struct Buka {
+            cookie: bool,
+            pts: Vec<Titik>,
+        }
+        if self.widget_tried {
+            return None;
+        }
+        self.widget_tried = true;
+        let tunggu = self.timeout.min(Duration::from_secs(7));
+        for putaran in 0..3 {
+            let Some(b) = Self::eval_in::<Buka>(page, None, OPEN_WIDGET_JS).await else {
+                return None;
+            };
+            if b.cookie {
+                tokio::time::sleep(Duration::from_millis(600)).await;
+                if let Some(k) = Self::tunggu_kotak(page, Instant::now() + Duration::from_secs(1), true).await {
+                    return Some(k);
+                }
+            }
+            for t in &b.pts {
+                tracing::info!("webchat: klik peluncur widget di ({:.0},{:.0})", t.x, t.y);
+                let _ = page.click(Point::new(t.x, t.y)).await;
+                if let Some(k) = Self::tunggu_kotak(page, Instant::now() + tunggu / 2, true).await {
+                    return Some(k);
+                }
+                if self.mulai_chat(page).await
+                    && let Some(k) = Self::tunggu_kotak(page, Instant::now() + tunggu, true).await
+                {
+                    return Some(k);
+                }
+            }
+            if putaran < 2 && b.pts.is_empty() {
+                // Skrip widget sering dimuat beberapa detik sesudah halaman.
+                tokio::time::sleep((self.timeout / 2).min(Duration::from_millis(2500))).await;
+                if let Some(k) = Self::tunggu_kotak(page, Instant::now(), true).await {
+                    return Some(k);
+                }
+                continue;
+            }
+            break;
+        }
+        None
+    }
+
+    /// Tanpa mengirim apa pun: cari kotak chat (membuka widget kalau perlu) dan laporkan
+    /// letaknya, atau alasan tidak ada. Dipakai perintah `intip` untuk memeriksa sebuah link.
+    pub async fn intip(&mut self) -> Result<String, String> {
+        let page = self.page.as_ref().ok_or("halaman belum terbuka")?.clone();
+        let batas = Instant::now() + self.timeout.min(Duration::from_secs(4));
+        let mut k = Self::tunggu_kotak(&page, batas, true).await;
+        let lewat_widget = k.is_none();
+        if k.is_none() {
+            k = self.buka_widget(&page).await;
+        }
+        if k.is_none()
+            && let Some(l) = Self::cari_kotak(&page).await
+            && Self::eval_bool(&page, l.ctx, ADA_KIRIM_JS).await
+        {
+            k = Some(l);
+        }
+        match k {
+            Some(k) => Ok(format!(
+                "kotak chat ditemukan ({}, skor {}{})",
+                match (&k.frame, k.light) {
+                    (Some(_), _) => "di dalam iframe",
+                    (None, true) => "di halaman utama",
+                    (None, false) => "di shadow DOM halaman utama",
+                },
+                k.skor,
+                if lewat_widget { ", sesudah membuka widget" } else { "" }
+            )),
+            None => {
+                let kode = Self::eval_in::<String>(&page, None, DIAG_JS)
+                    .await
+                    .unwrap_or_else(|| "kosong".into());
+                Err(alasan(&kode))
+            }
+        }
+    }
+
+    /// Klik tombol "mulai chat" di frame mana pun (langkah kedua widget). true = ada yang diklik.
+    async fn mulai_chat(&self, page: &Page) -> bool {
+        for (_, ctx) in Self::konteks(page).await {
+            if Self::eval_bool(page, ctx, MULAI_CHAT_JS).await {
+                tracing::info!("webchat: klik tombol mulai chat di widget");
+                return true;
+            }
+        }
+        false
+    }
+
+    async fn send_inner(&mut self, text: &str) -> Option<String> {
+        let page = self.page.as_ref()?.clone();
+        let mulai = Instant::now();
+        // Kotak input bisa muncul belakangan (SPA, skrip widget): tunggu sebentar.
+        let input_wait = mulai + self.timeout.min(Duration::from_secs(if self.sent_once { 3 } else { 4 }));
+        let mut kotak = Self::tunggu_kotak(&page, input_wait, true).await;
+        if kotak.is_none() {
+            kotak = self.buka_widget(&page).await;
+        }
+        // Tidak ada kotak yang meyakinkan: kotak teks polos dipakai hanya kalau ada tombol kirimnya.
+        let lemah = match kotak {
+            Some(_) => None,
+            None => match Self::cari_kotak(&page).await {
+                Some(k) if Self::eval_bool(&page, k.ctx, ADA_KIRIM_JS).await => Some(k),
+                _ => None,
+            },
+        };
+        let Some(kotak) = kotak.or(lemah) else {
+            if self.diag.is_none() {
+                let kode = Self::eval_in::<String>(&page, None, DIAG_JS)
+                    .await
+                    .unwrap_or_else(|| "kosong".into());
+                self.diag = Some(alasan(&kode));
+            }
+            return None;
+        };
+        self.diag = None;
+        // Waktu balasan dihitung sejak kotak siap (membuka widget tidak memakan jatah balasan).
+        let deadline = Instant::now() + self.timeout;
+        // Tunggu frame tenang dulu: UI yang dimuat belakangan (app Gradio, SPA, widget) jangan
+        // sampai terbaca sebagai balasan.
         let settle = if self.sent_once { SETTLE } else { SETTLE_FIRST };
         self.sent_once = true;
-        Self::wait_quiet(&page, settle, SETTLE_MAX.min(self.timeout / 2)).await;
-        let before = Self::body_text(&page).await?;
-        Self::eval_bool(&page, CLEAR_INPUT_JS).await;
-        let el = page.find_element("[data-cek-input]").await.ok()?;
-        el.click().await.ok()?;
-        if text.contains('\n') {
-            // type_str tidak kenal tombol untuk "\n", dan Enter di tengah pesan akan mengirim potongan.
-            // Pesan multi-baris dimasukkan sekaligus seperti ditempel, lalu dikirim dengan Enter.
-            page.execute(InsertTextParams::new(text)).await.ok()?;
+        Self::wait_quiet(&page, kotak.ctx, settle, SETTLE_MAX.min(self.timeout / 2)).await;
+        let before = Self::body_text(&page, kotak.ctx).await?;
+        Self::eval_bool(&page, kotak.ctx, CLEAR_INPUT_JS).await;
+        if kotak.light {
+            let el = page.find_element("[data-cek-input]").await.ok()?;
+            el.click().await.ok()?;
+            if text.contains('\n') {
+                // type_str tidak kenal tombol untuk "\n", dan Enter di tengah pesan akan mengirim potongan.
+                // Pesan multi-baris dimasukkan sekaligus seperti ditempel, lalu dikirim dengan Enter.
+                page.execute(InsertTextParams::new(text)).await.ok()?;
+            } else {
+                el.type_str(text).await.ok()?;
+            }
+            el.press_key("Enter").await.ok()?;
         } else {
-            el.type_str(text).await.ok()?;
+            // Widget di iframe atau shadow DOM: klik + fokus, tempel teks, Enter.
+            if !Self::fokus(&page, &kotak).await {
+                return None;
+            }
+            page.execute(InsertTextParams::new(text)).await.ok()?;
+            Self::tekan_enter(&page).await?;
         }
-        el.press_key("Enter").await.ok()?;
 
         let mut last = before.clone();
         let mut changed_at = Instant::now();
@@ -595,7 +1030,9 @@ impl WebchatConnector {
         let sent_at = Instant::now();
         loop {
             tokio::time::sleep(POLL).await;
-            let now = Self::body_text(&page).await.unwrap_or_else(|| last.clone());
+            let now = Self::body_text(&page, kotak.ctx)
+                .await
+                .unwrap_or_else(|| last.clone());
             if now != last {
                 last = now;
                 changed_at = Instant::now();
@@ -608,9 +1045,9 @@ impl WebchatConnector {
                 fell_back = true;
                 // Hanya kalau Enter jelas tidak mengirim (teks masih di kotak input): klik tombol kirim
                 // di form/saudara yang sama. Balasan yang sekadar lambat tidak memicu kirim ulang.
-                if Self::eval_bool(&page, INPUT_HAS_TEXT_JS).await {
+                if Self::eval_bool(&page, kotak.ctx, INPUT_HAS_TEXT_JS).await {
                     let sent = serde_json::to_string(text).unwrap_or_else(|_| "\"\"".into());
-                    Self::eval_bool(&page, &format!("{CLICK_SUBMIT_JS}({sent})")).await;
+                    Self::eval_bool(&page, kotak.ctx, &format!("{CLICK_SUBMIT_JS}({sent})")).await;
                 }
             }
             if grown.is_some() && changed_at.elapsed() >= self.quiet {
@@ -621,6 +1058,7 @@ impl WebchatConnector {
             }
         }
     }
+
 }
 
 /// Teks baru dibanding sebelum kirim; pesan kita sendiri (kalau di-echo halaman) dibuang.
@@ -689,12 +1127,18 @@ fn extract_reply(before: &str, after: &str, sent: &str) -> Option<String> {
 #[async_trait]
 impl Connector for WebchatConnector {
     async fn send(&mut self, text: &str) -> Option<String> {
-        // Batas keras: timeout + sedikit ruang untuk CDP, supaya tidak pernah menggantung.
-        let hard = self.timeout + Duration::from_secs(5);
+        // Batas keras: timeout + sedikit ruang untuk CDP, supaya tidak pernah menggantung. Pesan
+        // pertama boleh lebih lama: membuka widget chat (klik gelembung, tunggu iframe) dulu.
+        let buka = if self.sent_once { 0 } else { 22 };
+        let hard = self.timeout + Duration::from_secs(5 + buka);
         tokio::time::timeout(hard, self.send_inner(text))
             .await
             .ok()
             .flatten()
+    }
+
+    fn diagnosis(&self) -> Option<String> {
+        self.diag.clone()
     }
 
     async fn close(&mut self) {

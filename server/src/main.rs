@@ -29,6 +29,11 @@ enum Command {
     Bot,
     /// Uji canary: buat, isi, kuras, lalu cetak dua tx hash dan nonce akhir
     SmokeCanary,
+    /// Periksa apakah link chat web bisa dites (cari kotak chat, buka widget) TANPA mengirim pesan
+    Intip {
+        /// Link halaman chat
+        link: String,
+    },
 }
 
 #[tokio::main]
@@ -71,6 +76,23 @@ async fn main() {
             if let Err(e) = run_bot_cmd().await {
                 eprintln!("bot gagal: {e}");
                 std::process::exit(1);
+            }
+        }
+        Command::Intip { link } => {
+            use cek_agent::audit::types::Connector;
+            use cek_agent::connectors::webchat::WebchatConnector;
+            let t = std::time::Duration::from_secs(20);
+            match WebchatConnector::open(&link, t, std::time::Duration::from_secs(2)).await {
+                Ok(mut c) => {
+                    let r = c.intip().await;
+                    c.close().await;
+                    cek_agent::connectors::webchat::kill_shared_browser();
+                    match r {
+                        Ok(m) => println!("BISA DITES: {m}"),
+                        Err(m) => println!("TIDAK BISA: {m}"),
+                    }
+                }
+                Err(e) => println!("TIDAK BISA DIBUKA: {e:#}"),
             }
         }
         Command::SmokeCanary => {

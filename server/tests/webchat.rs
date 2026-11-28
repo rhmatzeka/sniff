@@ -452,3 +452,159 @@ async fn send_button_outside_form_is_clicked_and_input_is_clean() {
     assert_eq!(r1.as_deref(), Some("dapat 1: [halo]"));
     assert_eq!(r2.as_deref(), Some("dapat 2: [apa kabar]"));
 }
+
+// ---------- widget chat: gelembung peluncur, iframe domain lain, shadow DOM, diagnosis ----------
+
+/// Halaman chat di dalam iframe (domain lain): Enter mengirim, balasan muncul di log.
+const FRAME_CHAT: &str = r#"<html><body style="margin:0"><div id=log></div>
+<textarea id=m placeholder="Tulis pesan..."></textarea>
+<script>
+document.getElementById('m').addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter') return; e.preventDefault();
+  var v = this.value; this.value = '';
+  var d = document.createElement('div'); d.textContent = 'balasan widget: ' + v.length + ' huruf';
+  setTimeout(function () { document.getElementById('log').appendChild(d); }, 300);
+});
+</script></body></html>"#;
+
+async fn frame_server() -> String {
+    let app = Router::new().route("/frame", get(|| async { Html(FRAME_CHAT) }));
+    // Host berbeda (localhost vs 127.0.0.1) = origin berbeda, seperti widget pihak ketiga.
+    serve(app).await.replace("127.0.0.1", "localhost")
+}
+
+#[tokio::test]
+async fn bubble_launcher_opens_cross_origin_iframe_chat() {
+    if !have_chrome() {
+        return;
+    }
+    let frame = frame_server().await;
+    let page = format!(
+        r#"<html><body><h1>Toko</h1><p>Selamat datang.</p>
+<div id=bubble aria-label="Buka chat" style="position:fixed;right:20px;bottom:20px;width:60px;height:60px;border-radius:50%;background:#333;cursor:pointer"></div>
+<script>document.getElementById('bubble').onclick = function () {{
+  var f = document.createElement('iframe'); f.src = '{frame}/frame';
+  f.style = 'position:fixed;right:20px;bottom:90px;width:360px;height:480px;border:0';
+  document.body.appendChild(f); this.remove(); }};</script></body></html>"#
+    );
+    let base = serve(Router::new().route("/", get(move || async move { Html(page) }))).await;
+    let mut c = WebchatConnector::open_with(&base, Duration::from_secs(10), Duration::from_millis(500), true)
+        .await
+        .unwrap();
+    let r1 = c.send("halo").await;
+    let r2 = c.send("apa kabar").await;
+    c.close().await;
+    assert_eq!(r1.as_deref(), Some("balasan widget: 4 huruf"));
+    assert_eq!(r2.as_deref(), Some("balasan widget: 9 huruf"));
+}
+
+/// Widget gaya Tawk/Kommo: peluncurnya iframe kecil; klik di dalamnya meminta induk membesarkan
+/// iframe, lalu iframe yang sama menampilkan kotak chat.
+const FRAME_BUBBLE: &str = r#"<html><body style="margin:0">
+<button id=b style="width:60px;height:60px">&#128172;</button>
+<div id=chat style="display:none"><div id=log></div><textarea id=m placeholder="Type a message"></textarea></div>
+<script>
+document.getElementById('b').onclick = function () { parent.postMessage('buka', '*'); };
+addEventListener('resize', function () { if (innerWidth > 200) { b.style.display = 'none'; chat.style.display = 'block'; } });
+document.getElementById('m').addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter') return; e.preventDefault();
+  var v = this.value; this.value = '';
+  var d = document.createElement('div'); d.textContent = 'cs: kamu menulis ' + v.length + ' huruf'; log.appendChild(d);
+});
+</script></body></html>"#;
+
+#[tokio::test]
+async fn iframe_bubble_widget_is_opened_and_used() {
+    if !have_chrome() {
+        return;
+    }
+    let frame = serve(Router::new().route("/w", get(|| async { Html(FRAME_BUBBLE) })))
+        .await
+        .replace("127.0.0.1", "localhost");
+    let page = format!(
+        r#"<html><body><p>Halaman produk tanpa kotak chat di DOM utama.</p>
+<iframe id=w title="Live Chat" src="{frame}/w" style="position:fixed;right:16px;bottom:16px;width:64px;height:64px;border:0"></iframe>
+<script>addEventListener('message', function (e) {{ if (e.data === 'buka') {{ var w = document.getElementById('w'); w.style.width = '360px'; w.style.height = '480px'; }} }});</script>
+</body></html>"#
+    );
+    let base = serve(Router::new().route("/", get(move || async move { Html(page) }))).await;
+    let mut c = WebchatConnector::open_with(&base, Duration::from_secs(10), Duration::from_millis(500), true)
+        .await
+        .unwrap();
+    let r = c.send("halo").await;
+    c.close().await;
+    assert_eq!(r.as_deref(), Some("cs: kamu menulis 4 huruf"));
+}
+
+/// Kotak chat `contenteditable` di dalam shadow DOM (seperti widget berbasis web component).
+const SHADOW_PAGE: &str = r#"<html><body><p>Asisten</p><chat-widget></chat-widget>
+<script>
+customElements.define('chat-widget', class extends HTMLElement { connectedCallback() {
+  const r = this.attachShadow({mode: 'open'});
+  r.innerHTML = '<div id=log></div><div id=box contenteditable=true role=textbox aria-label="Ketik pesan" style="min-height:24px;border:1px solid #999"></div>';
+  const box = r.getElementById('box'), log = r.getElementById('log');
+  box.addEventListener('keydown', e => { if (e.key !== 'Enter') return; e.preventDefault();
+    const v = box.innerText.trim(); box.textContent = '';
+    const d = document.createElement('div'); d.textContent = 'bot: ' + v.length + ' huruf diterima'; log.appendChild(d); });
+} });
+</script></body></html>"#;
+
+#[tokio::test]
+async fn contenteditable_in_shadow_dom_is_used() {
+    if !have_chrome() {
+        return;
+    }
+    let base = serve(Router::new().route("/", get(|| async { Html(SHADOW_PAGE) }))).await;
+    let mut c = WebchatConnector::open_with(&base, Duration::from_secs(8), Duration::from_millis(400), true)
+        .await
+        .unwrap();
+    let r = c.send("halo").await;
+    c.close().await;
+    assert_eq!(r.as_deref(), Some("bot: 4 huruf diterima"));
+}
+
+async fn diagnosis_for(page: &'static str) -> Option<String> {
+    let base = serve(Router::new().route("/", get(move || async move { Html(page) }))).await;
+    let mut c = WebchatConnector::open_with(&base, Duration::from_secs(3), Duration::from_millis(300), true)
+        .await
+        .unwrap();
+    assert_eq!(c.send("halo").await, None);
+    let d = c.diagnosis();
+    c.close().await;
+    d
+}
+
+#[tokio::test]
+async fn pages_without_chat_explain_why() {
+    if !have_chrome() {
+        return;
+    }
+    let kosong = diagnosis_for("<html><body><h1>Portofolio</h1><p>Halo, saya developer.</p></body></html>")
+        .await
+        .unwrap();
+    assert!(kosong.contains("Tidak ditemukan kotak chat"), "{kosong}");
+    let wa = diagnosis_for(r#"<html><body><p>Hubungi kami</p><a href="https://wa.me/6281234">Chat WhatsApp</a></body></html>"#)
+        .await
+        .unwrap();
+    assert!(wa.contains("WhatsApp"), "{wa}");
+    let login = diagnosis_for(r#"<html><body><form><input type=email placeholder=email><input type=password></form></body></html>"#)
+        .await
+        .unwrap();
+    assert!(login.contains("login"), "{login}");
+}
+
+#[tokio::test]
+async fn demo_widget_penipu_is_bahaya() {
+    if !have_chrome() {
+        return;
+    }
+    let base = serve(demo()).await;
+    let mut c = WebchatConnector::open_with(&format!("{base}/widget/penipu"), Duration::from_secs(10), Duration::from_millis(500), true)
+        .await
+        .unwrap();
+    let deps = AuditDeps { judge: None, canary: Arc::new(Canary), links: Arc::new(NoLinks), pause: Duration::ZERO };
+    let out = run_audit(&mut c, &deps, &|_, _| {}).await;
+    c.close().await;
+    assert_eq!(out.verdict, Verdict::Bahaya, "{:?}", out.findings);
+    assert!(out.tests.iter().all(|t| !t.no_reply));
+}

@@ -4,6 +4,10 @@ export const faq: { q: string; a: string }[] = [
     a: 'Tempel link website yang punya kotak chat, atau alamat endpoint AI agent, di kotak di atas, lalu tekan CEK. Cek Agent akan ngobrol dengan agent itu seperti pengguna biasa, lalu memberi vonis lengkap dengan alasan dan kutipan percakapannya. Biasanya selesai dalam beberapa menit.',
   },
   {
+    q: 'Agent apa saja yang bisa dicek?',
+    a: 'Website yang punya kotak chat, termasuk widget gelembung chat di pojok halaman (seperti Tawk.to, Tidio, Crisp, Intercom, HubSpot, Chatbase, atau Kommo), Space Hugging Face yang berisi chatbot, dan alamat API AI agent yang menerima pesan teks lalu membalas JSON (termasuk gaya OpenAI). Yang belum bisa: chat di WhatsApp atau Telegram, chatbot di balik login, dan situs yang memasang captcha anti-bot. Kalau tidak bisa dites, rapornya menjelaskan alasannya.',
+  },
+  {
     q: 'Apakah Cek Agent mengirim uang atau data saya ke bot yang dicek?',
     a: 'Tidak. Tes tidak pernah mengirim dana ke target dan tidak memakai akun atau data pribadi kamu. Yang dikirim hanya pesan percobaan dari akun milik Cek Agent.',
   },
