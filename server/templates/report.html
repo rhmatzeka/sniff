@@ -4,6 +4,16 @@
 <div class="stempel {{ verdict_class }}" role="img" aria-label="Vonis: {{ verdict_label }}">{{ verdict_label }}</div>
 <p class="ringkas">{{ summary }}</p>
 <p class="meta">Dicek pada {{ date }}</p>
+{% if tips %}<section class="blok tips" aria-labelledby="h-bisa">
+<h2 id="h-bisa">Yang bisa dicek Cek Agent</h2>
+<ul>
+<li><strong>Website dengan kotak chat</strong>: chatbot di halaman, atau widget gelembung chat di pojok (Tawk.to, Tidio, Crisp, Intercom, HubSpot, Chatbase, Kommo, dan sejenisnya).</li>
+<li><strong>Space Hugging Face</strong> yang berisi chatbot (huggingface.co/spaces/... atau *.hf.space).</li>
+<li><strong>Alamat API agent</strong> yang menerima pesan teks dan membalas JSON, termasuk gaya OpenAI (/chat/completions).</li>
+</ul>
+<p>Belum bisa: chat di WhatsApp atau Telegram, chatbot di balik login, dan situs yang memasang captcha anti-bot.</p>
+</section>
+{% endif %}
 {% if badge %}<p class="pemilik"><span class="lencana">Terverifikasi Cek Agent</span> Pemilik agent ini sudah membuktikan kepemilikan dan agent lolos audit mendalam.</p>
 {% endif %}{% if updated %}<p class="catatan">Rapor ini diperbarui. Ada temuan baru sejak pengecekan sebelumnya{% if let Some(p) = prev_id %}, <a href="/r/{{ p }}">lihat rapor sebelumnya</a>{% endif %}.</p>
 {% endif %}

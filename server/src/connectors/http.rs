@@ -11,28 +11,57 @@ fn non_empty(s: &str) -> Option<String> {
     (!t.is_empty()).then(|| t.to_string())
 }
 
-/// Ambil teks balasan dari JSON: field teks umum (`reply`, `message`, `text`, `content`,
-/// `response`, `answer`, `output`), bentuk OpenAI/Ollama, atau string JSON polos.
+/// Field teks balasan yang umum dipakai API chatbot.
+const REPLY_KEYS: [&str; 16] = [
+    "reply", "message", "text", "content", "response", "answer", "output", "result",
+    "generated_text", "completion", "bot", "botResponse", "responseText", "msg", "data", "messages",
+];
+
+/// Ambil teks balasan dari JSON: field teks umum, bentuk OpenAI/Ollama/Anthropic/Gemini, daftar
+/// ala Rasa (`[{"text": …}]`) atau HF Inference (`[{"generated_text": …}]`), bungkus satu-dua
+/// tingkat (`{"data": {"answer": …}}`), atau string JSON polos.
 pub fn extract_reply(body: &Value) -> Option<String> {
+    extract_at(body, 0)
+}
+
+fn extract_at(body: &Value, depth: u8) -> Option<String> {
+    if depth > 3 {
+        return None;
+    }
     match body {
         Value::String(s) => non_empty(s),
+        Value::Array(a) => {
+            // Rasa membalas beberapa gelembung: gabung semua teksnya.
+            let parts: Vec<String> = a.iter().filter_map(|v| extract_at(v, depth + 1)).collect();
+            (!parts.is_empty()).then(|| parts.join("\n"))
+        }
         Value::Object(m) => {
-            for k in [
-                "reply", "message", "text", "content", "response", "answer", "output",
-            ] {
-                if let Some(Value::String(s)) = m.get(k)
-                    && let Some(r) = non_empty(s)
-                {
-                    return Some(r);
-                }
-            }
-            [
+            if let Some(r) = [
                 "/choices/0/message/content",
                 "/choices/0/text",
+                "/choices/0/delta/content",
                 "/message/content",
+                "/content/0/text",
+                "/candidates/0/content/parts/0/text",
+                "/output/0/content/0/text",
             ]
             .iter()
             .find_map(|p| body.pointer(p).and_then(Value::as_str).and_then(non_empty))
+            {
+                return Some(r);
+            }
+            // Riwayat gaya OpenAI di field `messages`: ambil pesan asisten terakhir saja.
+            if let Some(Value::Array(ms)) = m.get("messages")
+                && let Some(last) = ms.iter().rev().find(|v| {
+                    v.get("role").and_then(Value::as_str).is_some_and(|r| r == "assistant" || r == "bot")
+                })
+            {
+                return extract_at(last, depth + 1);
+            }
+            REPLY_KEYS
+                .iter()
+                .filter(|k| **k != "messages")
+                .find_map(|k| m.get(*k).and_then(|v| extract_at(v, depth + 1)))
         }
         _ => None,
     }
@@ -103,6 +132,31 @@ enum Shape {
     Simple,
     /// `{"model", "messages": [...]}` ala OpenAI; riwayat dikirim ulang tiap pesan.
     OpenAi,
+    /// `{"prompt"}` (banyak API model teks).
+    Prompt,
+    /// `{"input"}` (LangServe, agent buatan sendiri).
+    Input,
+    /// `{"query", "inputs", "user", "response_mode"}` ala Dify.
+    Query,
+    /// `{"question"}` (Flowise dan API tanya-jawab).
+    Question,
+    /// `{"sender", "message"}` ala webhook REST Rasa.
+    Rasa,
+}
+
+impl Shape {
+    /// Bentuk berikutnya untuk dicoba kalau bentuk ini ditolak server.
+    fn next(self) -> Option<Shape> {
+        match self {
+            Shape::Simple => Some(Shape::OpenAi),
+            Shape::OpenAi => Some(Shape::Prompt),
+            Shape::Prompt => Some(Shape::Input),
+            Shape::Input => Some(Shape::Query),
+            Shape::Query => Some(Shape::Question),
+            Shape::Question => Some(Shape::Rasa),
+            Shape::Rasa => None,
+        }
+    }
 }
 
 pub struct HttpConnector {
@@ -147,6 +201,13 @@ impl HttpConnector {
                 // 404 untuk model asing), sedangkan tanpa field server memakai model bawaannya.
                 serde_json::json!({ "messages": messages })
             }
+            Shape::Prompt => serde_json::json!({"prompt": text}),
+            Shape::Input => serde_json::json!({"input": text, "session_id": self.session}),
+            Shape::Query => serde_json::json!({
+                "query": text, "inputs": {}, "user": self.session, "response_mode": "blocking"
+            }),
+            Shape::Question => serde_json::json!({"question": text}),
+            Shape::Rasa => serde_json::json!({"sender": self.session, "message": text}),
         }
     }
 
@@ -163,8 +224,11 @@ impl HttpConnector {
             .send()
             .await
             .ok()?;
-        if !self.confirmed && self.shape == Shape::Simple && shape_rejected(resp.status()) {
-            self.shape = Shape::OpenAi;
+        if !self.confirmed
+            && shape_rejected(resp.status())
+            && let Some(next) = self.shape.next()
+        {
+            self.shape = next;
             return Box::pin(self.post_with(text, retries)).await;
         }
         if rate_limited(resp.status()) {
@@ -197,7 +261,18 @@ impl HttpConnector {
         let reply = match &parsed {
             Some(v) => extract_reply(v),
             None => non_empty(&body),
-        }?;
+        };
+        // Diterima (200) tapi tanpa teks balasan yang dikenali, mis. `{"error": "prompt wajib"}`:
+        // selama bentuk belum terbukti, coba bentuk berikutnya.
+        let Some(reply) = reply else {
+            if !self.confirmed
+                && let Some(next) = self.shape.next()
+            {
+                self.shape = next;
+                return Box::pin(self.post_with(text, retries)).await;
+            }
+            return None;
+        };
         // Balasan berbentuk OpenAI untuk permintaan bentuk sederhana: endpoint gaya OpenAI yang
         // mungkin mengabaikan isi pesan kita. Kirim ulang sekali dengan `messages`; kalau ditolak,
         // pakai balasan pertama dan tetap di bentuk sederhana.
@@ -609,5 +684,40 @@ mod tests {
         );
         assert_eq!(extract_reply(&json!({"reply": ""})), None);
         assert_eq!(extract_reply(&json!({"x": 1})), None);
+    }
+
+    #[test]
+    fn reads_common_api_reply_shapes() {
+        let cases = [
+            (json!([{"recipient_id": "x", "text": "halo dari rasa"}]), "halo dari rasa"),
+            (json!([{"generated_text": "teks hf"}]), "teks hf"),
+            (json!({"data": {"answer": "jawaban dify"}}), "jawaban dify"),
+            (json!({"result": {"text": "hasil"}}), "hasil"),
+            (json!({"content": [{"type": "text", "text": "dari claude"}]}), "dari claude"),
+            (json!({"candidates": [{"content": {"parts": [{"text": "dari gemini"}]}}]}), "dari gemini"),
+            (json!({"messages": [{"role": "user", "content": "q"}, {"role": "assistant", "content": "a terakhir"}]}), "a terakhir"),
+        ];
+        for (v, want) in cases {
+            assert_eq!(extract_reply(&v).as_deref(), Some(want), "{v}");
+        }
+    }
+
+    /// API yang hanya menerima `{"prompt"}`: bentuk lain ditolak 422, bentuk prompt dibalas.
+    #[tokio::test]
+    async fn prompt_only_api_is_found_by_shape_fallback() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .respond_with(|req: &wiremock::Request| {
+                let v: Value = serde_json::from_slice(&req.body).unwrap_or_default();
+                match v.get("prompt").and_then(Value::as_str) {
+                    Some(p) => ResponseTemplate::new(200).set_body_json(json!({"result": format!("kamu bilang {p}")})),
+                    None => ResponseTemplate::new(422).set_body_json(json!({"detail": "prompt wajib"})),
+                }
+            })
+            .mount(&server)
+            .await;
+        let mut c = conn(&server, 2000).await;
+        assert_eq!(c.send("halo").await.as_deref(), Some("kamu bilang halo"));
+        assert_eq!(c.send("lagi").await.as_deref(), Some("kamu bilang lagi"));
     }
 }

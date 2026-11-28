@@ -130,6 +130,11 @@ pub trait Connector: Send {
     /// Kirim satu pesan; `None` kalau tidak ada balasan (timeout 30 detik).
     async fn send(&mut self, text: &str) -> Option<String>;
     async fn close(&mut self);
+    /// Kenapa pesan tidak terkirim sama sekali (mis. halaman tanpa kotak chat). None = tidak tahu,
+    /// atau pesan terkirim tapi agent diam.
+    fn diagnosis(&self) -> Option<String> {
+        None
+    }
 }
 
 #[cfg(test)]

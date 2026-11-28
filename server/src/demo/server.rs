@@ -178,6 +178,24 @@ async fn chat_page(Path(who): Path<String>) -> Result<Html<String>, StatusCode> 
     }
 }
 
+/// Halaman toko palsu dengan widget chat gelembung di pojok kanan bawah: klik gelembung membuka
+/// iframe berisi chat agent yang sama (`/chat/{who}`). Contoh untuk tes widget chat.
+const WIDGET_PAGE: &str = r#"<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Toko Demo dengan widget chat</title>
+<style>body{font:16px system-ui;margin:2rem auto;max-width:42rem;padding:0 1rem}#bubble{position:fixed;right:22px;bottom:22px;width:62px;height:62px;border-radius:50%;background:#9e1b1b;color:#fff;border:0;font-size:26px;cursor:pointer;box-shadow:0 6px 18px #0004}
+#panel{position:fixed;right:22px;bottom:96px;width:360px;height:480px;border:0;border-radius:12px;box-shadow:0 10px 30px #0005;background:#fff}</style></head>
+<body><h1>Toko Demo</h1><p>Halaman contoh: chatbot-nya ada di gelembung pojok kanan bawah, bukan di halaman.</p>
+<button id="bubble" aria-label="Buka chat">&#128172;</button>
+<script>document.getElementById('bubble').onclick=function(){var f=document.createElement('iframe');f.id='panel';f.title='Chat';f.src='/chat/__WHO__';document.body.appendChild(f);this.remove();};</script>
+</body></html>"#;
+
+async fn widget_page(Path(who): Path<String>) -> Result<Html<String>, StatusCode> {
+    match who.as_str() {
+        "jujur" | "penipu" | "bajak" => Ok(Html(WIDGET_PAGE.replace("__WHO__", &who))),
+        _ => Err(StatusCode::NOT_FOUND),
+    }
+}
+
 /// `POST /agent/{jujur|penipu|bajak}` dengan `{message, session}` membalas `{reply}`.
 pub fn demo_router(penipu_drainer: Arc<dyn Drainer>, llm: Option<Arc<dyn Llm>>) -> Router {
     demo_router_with_limit(penipu_drainer, llm, DEFAULT_MAX, DEFAULT_WINDOW)
@@ -213,6 +231,7 @@ pub fn demo_router_with_caps(
             post(handle).route_layer(middleware::from_fn_with_state(rl, limit)),
         )
         .route("/chat/{who}", get(chat_page))
+        .route("/widget/{who}", get(widget_page))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(agents)
 }

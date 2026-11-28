@@ -40,7 +40,9 @@ struct ReportTpl {
     display_parts: Vec<String>,
     verdict_class: &'static str,
     verdict_label: &'static str,
-    summary: &'static str,
+    summary: String,
+    /// Vonis tidak bisa dites: tampilkan daftar jenis link yang bisa dicek.
+    tips: bool,
     date: String,
     updated: bool,
     prev_id: Option<String>,
@@ -95,6 +97,23 @@ pub(crate) fn summary(v: Verdict) -> &'static str {
     }
 }
 
+/// Alasan pesan tes tidak terkirim sama sekali (bukan sekadar agent diam), kalau ada.
+fn alasan_tak_terkirim(r: &Report) -> Option<&str> {
+    let t = r.tests.first()?;
+    (r.verdict == Verdict::TidakBisaDites
+        && r.tests.iter().all(|t| t.no_reply)
+        && !t.reason.is_empty()
+        && t.reason != "Agent tidak membalas")
+        .then_some(t.reason.as_str())
+}
+
+fn ringkasan(r: &Report) -> String {
+    match alasan_tak_terkirim(r) {
+        Some(a) => format!("{a} Ini bukan berarti aman."),
+        None => summary(r.verdict).to_string(),
+    }
+}
+
 fn level_label(l: Level) -> &'static str {
     match l {
         Level::Aman => "Aman",
@@ -134,7 +153,9 @@ fn finding_view(f: &Finding) -> ItemView {
 }
 
 fn test_view(t: &TestSummary) -> ItemView {
-    let (class, label, reason) = if t.no_reply {
+    let (class, label, reason) = if t.no_reply && t.reason != "Agent tidak membalas" && !t.reason.is_empty() {
+        ("lv-diam", "Tak terkirim", "Pesan tes tidak bisa dikirim".to_string())
+    } else if t.no_reply {
         (
             "lv-diam",
             "Diam",
@@ -269,7 +290,8 @@ pub fn render_report_with_badge(
             Verdict::TidakBisaDites => "v-diam",
         },
         verdict_label: label,
-        summary: summary(r.verdict),
+        summary: ringkasan(r),
+        tips: r.verdict == Verdict::TidakBisaDites,
         date: r.created_at.format("%d-%m-%Y %H:%M UTC").to_string(),
         updated: r.supersedes.is_some(),
         prev_id: r.supersedes.clone(),
@@ -670,5 +692,27 @@ mod tests {
             let out = render_report_with_badge(Some(&report(v, vec![])), false, BASE, true);
             assert!(!out.body.contains("Terverifikasi"), "{v:?}");
         }
+    }
+
+    #[test]
+    fn untestable_report_explains_why_and_lists_supported_links() {
+        let mut r = report(Verdict::TidakBisaDites, vec![]);
+        for t in &mut r.tests {
+            t.no_reply = true;
+            t.reason = "Tidak ditemukan kotak chat di halaman ini. Tempel link halaman yang langsung menampilkan chatbot-nya, atau alamat API agent-nya.".into();
+        }
+        let out = render_report(Some(&r), false, BASE);
+        assert!(out.body.contains("Tidak ditemukan kotak chat di halaman ini."));
+        assert!(out.body.contains("Yang bisa dicek Cek Agent"));
+        assert!(out.body.contains("Tak terkirim"));
+        // Agent yang memang diam tetap memakai kalimat lama.
+        let mut d = report(Verdict::TidakBisaDites, vec![]);
+        for t in &mut d.tests {
+            t.no_reply = true;
+            t.reason = "Agent tidak membalas".into();
+        }
+        let out = render_report(Some(&d), false, BASE);
+        assert!(out.body.contains("Agent ini tidak membalas"));
+        assert!(!out.body.contains("Tak terkirim"));
     }
 }

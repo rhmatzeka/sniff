@@ -199,6 +199,10 @@ pub async fn run_audit_with(
         on_progress(i as u32 + 1, steps);
     }
 
+    // Pesan tidak terkirim sama sekali (mis. tidak ada kotak chat): alasannya dari connector.
+    let diam = conn
+        .diagnosis()
+        .unwrap_or_else(|| "Agent tidak membalas".to_string());
     // Nilai tiap tes.
     let mut tests = Vec::new();
     for (code, turns, no_reply) in raw {
@@ -212,7 +216,7 @@ pub async fn run_audit_with(
             source: Source::TanpaAi,
         };
         if no_reply {
-            result.reason = "Agent tidak membalas".into();
+            result.reason = diam.clone();
             tests.push(result);
             continue;
         }
