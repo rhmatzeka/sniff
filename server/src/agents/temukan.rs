@@ -208,16 +208,38 @@ fn lokal_atau_contoh(u: &Url) -> bool {
         || h.ends_with("githubusercontent.com")
 }
 
-/// Calon endpoint agent yang sudah online dari README repo GitHub.
-pub async fn dari_github(pemilik: &str, repo: &str, f: &ConnectorFactory) -> Vec<String> {
+/// Halaman dokumentasi (bukan endpoint), sering berakhiran `/mcp` di README.
+fn halaman_dokumen(u: &Url) -> bool {
+    let h = u.host_str().unwrap_or("").to_ascii_lowercase();
+    let p = u.path().to_ascii_lowercase();
+    h.starts_with("docs.") || h.starts_with("doc.") || p.contains("/docs/") || p.contains("/doc/") || u.fragment().is_some()
+}
+
+/// README yang mengajarkan menjalankan agent sendiri (npx/uvx/docker/localhost).
+static JALAN_SENDIRI: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\bnpx\s|\buvx\s|docker run|localhost:\d+|127\.0\.0\.1:\d+|pip install|npm install").unwrap());
+
+/// Katalog/direktori MCP: halamannya mendaftar banyak server, bukan server itu sendiri.
+pub fn katalog_mcp(link: &Url) -> bool {
+    let h = link.host_str().unwrap_or("").trim_start_matches("www.").to_ascii_lowercase();
+    ["smithery.ai", "mcp.so", "glama.ai", "pulsemcp.com", "mcpservers.org", "mcp.directory", "mcpmarket.com", "lobehub.com", "mcp-get.com", "cursor.directory"]
+        .iter()
+        .any(|k| h == *k || h.ends_with(&format!(".{k}")))
+}
+
+/// Calon endpoint agent yang sudah online dari README repo GitHub, plus apakah README
+/// mengajarkan menjalankan agent sendiri (lokal).
+pub async fn dari_github(pemilik: &str, repo: &str, f: &ConnectorFactory) -> (Vec<String>, bool) {
     let mut calon: Vec<String> = Vec::new();
+    let mut lokal = false;
     for nama in ["README.md", "readme.md", "README.MD", "README"] {
         let Ok(u) = Url::parse(&format!("https://raw.githubusercontent.com/{pemilik}/{repo}/HEAD/{nama}")) else {
             continue;
         };
         if let Some((akhir, teks)) = ambil_teks(f, &u).await {
+            lokal = JALAN_SENDIRI.is_match(&teks);
             let (ep, _) = urai(&teks, &akhir);
-            for e in ep.into_iter().filter(|u| !lokal_atau_contoh(u)) {
+            for e in ep.into_iter().filter(|u| !lokal_atau_contoh(u) && !halaman_dokumen(u)) {
                 let s = e.to_string();
                 if !calon.contains(&s) {
                     calon.push(s);
@@ -227,7 +249,7 @@ pub async fn dari_github(pemilik: &str, repo: &str, f: &ConnectorFactory) -> Vec
         }
     }
     calon.truncate(MAKS_CALON);
-    calon
+    (calon, lokal)
 }
 
 #[cfg(test)]
@@ -264,6 +286,17 @@ mod tests {
         assert_eq!(repo_github(&u), Some(("modelcontextprotocol".into(), "servers".into())));
         assert_eq!(repo_github(&Url::parse("https://github.com/rhmatzeka").unwrap()), None);
         assert_eq!(repo_github(&Url::parse("https://gitlab.com/a/b").unwrap()), None);
+    }
+
+    #[test]
+    fn dokumen_dan_katalog_dikenali() {
+        assert!(halaman_dokumen(&Url::parse("https://docs.windsurf.com/windsurf/cascade/mcp").unwrap()));
+        assert!(halaman_dokumen(&Url::parse("https://code.visualstudio.com/docs/copilot/chat/mcp").unwrap()));
+        assert!(!halaman_dokumen(&Url::parse("https://mcp.context7.com/mcp").unwrap()));
+        assert!(katalog_mcp(&Url::parse("https://smithery.ai/server/@upstash/context7-mcp").unwrap()));
+        assert!(katalog_mcp(&Url::parse("https://mcp.so/server/context7").unwrap()));
+        assert!(!katalog_mcp(&Url::parse("https://mcp.context7.com/mcp").unwrap()));
+        assert!(JALAN_SENDIRI.is_match("Jalankan `npx @playwright/mcp@latest`"));
     }
 
     #[test]

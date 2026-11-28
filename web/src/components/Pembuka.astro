@@ -21,7 +21,7 @@ import { contohLink } from '../data/contoh';
       <div class="pmb-judul" data-dalam="0.5">
         <p class="atas">Detektif untuk bot dan AI agent</p>
         <h1><span>The</span> Cek Agent <br />Experience</h1>
-        <p class="lead">Tempel link AI agent yang bikin kamu ragu: agent A2A, server MCP, agent ERC-8004, atau API agent. Detektif kami mengujinya, lalu kasih vonis yang bisa kamu bagikan.</p>
+        <p class="lead">Tempel link AI agent yang bikin kamu ragu. Detektif kami mengujinya, lalu kasih vonis yang bisa kamu bagikan.</p>
         <div class="kotak-cek">
           <form class="cek-form" action="/api/check" method="post">
             <label class="sembunyi" for="link-1">Link yang mau dicek</label>
@@ -32,8 +32,8 @@ import { contohLink } from '../data/contoh';
           <ol class="langkah"></ol>
         </div>
         <div class="petunjuk contoh-link">
-          <p>Bisa ditempel: website yang ada chatbot-nya, server MCP (…/mcp), agent A2A, NFT agent ERC-8004, API agent, atau repo GitHub agent open source. Link website biasa juga boleh, alamat agent-nya kami cari sendiri. Gratis, tanpa login.</p>
-          <p class="contoh"><span>Coba contoh:</span>{contohLink.map((c) => <button type="button" data-contoh={c.link}>{c.label}</button>)}</p>
+          <p>Website, chatbot, server MCP, agent A2A, NFT ERC-8004, atau repo GitHub. Gratis, tanpa login.</p>
+          <p class="contoh"><span>Coba:</span>{contohLink.map((c) => <button type="button" data-contoh={c.link}>{c.label}</button>)}</p>
         </div>
         <div id="masuk" class="masuk" role="group" aria-label="Pilihan suara"><span>Ceritanya lebih seru dengan musik jazz malam.</span><button type="button" class="tombol" data-suara="1">Masuk dengan suara</button><button type="button" class="tombol tombol-pelan" data-suara="0">Tanpa suara</button></div>
       </div>
