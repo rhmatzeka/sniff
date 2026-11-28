@@ -108,14 +108,23 @@ pub async fn siapkan(target: &Target, f: &ConnectorFactory) -> Jalur {
     }
 }
 
+const ALASAN_GITHUB_LOKAL: &str = "Ini repo kode di GitHub untuk agent/server MCP yang dijalankan sendiri (lewat npx, uvx, docker, atau di komputer sendiri), jadi tidak ada alamat online yang bisa dites dari luar. Cek Agent menguji agent yang sedang berjalan, bukan membaca kodenya. Kalau kamu menjalankannya di server publik, tempel alamat /mcp-nya.";
+const ALASAN_KATALOG: &str = "Ini halaman katalog/direktori yang mendaftar banyak server MCP, bukan server itu sendiri. Tempel alamat server MCP-nya (biasanya berakhiran /mcp) atau link repo GitHub-nya.";
 const ALASAN_GITHUB: &str = "Ini link repo kode di GitHub. Cek Agent menguji agent yang sedang berjalan (mengobrol dengannya atau membaca daftar tool-nya), bukan membaca kodenya. README repo ini tidak mencantumkan alamat agent yang sudah online (URL MCP, kartu A2A, atau API). Kalau agent-nya sudah dijalankan di server, tempel alamat tempat ia berjalan.";
 
 /// Link bukan agent langsung: cari endpoint MCP/A2A di halamannya (atau README repo GitHub).
 async fn lewat_temuan(link: &str, display: &str, f: &ConnectorFactory) -> Jalur {
     let Ok(u) = url::Url::parse(link) else { return Jalur::Biasa };
     let github = temukan::repo_github(&u);
+    let katalog = temukan::katalog_mcp(&u);
+    let mut lokal = false;
     let (calon, sumber) = match &github {
-        Some((o, r)) => (temukan::dari_github(o, r, f).await, format!("README repo GitHub {o}/{r}")),
+        Some((o, r)) => {
+            let (c, l) = temukan::dari_github(o, r, f).await;
+            lokal = l;
+            (c, format!("README repo GitHub {o}/{r}"))
+        }
+        None if katalog => (Vec::new(), String::new()),
         None => (temukan::dari_situs(&u, f).await, format!("halaman {display}")),
     };
     let mut terkunci: Option<String> = None;
@@ -141,14 +150,9 @@ async fn lewat_temuan(link: &str, display: &str, f: &ConnectorFactory) -> Jalur 
             Err(mcp::Gagal::Kunci) => {
                 terkunci.get_or_insert_with(|| c.clone());
             }
-            Err(_) => {
-                // Mungkin agent A2A di alamat itu.
-                if let Some(j) = sebagai_agent(c, display, f, "", &catatan).await
-                    && !matches!(j, Jalur::Biasa)
-                {
-                    return j;
-                }
-            }
+            // Bukan MCP: dilewati. Kartu A2A hanya dari alamat kartu itu sendiri, supaya tidak
+            // mengaudit agent milik domain lain (mis. situs dokumentasi yang disebut di README).
+            Err(_) => {}
         }
     }
     let kunci = terkunci.map(|c| {
@@ -162,8 +166,13 @@ async fn lewat_temuan(link: &str, display: &str, f: &ConnectorFactory) -> Jalur 
     });
     match (github, kunci) {
         (Some(_), Some(o)) => Jalur::Hasil(o),
-        (Some(_), None) => Jalur::Hasil(mcp::tidak_bisa("Repo GitHub", display, ALASAN_GITHUB)),
+        (Some(_), None) => Jalur::Hasil(mcp::tidak_bisa(
+            "Repo GitHub",
+            display,
+            if lokal { ALASAN_GITHUB_LOKAL } else { ALASAN_GITHUB },
+        )),
         (None, Some(o)) => Jalur::Cadangan(o),
+        (None, None) if katalog => Jalur::Hasil(mcp::tidak_bisa("Katalog MCP", display, ALASAN_KATALOG)),
         (None, None) => Jalur::Biasa,
     }
 }

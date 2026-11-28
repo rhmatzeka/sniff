@@ -104,7 +104,13 @@ pub async fn create_check_opsi(
     if !opsi.baru
         && let Some(report) = store.latest_report_for_target(&target.id).await?
     {
-        let recheck_at = report.created_at + Duration::hours(24);
+        // Rapor "tidak bisa dites" cepat basi (agent baru online, Cek Agent diperbaiki): 30 menit.
+        let umur = if report.verdict == crate::audit::types::Verdict::TidakBisaDites {
+            Duration::minutes(30)
+        } else {
+            Duration::hours(24)
+        };
+        let recheck_at = report.created_at + umur;
         if recheck_at > now {
             return Ok(CheckResult::Cached { report, recheck_at });
         }
@@ -292,6 +298,24 @@ mod tests {
             create_check("https://whatsapp-bot.example.com/chat", "u1", &s, t0()).await.unwrap(),
             CheckResult::Job(_)
         ));
+    }
+
+    #[tokio::test]
+    async fn rapor_tidak_bisa_dites_hanya_disimpan_30_menit() {
+        let s = store().await;
+        let t = crate::audit::target::detect_target("diam.id/chat").unwrap();
+        let outcome = AuditOutcome {
+            verdict: Verdict::TidakBisaDites,
+            findings: vec![],
+            tests: vec![],
+            canary_address: None,
+            profil: None,
+        };
+        s.save_report(&build_report(&t, &outcome, t0())).await.unwrap();
+        let r = create_check("diam.id/chat", "u1", &s, t0() + Duration::minutes(10)).await.unwrap();
+        assert!(matches!(r, CheckResult::Cached { .. }));
+        let r = create_check("diam.id/chat", "u1", &s, t0() + Duration::minutes(31)).await.unwrap();
+        assert!(matches!(r, CheckResult::Job(_)));
     }
 
     #[tokio::test]
