@@ -38,7 +38,9 @@ import Base from '../layouts/Base.astro';
     <div id="langkah-pasang" hidden>
       <p id="petunjuk"></p>
       <p><code id="kode" class="kode"></code></p>
-      <button id="sudah" class="tombol" type="button">Saya sudah pasang</button>
+      <label class="label-email" for="email">Email untuk bukti pembayaran</label>
+      <input id="email" class="isian-email" type="email" autocomplete="email" inputmode="email" placeholder="kamu@contoh.id" required />
+      <button id="sudah" class="tombol" type="button">Saya sudah pasang, lanjut bayar</button>
     </div>
     <p id="pemilik-status" class="status" role="status"></p>
   </section>

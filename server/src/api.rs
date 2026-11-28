@@ -1,8 +1,8 @@
 use crate::audit::target::detect_target;
 use crate::audit::types::{TargetKind, Verdict};
 use crate::owner::{
-    OwnerCfg, create_qris_transaction_at, format_idr, new_code, verify_midtrans_signature,
-    verify_ownership, well_known_url,
+    OwnerCfg, Pembeli, create_qris_transaction_at, format_idr, new_code, rupiah,
+    verify_ownership, verify_paymenku_signature, well_known_url,
 };
 use crate::render::{fill_shell, render_report_with_badge, robots_txt, sitemap_xml};
 use crate::service::{CheckError, CheckResult, check_error_text};
@@ -169,7 +169,7 @@ pub fn api_router(state: AppState) -> Router {
         .route("/api/owner/price", get(owner_price))
         .route("/api/owner/claim", post(owner_claim))
         .route("/api/owner/verify", post(owner_verify))
-        .route("/api/owner/midtrans", post(owner_midtrans))
+        .route("/api/owner/paymenku", post(owner_paymenku))
         .route("/api/admin/flags", get(admin_flags))
         .route("/api/admin/pemilik", get(admin_pemilik))
         .route("/api/admin/reports/{id}/hide", post(admin_hide))
@@ -459,7 +459,7 @@ async fn owner_price(State(st): State<AppState>) -> Response {
     Json(json!({
         "price": st.owner.price_idr,
         "label": format_idr(st.owner.price_idr),
-        "enabled": st.owner.server_key.is_some(),
+        "enabled": st.owner.bayar_aktif(),
     }))
     .into_response()
 }
@@ -542,13 +542,34 @@ const VERIFY_PER_HOUR: u32 = 10;
 const REUSE_ORDER_MINUTES: i64 = 15;
 const NO_PAY: &str = "Pembayaran belum aktif";
 
+#[derive(Deserialize)]
+struct VerifyBody {
+    link: String,
+    /// Email pembeli untuk bukti bayar (wajib di Paymenku); tidak disimpan.
+    #[serde(default)]
+    email: String,
+}
+
+/// Bentuk email sederhana: ada satu `@`, domain bertitik, tanpa spasi, maks 254 karakter.
+fn email_wajar(e: &str) -> bool {
+    let e = e.trim();
+    let Some((lokal, domain)) = e.split_once('@') else { return false };
+    e.len() <= 254
+        && !lokal.is_empty()
+        && domain.contains('.')
+        && !domain.starts_with('.')
+        && !domain.ends_with('.')
+        && !e.contains(char::is_whitespace)
+        && !domain.contains('@')
+}
+
 async fn owner_verify(
     State(st): State<AppState>,
     headers: HeaderMap,
     peer: Option<Extension<ConnectInfo<SocketAddr>>>,
     body: Bytes,
 ) -> Response {
-    let Ok(CheckBody { link, .. }) = serde_json::from_slice(&body) else {
+    let Ok(VerifyBody { link, email }) = serde_json::from_slice(&body) else {
         return err(
             StatusCode::BAD_REQUEST,
             check_error_text(CheckError::LinkTidakDikenal),
@@ -641,7 +662,7 @@ async fn owner_verify(
     if owner.paid_at.is_some() {
         return Json(json!({ "verified": true, "paid": true })).into_response();
     }
-    let Some(key) = cfg.server_key.as_deref() else {
+    let (true, Some(key)) = (cfg.bayar_aktif(), cfg.server_key.as_deref()) else {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             Json(json!({ "error": NO_PAY, "verified": true })),
@@ -665,19 +686,33 @@ async fn owner_verify(
         Ok(None) => {}
         Err(e) => return internal(e),
     }
+    if !email_wajar(&email) {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({
+                "error": "Isi email yang benar untuk bukti pembayaran.",
+                "verified": true,
+                "needEmail": true,
+            })),
+        )
+            .into_response();
+    }
     let order_id = format!("cek-{}", uuid::Uuid::new_v4().simple());
+    let pembeli = Pembeli { nama: "Pemilik agent", email: email.trim() };
     let url = match create_qris_transaction_at(
         &cfg.client,
-        &cfg.midtrans_url,
+        &cfg.paymenku_url,
         &order_id,
         cfg.price_idr,
         key,
+        &pembeli,
+        &cfg.return_url,
     )
     .await
     {
         Ok(url) => url,
         Err(e) => {
-            tracing::error!("midtrans: {e:#}");
+            tracing::error!("paymenku: {e:#}");
             return err(
                 StatusCode::BAD_GATEWAY,
                 "Tagihan belum bisa dibuat. Coba lagi sebentar lagi.",
@@ -696,65 +731,59 @@ async fn owner_verify(
 
 #[derive(Deserialize, Default)]
 #[serde(default)]
-struct MidtransNotif {
-    order_id: String,
-    status_code: String,
-    gross_amount: String,
-    signature_key: String,
-    transaction_status: String,
-    fraud_status: String,
+struct PaymenkuNotif {
+    event: String,
+    trx_id: String,
+    reference_id: String,
+    status: String,
+    amount: String,
+    is_sandbox: Option<bool>,
 }
 
-async fn owner_midtrans(State(st): State<AppState>, body: Bytes) -> Response {
-    let Some(key) = st.owner.server_key.as_deref() else {
+/// Webhook Paymenku (`payment.status_updated`). Tanda tangan HMAC dicek atas isi mentah; status
+/// `paid` dengan nominal minimal sebesar pesanan dan mode (sandbox/live) yang cocok melunasi
+/// pesanan. Notifikasi ganda aman: pesanan hanya bisa lunas sekali.
+async fn owner_paymenku(State(st): State<AppState>, headers: HeaderMap, body: Bytes) -> Response {
+    let Some(secret) = st.owner.webhook_secret.as_deref().filter(|_| st.owner.bayar_aktif()) else {
         return err(StatusCode::SERVICE_UNAVAILABLE, NO_PAY);
     };
-    let Ok(n) = serde_json::from_slice::<MidtransNotif>(&body) else {
+    let h = |k: &str| headers.get(k).and_then(|v| v.to_str().ok()).unwrap_or("");
+    if !verify_paymenku_signature(
+        secret,
+        h("x-paymenku-timestamp"),
+        &body,
+        h("x-paymenku-signature"),
+        chrono::Utc::now().timestamp(),
+    ) {
+        return err(StatusCode::UNAUTHORIZED, "Tanda tangan tidak valid.");
+    }
+    let Ok(n) = serde_json::from_slice::<PaymenkuNotif>(&body) else {
         return err(StatusCode::BAD_REQUEST, "Notifikasi tidak valid.");
     };
-    if !verify_midtrans_signature(
-        &n.order_id,
-        &n.status_code,
-        &n.gross_amount,
-        key,
-        &n.signature_key,
-    ) {
-        return err(StatusCode::FORBIDDEN, "Tanda tangan tidak valid.");
+    if !n.event.is_empty() && n.event != "payment.status_updated" {
+        return Json(json!({ "ok": true })).into_response();
     }
-    let paid = n.status_code == "200"
-        && (n.transaction_status == "settlement"
-            || (n.transaction_status == "capture" && n.fraud_status == "accept"));
-    // Nominal harus bilangan bulat rupiah; dicocokkan dengan nominal pesanan itu sendiri.
-    let amount = n
-        .gross_amount
-        .parse::<f64>()
-        .ok()
-        .filter(|a| *a >= 0.0 && (a - a.round()).abs() < 0.005)
-        .map(|a| a.round() as u64);
-    if paid {
-        let Some(amount) = amount else {
-            tracing::warn!(
-                "notifikasi {}: nominal {} tidak valid",
-                n.order_id,
-                n.gross_amount
-            );
-            return Json(json!({ "ok": true })).into_response();
-        };
-        match st
-            .store
-            .settle_order(&n.order_id, amount, chrono::Utc::now())
-            .await
-        {
-            Ok(Some(job)) => {
-                tracing::info!(
-                    "audit mendalam {} dibuat untuk {}",
-                    job.id,
-                    job.target.display
-                )
-            }
-            Ok(None) => {}
-            Err(e) => return internal(e),
+    if n.status != "paid" {
+        return Json(json!({ "ok": true })).into_response();
+    }
+    if n.is_sandbox.is_some_and(|sb| sb != st.owner.sandbox()) {
+        tracing::warn!("webhook {}: mode sandbox tidak cocok dengan kunci, diabaikan", n.trx_id);
+        return Json(json!({ "ok": true })).into_response();
+    }
+    let Some(dibayar) = rupiah(&n.amount) else {
+        tracing::warn!("webhook {}: nominal {} tidak valid", n.trx_id, n.amount);
+        return Json(json!({ "ok": true })).into_response();
+    };
+    match st
+        .store
+        .settle_order(&n.reference_id, dibayar, chrono::Utc::now())
+        .await
+    {
+        Ok(Some(job)) => {
+            tracing::info!("audit mendalam {} dibuat untuk {}", job.id, job.target.display)
         }
+        Ok(None) => {}
+        Err(e) => return internal(e),
     }
     Json(json!({ "ok": true })).into_response()
 }
@@ -779,7 +808,11 @@ mod tests {
             public_base_url: "https://x.test".into(),
             shutdown: Default::default(),
             owner: {
-                let mut o = crate::owner::OwnerCfg::new(Some("SB-kunci".into()), 149_000);
+                let mut o = crate::owner::OwnerCfg::new(
+                    Some("sk_test_kunci".into()),
+                    Some(RAHASIA_WEBHOOK.into()),
+                    149_000,
+                );
                 o.allow_private = true;
                 o.verify_cooldown = std::time::Duration::ZERO;
                 o
@@ -1510,25 +1543,51 @@ mod tests {
     use wiremock::matchers::{method as wm_method, path as wm_path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
-    fn sign(order: &str, status: &str, gross: &str) -> String {
-        use sha2::Sha512;
-        hex::encode(Sha512::digest(format!("{order}{status}{gross}SB-kunci")))
-    }
+    const RAHASIA_WEBHOOK: &str = "rahasia-webhook";
 
-    fn notif(order: &str, status: &str, tstatus: &str, sig: Option<String>) -> String {
+    /// Isi webhook Paymenku `payment.status_updated`.
+    fn notif(order: &str, status: &str, amount: &str, sandbox: bool) -> String {
         json!({
-            "order_id": order, "status_code": status, "gross_amount": "149000.00",
-            "signature_key": sig.unwrap_or_else(|| sign(order, status, "149000.00")),
-            "transaction_status": tstatus, "fraud_status": "accept",
+            "event": "payment.status_updated", "trx_id": "SBOX1", "reference_id": order,
+            "status": status, "amount": amount, "total_fee": "1243.00", "amount_received": "147757.00",
+            "payment_channel": "qris", "customer_name": "Pemilik agent", "customer_email": "a@b.id",
+            "paid_at": "2026-11-28T20:00:00+07:00", "is_sandbox": sandbox,
         })
         .to_string()
     }
 
-    /// Server palsu: berkas bukti situs + Midtrans. Mengembalikan (state, link, kode).
+    fn tanda(body: &str, ts: &str, secret: &str) -> String {
+        use hmac::{Hmac, Mac};
+        let mut mac = Hmac::<sha2::Sha256>::new_from_slice(secret.as_bytes()).unwrap();
+        mac.update(format!("{ts}.{body}").as_bytes());
+        hex::encode(mac.finalize().into_bytes())
+    }
+
+    /// Kirim webhook bertanda tangan benar (atau `sig` pengganti).
+    async fn webhook(st: &AppState, body: &str, sig: Option<&str>) -> (StatusCode, String) {
+        let ts = chrono::Utc::now().timestamp().to_string();
+        let benar = tanda(body, &ts, RAHASIA_WEBHOOK);
+        let h = [
+            ("x-paymenku-timestamp", ts.as_str()),
+            ("x-paymenku-signature", sig.unwrap_or(&benar)),
+            ("content-type", "application/json"),
+        ];
+        call(st, "POST", "/api/owner/paymenku", Some(body), &h).await
+    }
+
+    async fn bayar(st: &AppState, order: &str) -> StatusCode {
+        webhook(st, &notif(order, "paid", "149000.00", true), None).await.0
+    }
+
+    async fn sudah_bayar(st: &AppState, t: &crate::audit::types::Target) -> bool {
+        st.store.get_owner(&t.id).await.unwrap().unwrap().paid_at.is_some()
+    }
+
+    /// Server palsu: berkas bukti situs + API Paymenku. Mengembalikan (state, link, kode).
     async fn owner_setup(with_key: bool) -> (AppState, MockServer, String, String) {
         let s = MockServer::start().await;
         let mut st = state().await;
-        st.owner.midtrans_url = format!("{}/snap/v1/transactions", s.uri());
+        st.owner.paymenku_url = format!("{}/api/v1", s.uri());
         if !with_key {
             st.owner.server_key = None;
         }
@@ -1553,9 +1612,11 @@ mod tests {
             .mount(s)
             .await;
         Mock::given(wm_method("POST"))
-            .and(wm_path("/snap/v1/transactions"))
-            .respond_with(ResponseTemplate::new(201).set_body_json(json!({
-                "token": "t", "redirect_url": "https://app.sandbox.midtrans.com/snap/v4/redirection/t"
+            .and(wm_path("/api/v1/transaction/create"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "status": "success",
+                "data": {"trx_id": "SBOX1", "status": "pending", "amount": "149000.00",
+                    "pay_url": "https://paymenku.com/pay/SBOX1"}
             })))
             .mount(s)
             .await;
@@ -1663,82 +1724,87 @@ mod tests {
         assert_eq!(s, StatusCode::NOT_FOUND);
     }
 
-    #[tokio::test]
-    async fn verify_ok_returns_midtrans_redirect_and_stores_order() {
-        let (st, s, link, kode) = owner_setup(true).await;
-        serve_proof(&s, &kode).await;
-        let (code, b) = call(
-            &st,
+    async fn post_verify_email(st: &AppState, link: &str, email: &str) -> (StatusCode, serde_json::Value) {
+        let (c, b) = call(
+            st,
             "POST",
             "/api/owner/verify",
-            Some(&json!({ "link": link }).to_string()),
+            Some(&json!({ "link": link, "email": email }).to_string()),
             &[],
         )
         .await;
-        assert_eq!(code, StatusCode::OK, "{b}");
-        assert!(
-            json(&b)["redirectUrl"]
-                .as_str()
-                .unwrap()
-                .contains("midtrans.com")
-        );
+        (c, json(&b))
+    }
+
+    async fn post_verify(st: &AppState, link: &str) -> (StatusCode, serde_json::Value) {
+        post_verify_email(st, link, "pemilik@contoh.id").await
+    }
+
+    #[tokio::test]
+    async fn verify_ok_returns_paymenku_pay_url_and_stores_order() {
+        let (st, s, link, kode) = owner_setup(true).await;
+        serve_proof(&s, &kode).await;
+        let (code, v) = post_verify(&st, &link).await;
+        assert_eq!(code, StatusCode::OK, "{v}");
+        assert_eq!(v["redirectUrl"], "https://paymenku.com/pay/SBOX1");
         let t = detect_target(&link).unwrap();
         let o = st.store.get_owner(&t.id).await.unwrap().unwrap();
         assert!(o.verified_at.is_some() && o.paid_at.is_none());
-        assert!(st.store.latest_order(&t.id).await.unwrap().is_some());
+        let order = st.store.latest_order(&t.id).await.unwrap().unwrap();
+        // tagihan dikirim dengan reference_id = order_id, QRIS, email pembeli
+        let req = s
+            .received_requests()
+            .await
+            .unwrap()
+            .into_iter()
+            .find(|r| r.url.path() == "/api/v1/transaction/create")
+            .unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+        assert_eq!(body["reference_id"], order.order_id);
+        assert_eq!(body["channel_code"], "qris");
+        assert_eq!(body["amount"], 149000);
+        assert_eq!(body["customer_email"], "pemilik@contoh.id");
+        assert_eq!(req.headers.get("authorization").unwrap(), "Bearer sk_test_kunci");
+    }
+
+    #[tokio::test]
+    async fn verify_without_email_is_verified_but_asks_email() {
+        let (st, s, link, kode) = owner_setup(true).await;
+        serve_proof(&s, &kode).await;
+        for e in ["", "bukan-email", "a@b", "a b@c.id"] {
+            let (code, v) = post_verify_email(&st, &link, e).await;
+            assert_eq!(code, StatusCode::UNPROCESSABLE_ENTITY, "{e}");
+            assert_eq!(v["needEmail"], true);
+            assert_eq!(v["verified"], true);
+        }
+        let t = detect_target(&link).unwrap();
+        assert!(st.store.latest_order(&t.id).await.unwrap().is_none());
     }
 
     #[tokio::test]
     async fn verify_without_server_key_still_verifies_but_pay_is_503() {
         let (st, s, link, kode) = owner_setup(false).await;
         serve_proof(&s, &kode).await;
-        let (code, b) = call(
-            &st,
-            "POST",
-            "/api/owner/verify",
-            Some(&json!({ "link": link }).to_string()),
-            &[],
-        )
-        .await;
-        assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE, "{b}");
-        assert_eq!(json(&b)["error"], "Pembayaran belum aktif");
-        assert_eq!(json(&b)["verified"], true);
+        let (code, v) = post_verify(&st, &link).await;
+        assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE, "{v}");
+        assert_eq!(v["error"], "Pembayaran belum aktif");
+        assert_eq!(v["verified"], true);
         let t = detect_target(&link).unwrap();
-        assert!(
-            st.store
-                .get_owner(&t.id)
-                .await
-                .unwrap()
-                .unwrap()
-                .verified_at
-                .is_some()
-        );
-        let (code, _) = call(&st, "POST", "/api/owner/midtrans", Some("{}"), &[]).await;
+        assert!(st.store.get_owner(&t.id).await.unwrap().unwrap().verified_at.is_some());
+        let (code, _) = webhook(&st, &notif("x", "paid", "149000.00", true), None).await;
         assert_eq!(code, StatusCode::SERVICE_UNAVAILABLE);
     }
 
     async fn verified_order(st: &AppState, s: &MockServer, link: &str, kode: &str) -> String {
         serve_proof(s, kode).await;
-        let (code, b) = call(
-            st,
-            "POST",
-            "/api/owner/verify",
-            Some(&json!({ "link": link }).to_string()),
-            &[],
-        )
-        .await;
-        assert_eq!(code, StatusCode::OK, "{b}");
+        let (code, v) = post_verify(st, link).await;
+        assert_eq!(code, StatusCode::OK, "{v}");
         let t = detect_target(link).unwrap();
-        st.store
-            .latest_order(&t.id)
-            .await
-            .unwrap()
-            .unwrap()
-            .order_id
+        st.store.latest_order(&t.id).await.unwrap().unwrap().order_id
     }
 
     #[tokio::test]
-    async fn settlement_pays_once_and_creates_one_deep_job() {
+    async fn paid_webhook_pays_once_and_creates_one_deep_job() {
         let (st, s, link, kode) = owner_setup(true).await;
         let order = verified_order(&st, &s, &link, &kode).await;
         let t = detect_target(&link).unwrap();
@@ -1755,133 +1821,85 @@ mod tests {
                 .unwrap();
         }
         for _ in 0..2 {
-            let (code, b) = call(
-                &st,
-                "POST",
-                "/api/owner/midtrans",
-                Some(&notif(&order, "200", "settlement", None)),
-                &[],
-            )
-            .await;
-            assert_eq!(code, StatusCode::OK, "{b}");
+            assert_eq!(bayar(&st, &order).await, StatusCode::OK);
         }
-        let o = st.store.get_owner(&t.id).await.unwrap().unwrap();
-        assert!(o.paid_at.is_some());
-        let job = st
-            .store
-            .active_job_for_target(&t.id)
-            .await
-            .unwrap()
-            .unwrap();
+        assert!(sudah_bayar(&st, &t).await);
+        let job = st.store.active_job_for_target(&t.id).await.unwrap().unwrap();
         assert!(job.deep);
         assert_eq!(job.requester, format!("owner:{}", t.id));
         let n = st
             .store
-            .count_jobs_since(
-                &format!("owner:{}", t.id),
-                chrono::Utc::now() - chrono::Duration::hours(1),
-            )
+            .count_jobs_since(&format!("owner:{}", t.id), chrono::Utc::now() - chrono::Duration::hours(1))
             .await
             .unwrap();
         assert_eq!(n, 7, "6 job pancingan + tepat 1 job deep");
     }
 
     #[tokio::test]
-    async fn capture_accept_pays_but_challenge_and_pending_do_not() {
+    async fn pending_expired_and_other_events_do_not_pay() {
         let (st, s, link, kode) = owner_setup(true).await;
         let order = verified_order(&st, &s, &link, &kode).await;
         let t = detect_target(&link).unwrap();
-        for ts in ["pending", "expire", "deny", "cancel"] {
-            let (code, _) = call(
-                &st,
-                "POST",
-                "/api/owner/midtrans",
-                Some(&notif(&order, "201", ts, None)),
-                &[],
-            )
-            .await;
+        for status in ["pending", "expired", "failed"] {
+            let (code, _) = webhook(&st, &notif(&order, status, "149000.00", true), None).await;
             assert_eq!(code, StatusCode::OK);
         }
-        let challenge = json!({
-            "order_id": order, "status_code": "200", "gross_amount": "149000.00",
-            "signature_key": sign(&order, "200", "149000.00"),
-            "transaction_status": "capture", "fraud_status": "challenge",
-        })
-        .to_string();
-        call(&st, "POST", "/api/owner/midtrans", Some(&challenge), &[]).await;
-        assert!(
-            st.store
-                .get_owner(&t.id)
-                .await
-                .unwrap()
-                .unwrap()
-                .paid_at
-                .is_none()
-        );
-        let accept = challenge.replace("challenge", "accept");
-        call(&st, "POST", "/api/owner/midtrans", Some(&accept), &[]).await;
-        assert!(
-            st.store
-                .get_owner(&t.id)
-                .await
-                .unwrap()
-                .unwrap()
-                .paid_at
-                .is_some()
-        );
+        let lain = notif(&order, "paid", "149000.00", true).replace("payment.status_updated", "payout.done");
+        webhook(&st, &lain, None).await;
+        assert!(!sudah_bayar(&st, &t).await);
+        assert_eq!(bayar(&st, &order).await, StatusCode::OK);
+        assert!(sudah_bayar(&st, &t).await);
     }
 
     #[tokio::test]
-    async fn bad_signature_or_wrong_amount_does_not_pay() {
+    async fn bad_signature_old_timestamp_or_underpaid_does_not_pay() {
         let (st, s, link, kode) = owner_setup(true).await;
         let order = verified_order(&st, &s, &link, &kode).await;
         let t = detect_target(&link).unwrap();
-        let (code, _) = call(
-            &st,
-            "POST",
-            "/api/owner/midtrans",
-            Some(&notif(&order, "200", "settlement", Some("00".into()))),
-            &[],
-        )
-        .await;
-        assert_eq!(code, StatusCode::FORBIDDEN);
-        let cheap = json!({
-            "order_id": order, "status_code": "200", "gross_amount": "1000.00",
-            "signature_key": sign(&order, "200", "1000.00"),
-            "transaction_status": "settlement",
-        })
-        .to_string();
-        call(&st, "POST", "/api/owner/midtrans", Some(&cheap), &[]).await;
-        assert!(
-            st.store
-                .get_owner(&t.id)
-                .await
-                .unwrap()
-                .unwrap()
-                .paid_at
-                .is_none()
-        );
-        assert!(
-            st.store
-                .active_job_for_target(&t.id)
-                .await
-                .unwrap()
-                .is_none()
-        );
+        let body = notif(&order, "paid", "149000.00", true);
+        let (code, _) = webhook(&st, &body, Some("00")).await;
+        assert_eq!(code, StatusCode::UNAUTHORIZED);
+        // ditandatangani dengan rahasia lain
+        let ts = chrono::Utc::now().timestamp().to_string();
+        let palsu = tanda(&body, &ts, "rahasia-lain");
+        let (code, _) = call(&st, "POST", "/api/owner/paymenku", Some(&body),
+            &[("x-paymenku-timestamp", ts.as_str()), ("x-paymenku-signature", palsu.as_str())]).await;
+        assert_eq!(code, StatusCode::UNAUTHORIZED);
+        // tanda tangan benar tapi timestamp sejam lalu (kiriman ulang)
+        let tua = (chrono::Utc::now().timestamp() - 3600).to_string();
+        let sig_tua = tanda(&body, &tua, RAHASIA_WEBHOOK);
+        let (code, _) = call(&st, "POST", "/api/owner/paymenku", Some(&body),
+            &[("x-paymenku-timestamp", tua.as_str()), ("x-paymenku-signature", sig_tua.as_str())]).await;
+        assert_eq!(code, StatusCode::UNAUTHORIZED);
+        // kurang bayar
+        webhook(&st, &notif(&order, "paid", "1000.00", true), None).await;
+        assert!(!sudah_bayar(&st, &t).await);
+        assert!(st.store.active_job_for_target(&t.id).await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn paying_more_because_fee_is_on_customer_still_pays() {
+        let (st, s, link, kode) = owner_setup(true).await;
+        let order = verified_order(&st, &s, &link, &kode).await;
+        let t = detect_target(&link).unwrap();
+        webhook(&st, &notif(&order, "paid", "150243.00", true), None).await;
+        assert!(sudah_bayar(&st, &t).await);
+    }
+
+    #[tokio::test]
+    async fn sandbox_mismatch_is_ignored() {
+        let (st, s, link, kode) = owner_setup(true).await;
+        let order = verified_order(&st, &s, &link, &kode).await;
+        let t = detect_target(&link).unwrap();
+        // kunci sk_test_ (sandbox) tapi notifikasi mengaku live
+        webhook(&st, &notif(&order, "paid", "149000.00", false), None).await;
+        assert!(!sudah_bayar(&st, &t).await);
     }
 
     #[tokio::test]
     async fn unknown_order_is_ignored_with_200() {
         let st = state().await;
-        let (code, _) = call(
-            &st,
-            "POST",
-            "/api/owner/midtrans",
-            Some(&notif("nope", "200", "settlement", None)),
-            &[],
-        )
-        .await;
-        assert_eq!(code, StatusCode::OK);
+        assert_eq!(bayar(&st, "nope").await, StatusCode::OK);
     }
 
     #[tokio::test]
@@ -1891,11 +1909,7 @@ mod tests {
         let t = detect_target(&link).unwrap();
         // Rapor dari job biasa sebelum bayar: tanpa lencana.
         let normal = saved_report(&st, &link).await;
-        let j = st
-            .store
-            .create_job(&t, "u1", chrono::Utc::now())
-            .await
-            .unwrap();
+        let j = st.store.create_job(&t, "u1", chrono::Utc::now()).await.unwrap();
         st.store
             .update_job(
                 &j.id,
@@ -1908,51 +1922,21 @@ mod tests {
             .await
             .unwrap();
         assert!(!st.store.report_has_owner_badge(&normal).await.unwrap());
-        call(
-            &st,
-            "POST",
-            "/api/owner/midtrans",
-            Some(&notif(&order, "200", "settlement", None)),
-            &[],
-        )
-        .await;
+        bayar(&st, &order).await;
         assert!(
             !st.store.report_has_owner_badge(&normal).await.unwrap(),
             "job biasa tidak dapat lencana"
         );
         // Rapor dari job deep setelah bayar.
-        let deep = st
-            .store
-            .active_job_for_target(&t.id)
-            .await
-            .unwrap()
-            .unwrap();
+        let deep = st.store.active_job_for_target(&t.id).await.unwrap().unwrap();
         let mut r = normal.clone();
         r.id = "rapor-deep".into();
         st.store.save_report(&r).await.unwrap();
         st.store
-            .update_job(
-                &deep.id,
-                JobPatch {
-                    report_id: Some(r.id.clone()),
-                    ..Default::default()
-                },
-            )
+            .update_job(&deep.id, JobPatch { report_id: Some(r.id.clone()), ..Default::default() })
             .await
             .unwrap();
         assert!(st.store.report_has_owner_badge(&r).await.unwrap());
-    }
-
-    async fn post_verify(st: &AppState, link: &str) -> (StatusCode, serde_json::Value) {
-        let (c, b) = call(
-            st,
-            "POST",
-            "/api/owner/verify",
-            Some(&json!({ "link": link }).to_string()),
-            &[],
-        )
-        .await;
-        (c, json(&b))
     }
 
     #[tokio::test]
@@ -1969,7 +1953,7 @@ mod tests {
             .iter()
             .filter(|r| r.method.as_str() == "POST")
             .count();
-        assert_eq!(posts, 1, "hanya satu tagihan ke Midtrans");
+        assert_eq!(posts, 1, "hanya satu tagihan ke Paymenku");
     }
 
     #[tokio::test]
@@ -1983,55 +1967,19 @@ mod tests {
             .await
             .unwrap();
         for _ in 0..2 {
-            let (c, _) = call(
-                &st,
-                "POST",
-                "/api/owner/midtrans",
-                Some(&notif(&first, "200", "settlement", None)),
-                &[],
-            )
-            .await;
-            assert_eq!(c, StatusCode::OK);
+            assert_eq!(bayar(&st, &first).await, StatusCode::OK);
         }
-        assert!(
+        assert!(sudah_bayar(&st, &t).await);
+        let hitung = || async {
             st.store
-                .get_owner(&t.id)
+                .count_jobs_since(&format!("owner:{}", t.id), chrono::Utc::now() - chrono::Duration::hours(1))
                 .await
                 .unwrap()
-                .unwrap()
-                .paid_at
-                .is_some()
-        );
-        let n = st
-            .store
-            .count_jobs_since(
-                &format!("owner:{}", t.id),
-                chrono::Utc::now() - chrono::Duration::hours(1),
-            )
-            .await
-            .unwrap();
-        assert_eq!(
-            n, 1,
-            "satu job deep per pembayaran, notifikasi ganda tidak menambah"
-        );
+        };
+        assert_eq!(hitung().await, 1, "satu job deep per pembayaran, notifikasi ganda tidak menambah");
         // Pesanan kedua yang juga dibayar = pembayaran kedua = job kedua.
-        call(
-            &st,
-            "POST",
-            "/api/owner/midtrans",
-            Some(&notif("cek-kedua", "200", "settlement", None)),
-            &[],
-        )
-        .await;
-        let n = st
-            .store
-            .count_jobs_since(
-                &format!("owner:{}", t.id),
-                chrono::Utc::now() - chrono::Duration::hours(1),
-            )
-            .await
-            .unwrap();
-        assert_eq!(n, 2);
+        bayar(&st, "cek-kedua").await;
+        assert_eq!(hitung().await, 2);
     }
 
     #[tokio::test]
@@ -2040,47 +1988,8 @@ mod tests {
         let order = verified_order(&st, &s, &link, &kode).await;
         let t = detect_target(&link).unwrap();
         st.owner.price_idr = 200_000; // harga naik setelah tagihan terbit
-        call(
-            &st,
-            "POST",
-            "/api/owner/midtrans",
-            Some(&notif(&order, "200", "settlement", None)),
-            &[],
-        )
-        .await;
-        assert!(
-            st.store
-                .get_owner(&t.id)
-                .await
-                .unwrap()
-                .unwrap()
-                .paid_at
-                .is_some()
-        );
-    }
-
-    #[tokio::test]
-    async fn settlement_needs_status_code_200() {
-        let (st, s, link, kode) = owner_setup(true).await;
-        let order = verified_order(&st, &s, &link, &kode).await;
-        let t = detect_target(&link).unwrap();
-        call(
-            &st,
-            "POST",
-            "/api/owner/midtrans",
-            Some(&notif(&order, "201", "settlement", None)),
-            &[],
-        )
-        .await;
-        assert!(
-            st.store
-                .get_owner(&t.id)
-                .await
-                .unwrap()
-                .unwrap()
-                .paid_at
-                .is_none()
-        );
+        bayar(&st, &order).await;
+        assert!(sudah_bayar(&st, &t).await);
     }
 
     #[tokio::test]

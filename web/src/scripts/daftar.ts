@@ -8,6 +8,7 @@ interface Jawab {
   error?: string;
   redirectUrl?: string;
   paid?: boolean;
+  needEmail?: boolean;
 }
 
 const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
@@ -19,6 +20,7 @@ const kode = $('kode');
 const sudah = $<HTMLButtonElement>('sudah');
 const info = $('pemilik-status');
 const harga = $('harga');
+const email = $<HTMLInputElement>('email');
 const ERR = 'Ada gangguan di server. Coba lagi sebentar lagi.';
 
 function kabar(teks: string, galat = false): void {
@@ -27,12 +29,16 @@ function kabar(teks: string, galat = false): void {
   info.classList.toggle('galat', galat);
 }
 
-async function kirim(url: string, link: string): Promise<{ ok: boolean; data: Jawab & Partial<Klaim> }> {
+async function kirim(
+  url: string,
+  link: string,
+  tambahan: Record<string, string> = {},
+): Promise<{ ok: boolean; data: Jawab & Partial<Klaim> }> {
   try {
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ link }),
+      body: JSON.stringify({ link, ...tambahan }),
     });
     const data = (await res.json().catch(() => ({}))) as Jawab & Partial<Klaim>;
     return { ok: res.ok, data };
@@ -67,7 +73,7 @@ sudah?.addEventListener('click', async () => {
   if (!input) return;
   sudah.disabled = true;
   kabar('Memeriksa kode…');
-  const { ok, data } = await kirim('/api/owner/verify', input.value.trim());
+  const { ok, data } = await kirim('/api/owner/verify', input.value.trim(), { email: email?.value.trim() ?? '' });
   sudah.disabled = false;
   if (ok && data.redirectUrl) {
     kabar('Terverifikasi. Membuka halaman pembayaran…');
@@ -78,5 +84,11 @@ sudah?.addEventListener('click', async () => {
     kabar('Pemilik sudah terverifikasi dan sudah membayar. Audit mendalam sedang atau sudah berjalan.');
     return;
   }
+  if (data.needEmail) email?.focus();
   kabar(data.error ?? ERR, true);
 });
+
+// Kembali dari halaman bayar Paymenku.
+if (new URLSearchParams(location.search).get('bayar') === 'selesai') {
+  kabar('Terima kasih. Begitu pembayaran terkonfirmasi, audit mendalam langsung berjalan dan rapornya muncul di halaman rapor agent kamu.');
+}

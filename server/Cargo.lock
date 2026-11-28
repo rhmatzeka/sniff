@@ -1586,6 +1586,7 @@ dependencies = [
  "grammers-client",
  "grammers-session",
  "hex",
+ "hmac 0.12.1",
  "http-body-util",
  "libc",
  "rand 0.8.8",

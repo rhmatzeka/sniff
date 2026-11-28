@@ -482,3 +482,5 @@ img,video,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:n
 .hak-cipta{font-size:.72rem;opacity:.7;margin:.6rem 0 0;max-width:46rem;text-align:center}
 .pemilik-ulang{display:flex;gap:.45rem;align-items:center;font-size:.78rem;margin:.35rem 0 0;cursor:pointer}
 .admin-pemilik{margin-top:2rem}
+.label-email{display:block;font-size:.85rem;margin:.8rem 0 .3rem}
+.isian-email{width:min(100%,24rem);padding:.6rem .7rem;font:inherit;border:2px solid currentColor;background:transparent;margin-bottom:.8rem;display:block}
