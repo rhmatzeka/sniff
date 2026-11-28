@@ -908,8 +908,10 @@ impl WebchatConnector {
                     return Some(k);
                 }
             }
-            if putaran < 2 && b.pts.is_empty() {
-                // Skrip widget sering dimuat beberapa detik sesudah halaman.
+            if putaran < 2 {
+                // Skrip widget sering dimuat beberapa detik sesudah halaman, dan peluncur yang
+                // sudah tampil kadang belum merespons klik pertama (mis. Tidio): tunggu, periksa
+                // apakah widget sudah terbuka, baru coba klik lagi.
                 tokio::time::sleep((self.timeout / 2).min(Duration::from_millis(2500))).await;
                 if let Some(k) = Self::tunggu_kotak(page, Instant::now(), true).await {
                     return Some(k);
