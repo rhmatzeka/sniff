@@ -484,3 +484,9 @@ img,video,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:n
 .admin-pemilik{margin-top:2rem}
 .label-email{display:block;font-size:.85rem;margin:.8rem 0 .3rem}
 .isian-email{width:min(100%,24rem);padding:.6rem .7rem;font:inherit;border:2px solid currentColor;background:transparent;margin-bottom:.8rem;display:block}
+/* petunjuk jenis link + tombol contoh di kotak cek */
+.contoh-link p{margin:.2rem auto;max-width:40rem}
+.contoh{display:flex;flex-wrap:wrap;gap:.35rem;justify-content:center;align-items:center;margin-top:.5rem}
+.contoh span{opacity:.8;margin-right:.2rem}
+.contoh button{font:inherit;font-size:.78rem;line-height:1.2;color:inherit;background:transparent;border:1px solid currentColor;padding:.2rem .55rem;cursor:pointer}
+.contoh button:hover,.contoh button:focus-visible{text-decoration:underline;text-underline-offset:3px;outline:none;border-width:2px;padding:calc(.2rem - 1px) calc(.55rem - 1px)}

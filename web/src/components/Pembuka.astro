@@ -12,6 +12,7 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
   { tipe: 'ayun', kotak: [0, 0, 1, 1], kuat: 0.012, laju: 1.3, poros: [0.5, 1.4] },
 ] };
 
+import { contohLink } from '../data/contoh';
 ---
 <section class="pmb" data-bab="1" aria-label="Pembuka">
   <div class="pmb-lekat">
@@ -24,13 +25,16 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
         <div class="kotak-cek">
           <form class="cek-form" action="/api/check" method="post">
             <label class="sembunyi" for="link-1">Link yang mau dicek</label>
-            <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Link agent, /mcp, kartu A2A, atau NFT ERC-8004" required />
+            <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link agent atau website" required />
             <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
           </form>
           <p class="status" role="status" aria-live="polite"></p>
           <ol class="langkah"></ol>
         </div>
-        <p class="petunjuk">Gratis. Tanpa login dan tidak ada dana yang dikirim.</p>
+        <div class="petunjuk contoh-link">
+          <p>Bisa ditempel: website yang ada chatbot-nya, server MCP (…/mcp), agent A2A, NFT agent ERC-8004, API agent, atau repo GitHub agent open source. Link website biasa juga boleh, alamat agent-nya kami cari sendiri. Gratis, tanpa login.</p>
+          <p class="contoh"><span>Coba contoh:</span>{contohLink.map((c) => <button type="button" data-contoh={c.link}>{c.label}</button>)}</p>
+        </div>
         <div id="masuk" class="masuk" role="group" aria-label="Pilihan suara"><span>Ceritanya lebih seru dengan musik jazz malam.</span><button type="button" class="tombol" data-suara="1">Masuk dengan suara</button><button type="button" class="tombol tombol-pelan" data-suara="0">Tanpa suara</button></div>
       </div>
       <div class="pmb-awan depan" data-dalam="0.7" data-atas={aw.atasGunung.toFixed(0)} aria-hidden="true">

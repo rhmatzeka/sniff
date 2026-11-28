@@ -99,6 +99,17 @@ async function kirim(form: HTMLFormElement): Promise<void> {
   }
 }
 
+// Tombol contoh: isi kotak cek terdekat dengan link contoh.
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-contoh]')) {
+  b.addEventListener('click', () => {
+    const wadah = b.closest('.pmb-judul, .ak-putih, section, main');
+    const input = wadah?.querySelector<HTMLInputElement>('.cek-form input[name=link]');
+    if (!input) return;
+    input.value = b.dataset['contoh'] ?? '';
+    input.focus();
+  });
+}
+
 // Mode pemilik (diaktifkan di /admin): tanpa batas harian + pilihan cek ulang.
 const KUNCI_PEMILIK = 'cek-pemilik';
 const modePemilik = ((): boolean => {

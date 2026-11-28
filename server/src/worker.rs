@@ -69,6 +69,7 @@ async fn fail(store: &Store, id: &str, msg: &str) {
 /// Jalankan satu job yang sudah diklaim (status `jalan`) sampai `Selesai` atau `Gagal`.
 pub async fn process_job(job: Job, deps: &WorkerDeps, now: DateTime<Utc>) -> anyhow::Result<()> {
     let store = &deps.store;
+    let mut cadangan: Option<crate::audit::types::AuditOutcome> = None;
     // Agent khusus (MCP, A2A, ERC-8004) dikenali dulu; selain itu connector biasa.
     let (mut conn, profil) = match crate::agents::siapkan(&job.target, &deps.factory).await {
         crate::agents::Jalur::Hasil(outcome) => {
@@ -88,6 +89,17 @@ pub async fn process_job(job: Job, deps: &WorkerDeps, now: DateTime<Utc>) -> any
                 tracing::warn!("job {}: connector gagal: {e}", job.id);
                 fail(store, &job.id, UNREACHABLE).await;
                 return Ok(());
+            }
+        },
+        crate::agents::Jalur::Cadangan(o) => match connector_for(&job.target, &deps.factory).await {
+            Ok(c) => {
+                cadangan = Some(o);
+                (c, None)
+            }
+            Err(_) => {
+                let patch = JobPatch { done: Some(1), total: Some(1), ..Default::default() };
+                let _ = store.update_job(&job.id, patch).await;
+                return selesaikan(&job, deps, now, o).await;
             }
         },
     };
@@ -124,6 +136,12 @@ pub async fn process_job(job: Job, deps: &WorkerDeps, now: DateTime<Utc>) -> any
     let _ = progress.await;
     let mut outcome = outcome;
     outcome.profil = profil;
+    // Chat web tidak bisa dites tapi ada temuan lain (mis. MCP terkunci): rapor memakai temuan itu.
+    if outcome.verdict == crate::audit::types::Verdict::TidakBisaDites
+        && let Some(o) = cadangan
+    {
+        outcome = o;
+    }
     selesaikan(&job, deps, now, outcome).await
 }
 

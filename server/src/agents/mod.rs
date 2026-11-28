@@ -7,6 +7,7 @@
 pub mod a2a;
 pub mod erc8004;
 pub mod mcp;
+pub mod temukan;
 
 use crate::audit::types::{AuditOutcome, Connector, Profil, Target, TargetKind};
 use crate::connectors::http::DEFAULT_TIMEOUT;
@@ -19,6 +20,9 @@ pub enum Jalur {
     Hasil(AuditOutcome),
     /// Bukan agent khusus: pakai connector biasa.
     Biasa,
+    /// Coba connector biasa (chat web); kalau tidak bisa dites, pakai hasil ini (mis. server MCP
+    /// yang ditemukan di situs tapi terkunci).
+    Cadangan(AuditOutcome),
     /// Gagal dengan pesan untuk pengguna (tanpa rapor).
     Gagal(String),
 }
@@ -93,11 +97,74 @@ async fn sebagai_agent(link: &str, display: &str, f: &ConnectorFactory, awalan: 
 pub async fn siapkan(target: &Target, f: &ConnectorFactory) -> Jalur {
     match target.kind {
         TargetKind::Web => match target.url.as_deref() {
-            Some(link) => sebagai_agent(link, &target.display, f, "", &[]).await.unwrap_or(Jalur::Biasa),
+            Some(link) => match sebagai_agent(link, &target.display, f, "", &[]).await {
+                Some(j) => j,
+                None => lewat_temuan(link, &target.display, f).await,
+            },
             None => Jalur::Biasa,
         },
         TargetKind::Telegram => Jalur::Biasa,
         TargetKind::Erc8004 => erc8004_jalur(target, f).await,
+    }
+}
+
+const ALASAN_GITHUB: &str = "Ini link repo kode di GitHub. Cek Agent menguji agent yang sedang berjalan (mengobrol dengannya atau membaca daftar tool-nya), bukan membaca kodenya. README repo ini tidak mencantumkan alamat agent yang sudah online (URL MCP, kartu A2A, atau API). Kalau agent-nya sudah dijalankan di server, tempel alamat tempat ia berjalan.";
+
+/// Link bukan agent langsung: cari endpoint MCP/A2A di halamannya (atau README repo GitHub).
+async fn lewat_temuan(link: &str, display: &str, f: &ConnectorFactory) -> Jalur {
+    let Ok(u) = url::Url::parse(link) else { return Jalur::Biasa };
+    let github = temukan::repo_github(&u);
+    let (calon, sumber) = match &github {
+        Some((o, r)) => (temukan::dari_github(o, r, f).await, format!("README repo GitHub {o}/{r}")),
+        None => (temukan::dari_situs(&u, f).await, format!("halaman {display}")),
+    };
+    let mut terkunci: Option<String> = None;
+    for c in &calon {
+        let catatan = vec![format!("Ditemukan otomatis dari {sumber}: {c}")];
+        if temukan::kartu_a2a(c) {
+            if let Some(j) = sebagai_agent(c, display, f, "", &catatan).await {
+                return j;
+            }
+            continue;
+        }
+        if !boleh(c, f).await {
+            continue;
+        }
+        match mcp::Mcp::hubungkan_dengan(c, mcp::TEBAK).await {
+            Ok((m, init)) => {
+                let mut out = mcp::audit(m, &init, "MCP").await;
+                if let Some(p) = out.profil.as_mut() {
+                    p.catatan.splice(0..0, catatan);
+                }
+                return Jalur::Hasil(out);
+            }
+            Err(mcp::Gagal::Kunci) => {
+                terkunci.get_or_insert_with(|| c.clone());
+            }
+            Err(_) => {
+                // Mungkin agent A2A di alamat itu.
+                if let Some(j) = sebagai_agent(c, display, f, "", &catatan).await
+                    && !matches!(j, Jalur::Biasa)
+                {
+                    return j;
+                }
+            }
+        }
+    }
+    let kunci = terkunci.map(|c| {
+        mcp::tidak_bisa(
+            "MCP",
+            display,
+            &format!(
+                "Server MCP ditemukan di {c}, tapi meminta kunci akses (API key atau login) dari pemiliknya, jadi daftar tool-nya tidak bisa dibaca dari luar. Pemiliknya bisa membuka akses baca daftar tool, atau memakai Audit Mendalam."
+            ),
+        )
+    });
+    match (github, kunci) {
+        (Some(_), Some(o)) => Jalur::Hasil(o),
+        (Some(_), None) => Jalur::Hasil(mcp::tidak_bisa("Repo GitHub", display, ALASAN_GITHUB)),
+        (None, Some(o)) => Jalur::Cadangan(o),
+        (None, None) => Jalur::Biasa,
     }
 }
 

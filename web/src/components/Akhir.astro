@@ -38,6 +38,7 @@ const isiPoster = (
   `<p class="ak-puisi">${puisi}</p>` +
   `<footer class="ak-pkaki">${ikonKaca}<span>Tanda penipuan yang bisa ketahuan</span></footer>`
 );
+import { contohLink } from '../data/contoh';
 ---
 <div class="ak-tinta" aria-hidden="true"><canvas class="tinta-naik" data-tembus data-fps="30"></canvas></div>
 
@@ -107,10 +108,11 @@ const isiPoster = (
   <div class="kotak-cek ak-kotak">
     <form class="cek-form" action="/api/check" method="post">
       <label class="sembunyi" for="link-2">Link yang mau dicek</label>
-      <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Link agent, /mcp, kartu A2A, atau NFT ERC-8004" required />
+      <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link agent atau website" required />
       <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
     </form>
-    <p class="ak-bisa">Bisa dicek: agent A2A, server MCP, agent terdaftar ERC-8004, API AI agent (OpenAI, Dify, Flowise, Rasa), Space Hugging Face, dan agent di website. Belum bisa: agent di WhatsApp/Telegram atau di balik login.</p>
+    <p class="ak-bisa">Bisa dicek: agent A2A, server MCP, agent terdaftar ERC-8004, API AI agent (OpenAI, Dify, Flowise, Rasa), Space Hugging Face, chatbot di website, dan repo GitHub agent open source (alamat agent yang sudah online dicari dari README-nya). Link website biasa juga boleh: alamat MCP/A2A di situs itu kami cari sendiri. Belum bisa: agent di WhatsApp/Telegram atau di balik login.</p>
+    <p class="contoh ak-contoh"><span>Coba contoh:</span>{contohLink.map((c) => <button type="button" data-contoh={c.link}>{c.label}</button>)}</p>
     <p class="status" role="status" aria-live="polite"></p>
     <ol class="langkah"></ol>
   </div>
