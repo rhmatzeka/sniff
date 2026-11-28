@@ -822,6 +822,7 @@ mod tests {
             supersedes: None,
             report_hash: "0x01".into(),
             anchor_tx: None,
+            chain_id: None,
             profil: None,
         }
     }

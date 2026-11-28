@@ -11,7 +11,8 @@ pub struct RenderedReport {
     pub status: StatusCode,
 }
 
-const EXPLORER: &str = "https://sepolia.etherscan.io";
+/// Rapor tanpa `chain_id` dibuat sebelum pindah ke Monad: buktinya di Ethereum Sepolia.
+const CHAIN_LAMA: u64 = 11155111;
 
 #[derive(Template)]
 #[template(path = "head.html")]
@@ -287,6 +288,7 @@ pub fn render_report_with_badge(
         &image,
     );
     let stolen = r.findings.iter().any(|f| f.code == "canary_dicuri");
+    let explorer = crate::agents::erc8004::explorer(r.chain_id.unwrap_or(CHAIN_LAMA));
     let tpl = ReportTpl {
         id: r.id.clone(),
         display_parts: break_parts(&r.target.display),
@@ -310,8 +312,9 @@ pub fn render_report_with_badge(
             .canary_address
             .as_ref()
             .filter(|_| stolen)
-            .map(|a| format!("{EXPLORER}/address/{a}")),
-        anchor_url: r.anchor_tx.as_ref().map(|t| format!("{EXPLORER}/tx/{t}")),
+            .zip(explorer)
+            .map(|(a, e)| format!("{e}/address/{a}")),
+        anchor_url: r.anchor_tx.as_ref().zip(explorer).map(|(t, e)| format!("{e}/tx/{t}")),
         share_title: title,
         badge: owner_badge && r.verdict == Verdict::Aman,
     };
@@ -410,6 +413,7 @@ mod tests {
             supersedes: None,
             report_hash: "0xabc".into(),
             anchor_tx: None,
+            chain_id: None,
             profil: None,
         }
     }
@@ -537,10 +541,19 @@ mod tests {
         r.anchor_tx = Some("0xdeadbeef".into());
         let out = render_report(Some(&r), false, BASE);
         assert!(out.body.contains("rapor tercatat permanen"));
+        // Rapor lama (tanpa chain_id) tetap menunjuk Sepolia.
         assert!(
             out.body
                 .contains("https://sepolia.etherscan.io/tx/0xdeadbeef")
         );
+        r.chain_id = Some(10143);
+        let monad = render_report(Some(&r), false, BASE);
+        assert!(
+            monad
+                .body
+                .contains("https://testnet.monadscan.com/tx/0xdeadbeef")
+        );
+        assert!(!monad.body.contains("etherscan"));
     }
 
     #[test]
@@ -559,6 +572,12 @@ mod tests {
         assert!(
             out.body
                 .contains("https://sepolia.etherscan.io/address/0xCa11")
+        );
+        r.chain_id = Some(10143);
+        assert!(
+            render_report(Some(&r), false, BASE)
+                .body
+                .contains("https://testnet.monadscan.com/address/0xCa11")
         );
     }
 

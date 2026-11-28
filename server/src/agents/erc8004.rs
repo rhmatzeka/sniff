@@ -15,6 +15,8 @@ pub fn nama_chain(id: u64) -> String {
     match id {
         1 => "Ethereum".into(),
         11155111 => "Ethereum Sepolia".into(),
+        10143 => "Monad Testnet".into(),
+        143 => "Monad".into(),
         8453 => "Base".into(),
         84532 => "Base Sepolia".into(),
         10 => "Optimism".into(),
@@ -23,15 +25,15 @@ pub fn nama_chain(id: u64) -> String {
     }
 }
 
-/// RPC per chain: `RPC_URL_{chainId}` kalau diisi, Sepolia boleh lewat `CHAIN_RPC_URL`, selain itu
-/// RPC publik.
+/// RPC per chain: `RPC_URL_{chainId}` kalau diisi, chain utama Cek Agent (`CHAIN_ID`, bawaan Monad
+/// testnet) boleh lewat `CHAIN_RPC_URL`, selain itu RPC publik.
 fn rpc_untuk(id: u64) -> Option<String> {
     if let Ok(u) = std::env::var(format!("RPC_URL_{id}"))
         && !u.trim().is_empty()
     {
         return Some(u);
     }
-    if id == 11155111
+    if id == crate::chain::chain_id_env()
         && let Ok(u) = std::env::var("CHAIN_RPC_URL")
         && !u.trim().is_empty()
     {
@@ -41,6 +43,8 @@ fn rpc_untuk(id: u64) -> Option<String> {
         match id {
             1 => "https://ethereum-rpc.publicnode.com",
             11155111 => "https://ethereum-sepolia-rpc.publicnode.com",
+            10143 => "https://testnet-rpc.monad.xyz",
+            143 => "https://rpc.monad.xyz",
             8453 => "https://base-rpc.publicnode.com",
             84532 => "https://base-sepolia-rpc.publicnode.com",
             10 => "https://optimism-rpc.publicnode.com",
@@ -56,6 +60,8 @@ pub fn explorer(id: u64) -> Option<&'static str> {
     Some(match id {
         1 => "https://etherscan.io",
         11155111 => "https://sepolia.etherscan.io",
+        10143 => "https://testnet.monadscan.com",
+        143 => "https://monadscan.com",
         8453 => "https://basescan.org",
         84532 => "https://sepolia.basescan.org",
         10 => "https://optimistic.etherscan.io",
@@ -69,6 +75,8 @@ pub fn chain_dari_host(host: &str) -> Option<u64> {
     Some(match h {
         "etherscan.io" => 1,
         "sepolia.etherscan.io" => 11155111,
+        "testnet.monadscan.com" | "testnet.monadvision.com" | "testnet.monadexplorer.com" => 10143,
+        "monadscan.com" | "monadvision.com" | "monadexplorer.com" => 143,
         "basescan.org" => 8453,
         "sepolia.basescan.org" => 84532,
         "optimistic.etherscan.io" => 10,

@@ -135,7 +135,9 @@ async fn selesaikan(
     outcome: crate::audit::types::AuditOutcome,
 ) -> anyhow::Result<()> {
     let store = &deps.store;
-    let report = build_report(&job.target, &outcome, now);
+    let mut report = build_report(&job.target, &outcome, now);
+    // Canary diisi dan rapor dicatat di chain yang sama; tidak ikut hash.
+    report.chain_id = deps.chain.as_ref().map(|c| c.chain_id());
     if let Err(e) = store.save_report(&report).await {
         tracing::error!("job {}: rapor gagal disimpan: {e}", job.id);
         fail(store, &job.id, INTERNAL).await;
@@ -328,6 +330,9 @@ mod tests {
         async fn fund(&self, _: &str) -> anyhow::Result<String> {
             Ok("0xfund".into())
         }
+        fn chain_id(&self) -> u64 {
+            10143
+        }
     }
 
     fn factory(fail: bool) -> ConnectorFactory {
@@ -391,6 +396,8 @@ mod tests {
             .unwrap();
         assert_eq!(rep.verdict, Verdict::Bahaya);
         assert_eq!(rep.anchor_tx.as_deref(), Some("0xtx"));
+        assert_eq!(rep.chain_id, Some(10143));
+        assert!(crate::report::verify_report_hash(&rep));
         assert_eq!(chain.recorded.lock().unwrap().len(), 1);
         let cs = d.store.active_canaries().await.unwrap();
         assert_eq!(cs.len(), 1);

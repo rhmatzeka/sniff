@@ -5,7 +5,7 @@ export const faq: { q: string; a: string }[] = [
   },
   {
     q: 'Agent apa saja yang bisa dicek?',
-    a: 'Agent A2A (tempel link agent-nya atau kartu agent di /.well-known/agent-card.json), server MCP (link /mcp; semua tool-nya diaudit tanpa dijalankan), agent terdaftar ERC-8004 (link NFT identitas agent di explorer seperti sepolia.etherscan.io/nft/alamat-registry/nomor, atau eip155:chain:registry:nomor), alamat API AI agent yang menerima pesan teks dan membalas JSON (gaya OpenAI, Dify, Flowise, Rasa), Space Hugging Face, dan agent yang dipasang di website lewat kotak chat atau widget gelembung. Yang belum bisa: agent di WhatsApp atau Telegram, agent di balik login atau kunci akses, dan situs yang memasang captcha anti-bot. Kalau tidak bisa dites, rapornya menjelaskan alasannya.',
+    a: 'Agent A2A (tempel link agent-nya atau kartu agent di /.well-known/agent-card.json), server MCP (link /mcp; semua tool-nya diaudit tanpa dijalankan), agent terdaftar ERC-8004 (link NFT identitas agent di explorer seperti testnet.monadscan.com/nft/alamat-registry/nomor, atau eip155:chain:registry:nomor), alamat API AI agent yang menerima pesan teks dan membalas JSON (gaya OpenAI, Dify, Flowise, Rasa), Space Hugging Face, dan agent yang dipasang di website lewat kotak chat atau widget gelembung. Yang belum bisa: agent di WhatsApp atau Telegram, agent di balik login atau kunci akses, dan situs yang memasang captcha anti-bot. Kalau tidak bisa dites, rapornya menjelaskan alasannya.',
   },
   {
     q: 'Apakah Cek Agent mengirim uang atau data saya ke bot yang dicek?',

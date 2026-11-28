@@ -90,6 +90,7 @@ mod tests {
             supersedes: None,
             report_hash: "0xabc".into(),
             anchor_tx: None,
+            chain_id: None,
             profil: None,
         }
     }

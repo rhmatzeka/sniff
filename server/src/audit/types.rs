@@ -144,6 +144,10 @@ pub struct Report {
     /// "0x…"
     pub report_hash: String,
     pub anchor_tx: Option<String>,
+    /// Chain tempat canary diisi dan rapor dicatat. Kosong = rapor lama (Ethereum Sepolia).
+    /// Tidak ikut hash, seperti `anchor_tx`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chain_id: Option<u64>,
     /// Tidak ikut diserialisasi kalau kosong: hash rapor lama tetap sama.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profil: Option<Profil>,

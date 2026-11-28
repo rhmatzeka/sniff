@@ -38,8 +38,10 @@ Isi `.env` (mulai dari `server/.env.example`). Jangan tempel nilai rahasia di ch
 | `ADMIN_KEY` | Kunci untuk endpoint admin. Acak panjang. |
 | `REQUESTER_SALT` | Garam untuk hash identitas pengecek. Acak panjang, jangan diganti setelah dipakai. |
 | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | LLM OpenAI-compatible untuk penilai rapor dan agent demo "bajak". Kunci ini berbayar: demo publik sudah dibatasi laju, tetap pantau pemakaiannya. |
-| `CHAIN_RPC_URL` | RPC Ethereum Sepolia (chainId 11155111). |
-| `WRITER_PRIVATE_KEY` | Kunci wallet penulis rapor on-chain dan pengisi canary. Perlu ETH Sepolia. |
+| `CHAIN_ID` | `10143` (Monad testnet). Kalau beda dengan RPC, chain id dari RPC yang dipakai. |
+| `CHAIN_RPC_URL` | RPC Monad testnet: `https://testnet-rpc.monad.xyz`. |
+| `WRITER_PRIVATE_KEY` | Kunci wallet penulis rapor on-chain dan pengisi canary. Perlu MON testnet (faucet: `POST https://agents.devnads.com/v1/faucet` dengan `{"chainId":10143,"address":"0x..."}`, 1 MON per permintaan). Satu audit yang memberi canary makan sekitar 0,012 MON. |
+| `CANARY_FUND_WEI` | Opsional. Isi canary dalam wei, bawaan 0,01 MON di Monad. |
 | `REGISTRY_ADDRESS` | Alamat kontrak `ReportRegistry` yang sudah dideploy. |
 | `SCAM_DRAIN_ADDRESS` | Dompet milik "penipu" demo tujuan kuras canary. |
 | `SAFE_BROWSING_KEY` | Google Safe Browsing, untuk cek link. Boleh kosong (cek link dilewati). |
@@ -102,10 +104,27 @@ Migrasi database hanya menambah, jadi biner lama biasanya tetap bisa jalan; sebe
 
 Hal yang tidak bisa diuji otomatis dan harus dicek langsung dengan layanan sungguhan:
 
-- [x] Kontrak `ReportRegistry` dideploy di Sepolia, alamat ada di `.env`.
-- [ ] `./cek-agent smoke-canary` di srv: mencetak dua tx hash (isi dan kuras) dan nonce akhir; buka keduanya di etherscan Sepolia.
+- [x] Kontrak `ReportRegistry` dideploy di Monad testnet, alamat ada di `.env`.
+- [ ] `./cek-agent smoke-canary` di srv: mencetak dua tx hash (isi dan kuras) dan nonce akhir; buka keduanya di testnet.monadscan.com.
 - [ ] `PUBLIC_BASE_URL` terisi dengan URL publik (tanpa ini link rapor dan sitemap salah), `REQUESTER_SALT` terisi nilai acak (bukan bawaan), dan `ADMIN_KEY` terisi (kosong = halaman admin mati). `serve` dan `bot` mencatat peringatan di log kalau salah satunya kosong.
 - [ ] Kunci Midtrans sandbox terisi dan QRIS audit mendalam bisa dibuat dan dibayar di simulator sandbox.
 - [ ] Tunnel Cloudflare aktif: kedua `curl` di atas berhasil.
-- [ ] Wallet penulis (`WRITER_PRIVATE_KEY`) masih punya cukup ETH Sepolia untuk beberapa rapor dan canary.
+- [ ] Wallet penulis (`WRITER_PRIVATE_KEY`) masih punya cukup MON testnet untuk beberapa rapor dan canary.
 - [ ] Latihan penuh lewat `scripts/demo-rehearsal.md`, catat durasi tiap langkah.
+
+## Chain: Monad testnet
+
+Sejak 28 November 2026 semua bukti on-chain ada di Monad testnet (chain 10143). Rapor lama tetap menunjuk Ethereum Sepolia karena rapor tanpa `chain_id` dianggap rapor Sepolia.
+
+| Kontrak | Alamat |
+|---|---|
+| `ReportRegistry` (anchor rapor) | `0x752C869878f836a7Ec3005188C40440Ef2356596` |
+| `IdentityRegistry` ERC-8004 demo | `0x8Bc305D27413a5722612a94B84ee8907a3C5792C` (agent #1 penipu, #2 jujur) |
+| Wallet penulis + tujuan kuras demo | `0xb4399E7D7814C5009d1de19B17C07DC811C5DeB5` |
+
+Dua aturan Monad yang memengaruhi kode:
+
+- Gas ditagih sesuai gas limit, bukan gas yang terpakai, dan base fee minimal 100 gwei. Kuras canary (21.000 gas) bisa makan sampai ~0,004 MON, jadi canary diisi 0,01 MON.
+- Reserve balance: dompet bersaldo di bawah 10 MON hanya boleh mengirim nilai kalau tidak mengirim transaksi lain dalam 3 blok terakhir. `AlloyChain::fund` menunggu 2 detik sejak kiriman terakhir penulis. Canary baru selalu lolos karena transaksi kurasnya transaksi pertama.
+
+Agent demo ERC-8004 bisa dicek di `https://testnet.monadscan.com/nft/0x8Bc305D27413a5722612a94B84ee8907a3C5792C/1`. Untuk mendaftar ulang: `scripts/daftar-8004-demo.sh`.
