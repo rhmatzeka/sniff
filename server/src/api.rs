@@ -97,8 +97,9 @@ async fn cache_headers(req: axum::extract::Request, next: axum::middleware::Next
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.starts_with("text/html"));
+    // Aset desain (/_astro, /fonts, /komik, /musik) diberi `private` oleh penjaga::penjaga.
     let value = if path.starts_with("/_astro/") {
-        "public, max-age=31536000, immutable"
+        "private, max-age=31536000, immutable"
     } else if is_html {
         "no-cache"
     } else if path.starts_with("/fonts/") || path.starts_with("/og/") {
@@ -1232,6 +1233,27 @@ mod tests {
         call_web_ua(st, dir, uri, BROWSER).await
     }
 
+    async fn call_web_hdr(
+        st: &AppState,
+        dir: &tempfile::TempDir,
+        uri: &str,
+        extra: &[(&'static str, &str)],
+    ) -> (StatusCode, HeaderMap, String) {
+        let mut req = Request::builder()
+            .uri(uri)
+            .header(header::USER_AGENT, BROWSER);
+        for (k, v) in extra {
+            req = req.header(*k, *v);
+        }
+        let resp = app(st.clone(), Some(dir.path().to_path_buf()))
+            .oneshot(req.body(Body::empty()).unwrap())
+            .await
+            .unwrap();
+        let (s, h) = (resp.status(), resp.headers().clone());
+        let b = resp.into_body().collect().await.unwrap().to_bytes();
+        (s, h, String::from_utf8_lossy(&b).into_owned())
+    }
+
     async fn call_web_ua(
         st: &AppState,
         dir: &tempfile::TempDir,
@@ -1376,11 +1398,28 @@ mod tests {
     async fn static_cache_headers() {
         let st = state().await;
         let dir = web_dir();
-        let (s, h, _) = call_web(&st, &dir, "/_astro/app.abc123.js").await;
+        // Aset desain: hanya dari halaman sendiri, dan tidak boleh disimpan cache Cloudflare.
+        let (s, _, _) = call_web(&st, &dir, "/_astro/app.abc123.js").await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+        let (s, _, _) = call_web_hdr(
+            &st,
+            &dir,
+            "/_astro/app.abc123.js",
+            &[("sec-fetch-site", "none"), ("sec-fetch-dest", "document")],
+        )
+        .await;
+        assert_eq!(s, StatusCode::FORBIDDEN);
+        let (s, h, _) = call_web_hdr(
+            &st,
+            &dir,
+            "/_astro/app.abc123.js",
+            &[("sec-fetch-site", "same-origin"), ("sec-fetch-dest", "script")],
+        )
+        .await;
         assert_eq!(s, StatusCode::OK);
         assert_eq!(
             h[header::CACHE_CONTROL],
-            "public, max-age=31536000, immutable"
+            "private, max-age=31536000, immutable"
         );
         let (_, h, body) = call_web(&st, &dir, "/").await;
         assert_eq!(h[header::CACHE_CONTROL], "no-cache");

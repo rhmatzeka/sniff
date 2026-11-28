@@ -40,6 +40,45 @@ pub fn jalur_terbuka(path: &str) -> bool {
         || matches!(path, "/robots.txt" | "/sitemap.xml")
 }
 
+/// Aset desain: hanya diberikan kalau dimuat oleh halaman Cek Agent sendiri di browser, bukan
+/// dibuka langsung, disimpan lewat tab baru, atau diunduh skrip. Tidak boleh disimpan di cache
+/// Cloudflare (lihat `cache_aset`), karena salinan di edge tidak melewati penjaga ini.
+pub fn aset_desain(path: &str) -> bool {
+    ["/komik/", "/_astro/", "/fonts/", "/musik/"]
+        .iter()
+        .any(|p| path.starts_with(p))
+}
+
+/// Browser asli mengirim `Sec-Fetch-Site`/`Sec-Fetch-Dest`. Browser lama tanpa itu dinilai dari
+/// `Referer` (harus host yang sama). Skrip tanpa header ini ditolak.
+pub fn dimuat_halaman(h: &axum::http::HeaderMap) -> bool {
+    let get = |k: &str| h.get(k).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let site = get("sec-fetch-site");
+    if !site.is_empty() {
+        return site == "same-origin"
+            && matches!(
+                get("sec-fetch-dest"),
+                "image" | "video" | "audio" | "style" | "script" | "font" | "track" | "empty"
+            );
+    }
+    let host = get("host");
+    let referer = get("referer");
+    !host.is_empty()
+        && referer
+            .split_once("://")
+            .and_then(|(_, r)| r.split('/').next())
+            .is_some_and(|r| r.eq_ignore_ascii_case(host))
+}
+
+/// Cache-Control aset desain: hanya browser pengunjung yang boleh menyimpan (`private`).
+pub fn cache_aset(path: &str) -> &'static str {
+    if path.starts_with("/_astro/") {
+        "private, max-age=31536000, immutable"
+    } else {
+        "private, max-age=604800"
+    }
+}
+
 /// Header pratinjau untuk alat uji milik sendiri (Playwright headless): isinya `ADMIN_KEY`.
 const PRATINJAU: &str = "x-cek-pratinjau";
 
@@ -71,7 +110,11 @@ pub async fn penjaga(req: Request, next: Next) -> Response {
         .unwrap_or("")
         .to_string();
     let path = req.uri().path().to_string();
-    let mut resp = if !jalur_terbuka(&path) && penyalin(&ua) && !pratinjau_ok(&req) {
+    let pratinjau = pratinjau_ok(&req);
+    let aset = aset_desain(&path);
+    let tolak = !pratinjau
+        && ((!jalur_terbuka(&path) && penyalin(&ua)) || (aset && !dimuat_halaman(req.headers())));
+    let mut resp = if tolak {
         (
             StatusCode::FORBIDDEN,
             [
@@ -84,6 +127,10 @@ pub async fn penjaga(req: Request, next: Next) -> Response {
     } else {
         next.run(req).await
     };
+    if aset && resp.status().is_success() {
+        resp.headers_mut()
+            .insert(header::CACHE_CONTROL, HeaderValue::from_static(cache_aset(&path)));
+    }
     let h = resp.headers_mut();
     // Gabung dengan arahan yang sudah ada (mis. `noindex` di halaman galat).
     let robots = match h.get("x-robots-tag").and_then(|v| v.to_str().ok()) {
@@ -133,6 +180,33 @@ mod tests {
         ] {
             assert!(!penyalin(ua), "{ua}");
         }
+    }
+
+    #[test]
+    fn aset_hanya_untuk_halaman_sendiri() {
+        use axum::http::HeaderMap;
+        let h = |pairs: &[(&'static str, &str)]| {
+            let mut m = HeaderMap::new();
+            for (k, v) in pairs {
+                m.insert(*k, v.parse().unwrap());
+            }
+            m
+        };
+        // dimuat <img>/<video>/CSS dari halaman sendiri
+        for dest in ["image", "video", "audio", "style", "script", "font", "empty"] {
+            assert!(dimuat_halaman(&h(&[("sec-fetch-site", "same-origin"), ("sec-fetch-dest", dest)])), "{dest}");
+        }
+        // dibuka langsung, tab baru, atau dimuat situs lain
+        assert!(!dimuat_halaman(&h(&[("sec-fetch-site", "none"), ("sec-fetch-dest", "document")])));
+        assert!(!dimuat_halaman(&h(&[("sec-fetch-site", "same-origin"), ("sec-fetch-dest", "document")])));
+        assert!(!dimuat_halaman(&h(&[("sec-fetch-site", "cross-site"), ("sec-fetch-dest", "image")])));
+        // skrip tanpa header, atau referer situs lain
+        assert!(!dimuat_halaman(&h(&[("host", "cek.test")])));
+        assert!(!dimuat_halaman(&h(&[("host", "cek.test"), ("referer", "https://jiplak.test/")])));
+        // browser lama: referer host sama
+        assert!(dimuat_halaman(&h(&[("host", "cek.test"), ("referer", "https://cek.test/")])));
+        assert!(aset_desain("/komik/a.webp") && aset_desain("/_astro/x.css") && aset_desain("/fonts/a.woff2"));
+        assert!(!aset_desain("/og/bahaya.png") && !aset_desain("/r/x"));
     }
 
     #[test]
