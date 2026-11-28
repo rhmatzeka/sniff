@@ -5,6 +5,15 @@ use chrono::{DateTime, Duration, Utc};
 
 const DAILY_LIMIT: u32 = 5;
 
+/// Batas cek per pemohon per 24 jam dari env `CEK_PER_HARI` (bawaan 5). `0` = tanpa batas,
+/// dipakai selama masa uji coba.
+pub fn batas_harian() -> u32 {
+    std::env::var("CEK_PER_HARI")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(DAILY_LIMIT)
+}
+
 pub enum CheckResult {
     Job(Job),
     Cached {
@@ -28,7 +37,7 @@ pub fn check_error_text(e: CheckError) -> &'static str {
         CheckError::LinkTidakDikenal => {
             "Link belum dikenali. Tempel link agent (website, API, /mcp, kartu A2A) atau NFT agent ERC-8004."
         }
-        CheckError::BatasHarian => "Batas 5 cek per hari sudah habis. Coba lagi besok.",
+        CheckError::BatasHarian => "Batas cek per hari sudah habis. Coba lagi besok.",
         CheckError::TelegramTidakDidukung => {
             "Cek bot Telegram belum tersedia. Tempel link website atau endpoint AI agent."
         }
@@ -103,11 +112,13 @@ pub async fn create_check_opsi(
     if let Some(job) = store.active_job_for_target(&target.id).await? {
         return Ok(CheckResult::Job(job));
     }
+    let batas = batas_harian();
     if !opsi.tanpa_batas
+        && batas > 0
         && store
             .count_jobs_since(requester, now - Duration::hours(24))
             .await?
-            >= DAILY_LIMIT
+            >= batas
     {
         return Ok(CheckResult::Error(CheckError::BatasHarian));
     }
@@ -159,7 +170,7 @@ mod tests {
         );
         assert_eq!(
             check_error_text(CheckError::BatasHarian),
-            "Batas 5 cek per hari sudah habis. Coba lagi besok."
+            "Batas cek per hari sudah habis. Coba lagi besok."
         );
     }
 
