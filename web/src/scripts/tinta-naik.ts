@@ -41,6 +41,7 @@ uniform float uGeser;   // posisi atas kanvas di dalam blok (px CSS)
 uniform float uBlok;    // tinggi blok (px CSS)
 uniform float uT;       // detik
 uniform float uHp;      // 1 = layar sempit (garis lebih rapat)
+uniform float uMulai;   // 0 = mulai dari kertas bersih; >0 = mulai di tengah peralihan (garis putih di atas hitam)
 out vec4 o;
 ${NOISE}
 void main(){
@@ -48,7 +49,7 @@ void main(){
   vec2 m = texture(uMedan, vec2(px.x, uTex.y * ${K}.0 - px.y) / (uTex * ${K}.0)).rg;
   float n = m.r, n2 = m.g;
   float by = px.y + uGeser;                                                // px CSS dari atas blok
-  float y = by / uBlok;                                                    // 0 kertas .. 1 hitam
+  float y = uMulai + by / uBlok * (1.0 - uMulai);                         // 0 kertas .. 1 hitam
   float t = uT;
   // medan kontras tinggi: kertas bersih atau hitam pekat, garis hanya di pita peralihan
   float f = (y - 0.52) * 3.2 + (n - 0.5) * 2.6 + (n2 - 0.5) * 0.8;
@@ -136,6 +137,7 @@ function siapkan(kv: HTMLCanvasElement): void {
     gl.uniform1i(ug('uMedan'), 0);
     gl.uniform2f(ug('uTex'), texW, texH); gl.uniform2f(ug('uUkuran'), w, h); gl.uniform1f(ug('uSkala'), w / lebar);
     gl.uniform1f(ug('uBlok'), tinggiBlok); gl.uniform1f(ug('uHp'), hp);
+    gl.uniform1f(ug('uMulai'), Number(kv.dataset['mulai'] ?? 0));
     kv.classList.add('siap');
   };
   const t0 = performance.now();
@@ -158,7 +160,10 @@ function siapkan(kv: HTMLCanvasElement): void {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   let jalan = false, raf = 0;
-  const loop = (): void => { if (!jalan) return; gambar(); raf = requestAnimationFrame(loop); };
+  // data-fps: kanvas yang tidak menempel (tidak perlu ikut gulir) cukup digambar pada laju itu
+  const jeda = 1000 / Number(kv.dataset['fps'] ?? 1000);
+  let lalu = 0;
+  const loop = (now: number): void => { if (!jalan) return; if (now - lalu >= jeda - 1) { lalu = now; gambar(); } raf = requestAnimationFrame(loop); };
   const ro = new ResizeObserver(() => { ukur(); gambar(); });
   ro.observe(kv); ro.observe(document.body);
   new IntersectionObserver(([e]) => {

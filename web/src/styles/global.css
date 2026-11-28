@@ -1,4 +1,8 @@
 @font-face{font-family:"DM Serif Display";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/dmserif-display.v2.woff2) format("woff2")}
+/* bagian akhir beranda (Akhir.astro), semua OFL: Imbue (judul ramping), Gloock (vonis raksasa), Archivo lebar (label) */
+@font-face{font-family:"Imbue";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/imbue-600.v1.woff2) format("woff2")}
+@font-face{font-family:"Gloock";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/gloock.v1.woff2) format("woff2")}
+@font-face{font-family:"Archivo Lebar";font-style:normal;font-weight:800;font-display:swap;src:url(/fonts/archivo-lebar-800.v1.woff2) format("woff2")}
 :root{
   --kertas:#EFEDE8;--kertas-2:#E4E1DA;--putih:#FBFAF7;--tinta:#141414;--ochre:#A68A5B;--merah:#9E1B1B;--arang:#1F1F1F;
   --hijau:#2F5D44;--abu:#55524C;--kuning:#A68A5B;--darah:#7A1414;
@@ -460,3 +464,15 @@ html.lenis,html.lenis body{height:auto}
 .pm-garis i{position:absolute;inset:0;background:var(--merah);transform-origin:0 50%;transform:scaleX(var(--p,0))}
 .pm-ket{margin:0;font-size:clamp(.62rem,.9vw,.75rem);letter-spacing:.18em;text-transform:uppercase;color:#8d887e}
 @media (prefers-reduced-motion:reduce){.pemuat{transition:opacity .3s}.pemuat.pergi{transform:none;opacity:0}}
+
+/* footer hitam beranda (meniru referensi): logo besar kiri, tautan + keterangan kanan */
+.kaki-hitam{display:flex;justify-content:space-between;align-items:flex-start;gap:3rem;background:#111;color:#f4f4f2;padding:7svh 4vw 9svh;min-height:34svh}
+.kh-logo{display:inline-flex;align-items:center;gap:1.1rem;color:#f4f4f2;text-decoration:none;font-family:var(--judul);font-size:clamp(2.2rem,4.4vw,4.4rem);line-height:1}
+.kh-lambang{display:grid;place-items:center;width:clamp(3.6rem,5.4vw,5.6rem);aspect-ratio:1;border:1.5px solid #f4f4f2;border-radius:50%}
+.kh-lambang svg{width:52%;height:52%}
+.kh-kanan{display:grid;gap:.7rem;max-width:22rem;font-size:.78rem;line-height:1.5}
+.kh-kanan p{margin:0}
+.kh-kanan a{color:#f4f4f2}
+.kh-judul{font-family:"Archivo Lebar",var(--badan);font-weight:800;text-transform:uppercase;font-size:.72rem;letter-spacing:.02em}
+.kh-ket{color:#a9a49b;font-size:.7rem}
+@media (max-width:700px){.kaki-hitam{flex-direction:column;gap:2rem;padding:6svh 6vw 10svh}}
