@@ -48,7 +48,7 @@ impl Notifier for LogNotifier {
 pub fn pause_for(kind: &TargetKind, telegram_pause: Duration) -> Duration {
     match kind {
         TargetKind::Telegram => telegram_pause,
-        TargetKind::Web => Duration::ZERO,
+        TargetKind::Web | TargetKind::Erc8004 => Duration::ZERO,
     }
 }
 
@@ -69,13 +69,27 @@ async fn fail(store: &Store, id: &str, msg: &str) {
 /// Jalankan satu job yang sudah diklaim (status `jalan`) sampai `Selesai` atau `Gagal`.
 pub async fn process_job(job: Job, deps: &WorkerDeps, now: DateTime<Utc>) -> anyhow::Result<()> {
     let store = &deps.store;
-    let mut conn = match connector_for(&job.target, &deps.factory).await {
-        Ok(c) => c,
-        Err(e) => {
-            tracing::warn!("job {}: connector gagal: {e}", job.id);
-            fail(store, &job.id, UNREACHABLE).await;
+    // Agent khusus (MCP, A2A, ERC-8004) dikenali dulu; selain itu connector biasa.
+    let (mut conn, profil) = match crate::agents::siapkan(&job.target, &deps.factory).await {
+        crate::agents::Jalur::Hasil(outcome) => {
+            let patch = JobPatch { done: Some(1), total: Some(1), ..Default::default() };
+            let _ = store.update_job(&job.id, patch).await;
+            return selesaikan(&job, deps, now, outcome).await;
+        }
+        crate::agents::Jalur::Gagal(msg) => {
+            tracing::warn!("job {}: {msg}", job.id);
+            fail(store, &job.id, &msg).await;
             return Ok(());
         }
+        crate::agents::Jalur::Percakapan(c, p) => (c, p),
+        crate::agents::Jalur::Biasa => match connector_for(&job.target, &deps.factory).await {
+            Ok(c) => (c, None),
+            Err(e) => {
+                tracing::warn!("job {}: connector gagal: {e}", job.id);
+                fail(store, &job.id, UNREACHABLE).await;
+                return Ok(());
+            }
+        },
     };
 
     // Progres lewat channel: callback tidak memblokir, pembaruan tetap berurutan.
@@ -108,7 +122,19 @@ pub async fn process_job(job: Job, deps: &WorkerDeps, now: DateTime<Utc>) -> any
     };
     conn.close().await;
     let _ = progress.await;
+    let mut outcome = outcome;
+    outcome.profil = profil;
+    selesaikan(&job, deps, now, outcome).await
+}
 
+/// Simpan rapor dari hasil audit, catat canary, tandai job selesai, lalu anchor ke chain.
+async fn selesaikan(
+    job: &Job,
+    deps: &WorkerDeps,
+    now: DateTime<Utc>,
+    outcome: crate::audit::types::AuditOutcome,
+) -> anyhow::Result<()> {
+    let store = &deps.store;
     let report = build_report(&job.target, &outcome, now);
     if let Err(e) = store.save_report(&report).await {
         tracing::error!("job {}: rapor gagal disimpan: {e}", job.id);

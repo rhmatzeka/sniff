@@ -183,6 +183,7 @@ mod tests {
             findings: vec![],
             tests: vec![],
             canary_address: None,
+            profil: None,
         };
         let r = build_report(&target, &outcome, chrono::Utc::now());
         let fake = Fake::default();

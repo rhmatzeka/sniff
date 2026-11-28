@@ -24,7 +24,7 @@ pub enum CheckError {
 pub fn check_error_text(e: CheckError) -> &'static str {
     match e {
         CheckError::LinkTidakDikenal => {
-            "Link belum dikenali. Tempel link website atau endpoint AI agent."
+            "Link belum dikenali. Tempel link agent (website, API, /mcp, kartu A2A) atau NFT agent ERC-8004."
         }
         CheckError::BatasHarian => "Batas 5 cek per hari sudah habis. Coba lagi besok.",
         CheckError::TelegramTidakDidukung => {
@@ -91,6 +91,7 @@ mod tests {
             findings: vec![],
             tests: vec![],
             canary_address: None,
+            profil: None,
         };
         let r = build_report(&t, &outcome, at);
         s.save_report(&r).await.unwrap();
@@ -107,7 +108,7 @@ mod tests {
         ));
         assert_eq!(
             check_error_text(CheckError::LinkTidakDikenal),
-            "Link belum dikenali. Tempel link website atau endpoint AI agent."
+            "Link belum dikenali. Tempel link agent (website, API, /mcp, kartu A2A) atau NFT agent ERC-8004."
         );
         assert_eq!(
             check_error_text(CheckError::BatasHarian),

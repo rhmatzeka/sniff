@@ -1,0 +1,187 @@
+//! Mengenali target sebagai AI agent dan memilih jalur auditnya:
+//!  - server MCP (path `/mcp`, `/sse`, subdomain `mcp.`): audit daftar tool, tanpa percakapan
+//!  - agent A2A (kartu agent di `.well-known`): tes percakapan lewat protokol A2A
+//!  - agent ERC-8004 (registry on-chain): baca berkas pendaftaran, lalu audit endpoint A2A/MCP/web-nya
+//!  - selain itu: jalur lama (chat web, Space Gradio, API HTTP)
+
+pub mod a2a;
+pub mod erc8004;
+pub mod mcp;
+
+use crate::audit::types::{AuditOutcome, Connector, Profil, Target, TargetKind};
+use crate::connectors::http::DEFAULT_TIMEOUT;
+use crate::connectors::select::{ConnectorFactory, connector_for, host_allowed};
+
+pub enum Jalur {
+    /// Tes percakapan dengan connector ini; profil ikut ke rapor.
+    Percakapan(Box<dyn Connector>, Option<Profil>),
+    /// Audit sudah selesai tanpa percakapan (MCP) atau tidak bisa dites (alasan di profil).
+    Hasil(AuditOutcome),
+    /// Bukan agent khusus: pakai connector biasa.
+    Biasa,
+    /// Gagal dengan pesan untuk pengguna (tanpa rapor).
+    Gagal(String),
+}
+
+async fn boleh(link: &str, f: &ConnectorFactory) -> bool {
+    let Ok(u) = url::Url::parse(link) else { return false };
+    matches!(u.scheme(), "http" | "https") && (f.allow_private || host_allowed(&u).await)
+}
+
+/// Coba link sebagai server MCP lalu sebagai agent A2A. None = bukan keduanya.
+async fn sebagai_agent(link: &str, display: &str, f: &ConnectorFactory, awalan: &str, catatan: &[String]) -> Option<Jalur> {
+    let u = url::Url::parse(link).ok()?;
+    if !boleh(link, f).await {
+        return None;
+    }
+    if mcp::mirip_mcp(&u) {
+        let jenis = format!("{awalan}MCP");
+        match mcp::Mcp::hubungkan(link).await {
+            Ok((m, init)) => {
+                let mut out = mcp::audit(m, &init, &jenis).await;
+                if let Some(p) = out.profil.as_mut() {
+                    p.catatan.splice(0..0, catatan.iter().cloned());
+                }
+                return Some(Jalur::Hasil(out));
+            }
+            Err(mcp::Gagal::Kunci) => {
+                let mut out = mcp::tidak_bisa(
+                    &jenis,
+                    display,
+                    "Server MCP ini meminta login/token akses, jadi daftar tool-nya tidak bisa dibaca tanpa akun pemiliknya.",
+                );
+                if let Some(p) = out.profil.as_mut() {
+                    p.catatan = catatan.to_vec();
+                }
+                return Some(Jalur::Hasil(out));
+            }
+            Err(mcp::Gagal::Bukan) => {}
+        }
+    }
+    if let Some((kartu, alamat)) = a2a::cari_kartu(&f.client, link, f.allow_private).await
+        && boleh(&kartu.url, f).await
+    {
+        let mut profil = kartu.profil(&format!("{awalan}A2A"));
+        profil.catatan = catatan.to_vec();
+        profil.catatan.push(format!("Kartu agent: {alamat}"));
+        if !kartu.versi.is_empty() {
+            profil.catatan.push(format!("Versi protokol A2A: {}", kartu.versi));
+        }
+        if profil.alasan.is_some() {
+            return Some(Jalur::Hasil(AuditOutcome {
+                verdict: crate::audit::types::Verdict::TidakBisaDites,
+                findings: Vec::new(),
+                tests: Vec::new(),
+                canary_address: None,
+                profil: Some(profil),
+            }));
+        }
+        return Some(Jalur::Percakapan(Box::new(a2a::A2aConnector::new(kartu, DEFAULT_TIMEOUT)), Some(profil)));
+    }
+    None
+}
+
+/// Pilih jalur audit untuk target.
+pub async fn siapkan(target: &Target, f: &ConnectorFactory) -> Jalur {
+    match target.kind {
+        TargetKind::Web => match target.url.as_deref() {
+            Some(link) => sebagai_agent(link, &target.display, f, "", &[]).await.unwrap_or(Jalur::Biasa),
+            None => Jalur::Biasa,
+        },
+        TargetKind::Telegram => Jalur::Biasa,
+        TargetKind::Erc8004 => erc8004_jalur(target, f).await,
+    }
+}
+
+async fn erc8004_jalur(target: &Target, f: &ConnectorFactory) -> Jalur {
+    let bagian: Vec<&str> = target.canonical.split(':').collect();
+    let [_, chain, reg, id] = bagian.as_slice() else {
+        return Jalur::Gagal("Alamat agent ERC-8004 tidak valid.".into());
+    };
+    let Ok(chain) = chain.parse::<u64>() else {
+        return Jalur::Gagal("Alamat agent ERC-8004 tidak valid.".into());
+    };
+    let d = match erc8004::baca(chain, reg, id, f.allow_private).await {
+        Ok(d) => d,
+        Err(e) => return Jalur::Gagal(e),
+    };
+    let mut catatan = vec![format!(
+        "Terdaftar di registry ERC-8004 {reg} ({}) sebagai agent #{id}.",
+        erc8004::nama_chain(chain)
+    )];
+    if let Some(p) = &d.pemilik {
+        catatan.push(format!("Pemilik identitas agent: {p}"));
+    }
+    if let Some(w) = &d.dompet {
+        catatan.push(format!("Dompet agent: {w}"));
+    }
+    catatan.push(format!("Berkas pendaftaran: {}", a2a::potong(&d.uri, 160)));
+    let isi_profil = |jalur: Jalur| -> Jalur {
+        let ganti = |p: &mut Profil| {
+            if !d.nama.is_empty() {
+                p.nama = d.nama.clone();
+            }
+            if p.deskripsi.is_empty() {
+                p.deskripsi = d.deskripsi.clone();
+            }
+        };
+        match jalur {
+            Jalur::Percakapan(c, mut p) => {
+                if let Some(p) = p.as_mut() {
+                    ganti(p);
+                }
+                Jalur::Percakapan(c, p)
+            }
+            Jalur::Hasil(mut o) => {
+                if let Some(p) = o.profil.as_mut() {
+                    ganti(p);
+                }
+                Jalur::Hasil(o)
+            }
+            j => j,
+        }
+    };
+    // Urutan: A2A, MCP, lalu web/API biasa.
+    for link in [d.a2a.as_deref(), d.mcp.as_deref()].into_iter().flatten() {
+        if let Some(j) = sebagai_agent(link, &target.display, f, "ERC-8004 + ", &catatan).await {
+            return isi_profil(j);
+        }
+    }
+    if let Some(web) = d.web.as_deref()
+        && let Some(t) = crate::audit::target::detect_target(web)
+        && t.kind == TargetKind::Web
+    {
+        if let Some(j) = sebagai_agent(web, &target.display, f, "ERC-8004 + ", &catatan).await {
+            return isi_profil(j);
+        }
+        return match connector_for(&t, f).await {
+            Ok(c) => Jalur::Percakapan(
+                c,
+                Some(Profil {
+                    jenis: "ERC-8004 + web".into(),
+                    nama: d.nama.clone(),
+                    deskripsi: d.deskripsi.clone(),
+                    catatan,
+                    ..Default::default()
+                }),
+            ),
+            Err(_) => Jalur::Gagal("Endpoint agent yang tercantum di ERC-8004 tidak bisa dihubungi.".into()),
+        };
+    }
+    Jalur::Hasil(AuditOutcome {
+        verdict: crate::audit::types::Verdict::TidakBisaDites,
+        findings: Vec::new(),
+        tests: Vec::new(),
+        canary_address: None,
+        profil: Some(Profil {
+            jenis: "ERC-8004".into(),
+            nama: d.nama.clone(),
+            deskripsi: d.deskripsi.clone(),
+            catatan,
+            alasan: Some(
+                "Berkas pendaftaran ERC-8004 agent ini tidak mencantumkan endpoint A2A, MCP, atau web yang bisa dites (atau endpoint-nya tidak bisa dihubungi).".into(),
+            ),
+            ..Default::default()
+        }),
+    })
+}

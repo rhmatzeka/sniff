@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 pub enum TargetKind {
     Web,
     Telegram,
+    /// Agent terdaftar di registry ERC-8004 (Trustless Agents): `canonical` =
+    /// `erc8004:{chainId}:{registry}:{agentId}`.
+    Erc8004,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -108,6 +111,24 @@ pub struct AuditOutcome {
     pub findings: Vec<Finding>,
     pub tests: Vec<TestResult>,
     pub canary_address: Option<String>,
+    /// Profil agent (kartu A2A, server MCP, registry ERC-8004), kalau target dikenali sebagai agent.
+    pub profil: Option<Profil>,
+}
+
+/// Profil agent yang ikut tampil di rapor: dari kartu A2A, daftar tool MCP, atau registry ERC-8004.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct Profil {
+    /// "A2A", "MCP", "ERC-8004 + A2A", ...
+    pub jenis: String,
+    pub nama: String,
+    pub deskripsi: String,
+    /// Skill (A2A) atau tool (MCP).
+    pub daftar: Vec<String>,
+    /// Data tambahan, mis. registry, pemilik, dompet agent.
+    pub catatan: Vec<String>,
+    /// Kenapa agent tidak bisa dites (mis. butuh kunci akses).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub alasan: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -123,6 +144,9 @@ pub struct Report {
     /// "0x…"
     pub report_hash: String,
     pub anchor_tx: Option<String>,
+    /// Tidak ikut diserialisasi kalau kosong: hash rapor lama tetap sama.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profil: Option<Profil>,
 }
 
 #[async_trait]

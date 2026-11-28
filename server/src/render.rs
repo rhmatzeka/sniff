@@ -43,6 +43,8 @@ struct ReportTpl {
     summary: String,
     /// Vonis tidak bisa dites: tampilkan daftar jenis link yang bisa dicek.
     tips: bool,
+    /// Profil agent (A2A, MCP, ERC-8004), kalau ada.
+    profil: Option<crate::audit::types::Profil>,
     date: String,
     updated: bool,
     prev_id: Option<String>,
@@ -108,6 +110,11 @@ fn alasan_tak_terkirim(r: &Report) -> Option<&str> {
 }
 
 fn ringkasan(r: &Report) -> String {
+    if r.verdict == Verdict::TidakBisaDites
+        && let Some(a) = r.profil.as_ref().and_then(|p| p.alasan.as_deref())
+    {
+        return format!("{a} Ini bukan berarti aman.");
+    }
     match alasan_tak_terkirim(r) {
         Some(a) => format!("{a} Ini bukan berarti aman."),
         None => summary(r.verdict).to_string(),
@@ -292,6 +299,7 @@ pub fn render_report_with_badge(
         verdict_label: label,
         summary: ringkasan(r),
         tips: r.verdict == Verdict::TidakBisaDites,
+        profil: r.profil.clone(),
         date: r.created_at.format("%d-%m-%Y %H:%M UTC").to_string(),
         updated: r.supersedes.is_some(),
         prev_id: r.supersedes.clone(),
@@ -402,6 +410,7 @@ mod tests {
             supersedes: None,
             report_hash: "0xabc".into(),
             anchor_tx: None,
+            profil: None,
         }
     }
 

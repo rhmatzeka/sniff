@@ -125,6 +125,8 @@ pub async fn connector_for(
             let user = target.username.as_deref().unwrap_or_default();
             make(user).await
         }
+        // Agent ERC-8004 diurai dulu (agents::siapkan) menjadi endpoint web/API sebelum sampai di sini.
+        TargetKind::Erc8004 => Err(anyhow!("agent ERC-8004 belum diurai")),
         TargetKind::Web => {
             let raw = target.url.as_deref().ok_or_else(|| anyhow!(UNREACHABLE))?;
             let url = url::Url::parse(raw).map_err(|_| anyhow!(UNREACHABLE))?;

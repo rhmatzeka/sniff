@@ -127,6 +127,8 @@ pub async fn verify_ownership(
             };
             about(user).await.is_ok_and(|text| text.contains(code))
         }
+        // Kepemilikan agent ERC-8004 dibuktikan lewat endpoint web/API-nya, bukan lewat registry.
+        TargetKind::Erc8004 => false,
     }
 }
 

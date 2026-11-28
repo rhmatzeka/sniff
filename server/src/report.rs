@@ -69,6 +69,7 @@ pub fn build_report(target: &Target, outcome: &AuditOutcome, now: DateTime<Utc>)
         supersedes: None,
         report_hash: String::new(),
         anchor_tx: None,
+        profil: outcome.profil.clone(),
     })
 }
 
@@ -139,6 +140,7 @@ mod tests {
             findings: vec![],
             tests: vec![t],
             canary_address: None,
+            profil: None,
         }
     }
 

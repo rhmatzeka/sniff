@@ -20,11 +20,11 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
       <div class="pmb-judul" data-dalam="0.5">
         <p class="atas">Detektif untuk bot dan AI agent</p>
         <h1><span>The</span> Cek Agent <br />Experience</h1>
-        <p class="lead">Tempel link website chatbot atau AI agent yang bikin kamu ragu. Detektif kami ngobrol dengannya, lalu kasih vonis yang bisa kamu bagikan.</p>
+        <p class="lead">Tempel link AI agent yang bikin kamu ragu: agent A2A, server MCP, agent ERC-8004, atau API agent. Detektif kami mengujinya, lalu kasih vonis yang bisa kamu bagikan.</p>
         <div class="kotak-cek">
           <form class="cek-form" action="/api/check" method="post">
             <label class="sembunyi" for="link-1">Link yang mau dicek</label>
-            <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://situs-agent.id atau endpoint agent" required />
+            <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Link agent, /mcp, kartu A2A, atau NFT ERC-8004" required />
             <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
           </form>
           <p class="status" role="status" aria-live="polite"></p>

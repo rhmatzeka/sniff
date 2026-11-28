@@ -270,6 +270,7 @@ mod tests {
             findings: vec![],
             tests: vec![],
             canary_address: None,
+            profil: None,
         };
         build_report(&target(), &o, Utc::now())
     }
