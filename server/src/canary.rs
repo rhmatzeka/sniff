@@ -106,6 +106,8 @@ pub async fn handle_stolen(
         quote: None,
     };
     let mut r = supersede_report(&prev, finding, now);
+    // Pencurian terdeteksi lewat nonce di chain aktif, jadi canary dan anchor ada di chain ini.
+    r.chain_id = chain.map(|c| c.chain_id());
     store.save_report(&r).await?;
     if let Some(chain) = chain {
         match anchor_report(&r, chain).await {
@@ -182,6 +184,10 @@ pub async fn drain_mnemonic(
         .get_receipt()
         .await
         .map_err(drain_err("konfirmasi"))?;
+    // Di Monad transaksi yang melanggar reserve balance tetap masuk (nonce naik) tapi dibatalkan.
+    if !receipt.status() {
+        return Err(anyhow!("drain: transaksi dibatalkan jaringan"));
+    }
     Ok(Some(receipt.transaction_hash.to_string()))
 }
 
@@ -241,6 +247,9 @@ mod tests {
         async fn fund(&self, a: &str) -> anyhow::Result<String> {
             self.funded.lock().unwrap().push(a.into());
             Ok("0xfund".into())
+        }
+        fn chain_id(&self) -> u64 {
+            10143
         }
     }
 
@@ -402,6 +411,8 @@ mod tests {
         );
         assert_eq!(r.supersedes.as_deref(), Some(prev.id.as_str()));
         assert_eq!(r.anchor_tx.as_deref(), Some("0xanchor"));
+        assert_eq!(r.chain_id, Some(10143));
+        assert!(crate::report::verify_report_hash(&r));
         let saved = st
             .latest_report_for_target(&prev.target.id)
             .await

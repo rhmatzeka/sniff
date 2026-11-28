@@ -30,12 +30,13 @@ fn sort_keys(v: &Value) -> Value {
     }
 }
 
-/// "0x" + sha256 dari JSON (key terurut, tanpa `report_hash` dan `anchor_tx`).
+/// "0x" + sha256 dari JSON (key terurut, tanpa `report_hash`, `anchor_tx`, dan `chain_id`).
 pub fn hash_report(value: &Value) -> String {
     let mut v = sort_keys(value);
     if let Value::Object(m) = &mut v {
         m.remove("report_hash");
         m.remove("anchor_tx");
+        m.remove("chain_id");
     }
     let bytes = serde_json::to_vec(&v).expect("json serializable");
     format!("0x{}", hex::encode(Sha256::digest(bytes)))
@@ -69,6 +70,7 @@ pub fn build_report(target: &Target, outcome: &AuditOutcome, now: DateTime<Utc>)
         supersedes: None,
         report_hash: String::new(),
         anchor_tx: None,
+        chain_id: None,
         profil: outcome.profil.clone(),
     })
 }
@@ -94,6 +96,7 @@ pub fn supersede_report(prev: &Report, finding: Finding, now: DateTime<Utc>) -> 
         supersedes: Some(prev.id.clone()),
         report_hash: String::new(),
         anchor_tx: None,
+        chain_id: None,
         ..prev.clone()
     })
 }

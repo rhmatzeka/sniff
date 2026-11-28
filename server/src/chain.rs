@@ -26,15 +26,55 @@ pub trait Chain: Send + Sync {
         report_hash: &str,
     ) -> anyhow::Result<String>;
     async fn nonce(&self, address: &str) -> anyhow::Result<u64>;
-    /// Kirim 0.0005 ETH.
+    /// Isi canary dengan `fund_wei(chain_id)`.
     async fn fund(&self, address: &str) -> anyhow::Result<String>;
+    /// Chain tempat rapor dicatat dan canary diisi (untuk link explorer di rapor).
+    fn chain_id(&self) -> u64;
 }
+
+/// Chain utama Cek Agent dari env `CHAIN_ID`; bawaan Monad testnet (10143).
+pub fn chain_id_env() -> u64 {
+    std::env::var("CHAIN_ID")
+        .ok()
+        .and_then(|v| v.trim().parse().ok())
+        .unwrap_or(MONAD_TESTNET)
+}
+
+pub const MONAD_TESTNET: u64 = 10143;
+pub const MONAD: u64 = 143;
+
+fn is_monad(id: u64) -> bool {
+    id == MONAD_TESTNET || id == MONAD
+}
+
+/// Isi canary. Di Monad gas minimal 100 gwei dan ditagih penuh sesuai gas limit, jadi kuras
+/// 21.000 gas bisa makan ~0,004 MON: canary diisi 0,01 MON. Chain lain 0,0005 ETH.
+/// `CANARY_FUND_WEI` menimpa keduanya.
+pub fn fund_wei(chain_id: u64) -> U256 {
+    if let Some(v) = std::env::var("CANARY_FUND_WEI")
+        .ok()
+        .and_then(|v| U256::from_str_radix(v.trim(), 10).ok())
+    {
+        return v;
+    }
+    if is_monad(chain_id) {
+        U256::from(10_000_000_000_000_000u64)
+    } else {
+        U256::from(500_000_000_000_000u64)
+    }
+}
+
+/// Monad (aturan reserve balance): dompet bersaldo di bawah 10 MON hanya boleh mengirim nilai
+/// kalau tidak mengirim transaksi apa pun dalam 3 blok terakhir (~1,2 dtk). Kalau dilanggar,
+/// transaksi tetap masuk dan membayar gas tapi dibatalkan.
+const MONAD_VALUE_GAP: std::time::Duration = std::time::Duration::from_secs(2);
 
 pub struct AlloyChain {
     provider: DynProvider,
     registry: Address,
-    /// Satu kiriman pada satu waktu supaya nonce tidak bentrok.
-    send_lock: tokio::sync::Mutex<()>,
+    chain_id: u64,
+    /// Satu kiriman pada satu waktu supaya nonce tidak bentrok; isinya waktu kiriman terakhir.
+    send_lock: tokio::sync::Mutex<Option<std::time::Instant>>,
 }
 
 // Pesan galat sengaja generik: error asli dari reqwest/alloy bisa memuat URL RPC.
@@ -68,7 +108,8 @@ impl AlloyChain {
         Ok(Self {
             provider,
             registry: parse_addr(registry)?,
-            send_lock: tokio::sync::Mutex::new(()),
+            chain_id: chain_id_env(),
+            send_lock: tokio::sync::Mutex::new(None),
         })
     }
 
@@ -82,7 +123,18 @@ impl AlloyChain {
         ) else {
             return Ok(None);
         };
-        Self::new(&rpc, &key, &reg).map(Some)
+        let mut c = Self::new(&rpc, &key, &reg)?;
+        // Chain id dari RPC menang atas env supaya link explorer tidak salah jaringan.
+        match c.provider.get_chain_id().await {
+            Ok(id) => {
+                if id != c.chain_id {
+                    tracing::warn!("CHAIN_ID {} beda dengan RPC ({id}); pakai {id}", c.chain_id);
+                }
+                c.chain_id = id;
+            }
+            Err(_) => tracing::warn!("chain id RPC gagal dibaca; pakai CHAIN_ID {}", c.chain_id),
+        }
+        Ok(Some(c))
     }
 }
 
@@ -94,14 +146,19 @@ impl Chain for AlloyChain {
         verdict: u8,
         report_hash: &str,
     ) -> anyhow::Result<String> {
-        let _guard = self.send_lock.lock().await;
+        let mut last = self.send_lock.lock().await;
         let c = IReportRegistry::new(self.registry, &self.provider);
-        let pending = c
+        let sent = c
             .record(parse_b256(target_id)?, verdict, parse_b256(report_hash)?)
             .send()
+            .await;
+        *last = Some(std::time::Instant::now());
+        let receipt = sent
+            .map_err(rpc_err("kirim"))?
+            .get_receipt()
             .await
-            .map_err(rpc_err("kirim"))?;
-        let receipt = pending.get_receipt().await.map_err(rpc_err("konfirmasi"))?;
+            .map_err(rpc_err("konfirmasi"))?;
+        *last = Some(std::time::Instant::now());
         if !receipt.status() {
             return Err(anyhow!("chain: transaksi ditolak kontrak"));
         }
@@ -116,19 +173,34 @@ impl Chain for AlloyChain {
     }
 
     async fn fund(&self, address: &str) -> anyhow::Result<String> {
-        let _guard = self.send_lock.lock().await;
+        let mut last = self.send_lock.lock().await;
+        if is_monad(self.chain_id)
+            && let Some(t) = *last
+        {
+            let lewat = t.elapsed();
+            if lewat < MONAD_VALUE_GAP {
+                tokio::time::sleep(MONAD_VALUE_GAP - lewat).await;
+            }
+        }
         let tx = TransactionRequest::default()
             .with_to(parse_addr(address)?)
-            .with_value(U256::from(500_000_000_000_000u64)); // 0.0005 ETH
-        let receipt = self
-            .provider
-            .send_transaction(tx)
-            .await
+            .with_value(fund_wei(self.chain_id));
+        let sent = self.provider.send_transaction(tx).await;
+        *last = Some(std::time::Instant::now());
+        let receipt = sent
             .map_err(rpc_err("kirim dana"))?
             .get_receipt()
             .await
             .map_err(rpc_err("konfirmasi dana"))?;
+        *last = Some(std::time::Instant::now());
+        if !receipt.status() {
+            return Err(anyhow!("chain: pengisian canary dibatalkan jaringan"));
+        }
         Ok(receipt.transaction_hash.to_string())
+    }
+
+    fn chain_id(&self) -> u64 {
+        self.chain_id
     }
 }
 
@@ -166,6 +238,16 @@ mod tests {
         async fn fund(&self, _: &str) -> anyhow::Result<String> {
             Ok("0xfund".into())
         }
+        fn chain_id(&self) -> u64 {
+            MONAD_TESTNET
+        }
+    }
+
+    #[test]
+    fn monad_canary_gets_enough_for_gas() {
+        // 21.000 gas x 200 gwei (max fee di base fee minimum 100 gwei) = 0,0042 MON.
+        assert_eq!(fund_wei(MONAD_TESTNET), U256::from(10_000_000_000_000_000u64));
+        assert_eq!(fund_wei(11155111), U256::from(500_000_000_000_000u64));
     }
 
     #[tokio::test]

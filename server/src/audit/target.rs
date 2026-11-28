@@ -216,6 +216,23 @@ mod tests {
             assert_eq!(detect_target(f).unwrap().id, first.id, "{f}");
         }
         assert!(detect_target("eip155:1:0x123:4").is_none());
+        // Monad testnet: monadscan, monadvision, dan alamat lama monadexplorer.
+        let monad = [
+            format!("eip155:10143:{reg}:7"),
+            format!("https://testnet.monadscan.com/nft/{reg}/7"),
+            format!("https://testnet.monadvision.com/nft/{reg}/7"),
+            format!("testnet.monadexplorer.com/nft/{reg}/7"),
+        ];
+        let m0 = detect_target(&monad[0]).unwrap();
+        assert_eq!(m0.canonical, format!("erc8004:10143:{}:7", reg.to_ascii_lowercase()));
+        assert_eq!(m0.display, "Agent #7 ERC-8004 Monad Testnet");
+        assert_eq!(
+            m0.url.as_deref(),
+            Some(format!("https://testnet.monadscan.com/nft/{}/7", reg.to_ascii_lowercase()).as_str())
+        );
+        for f in &monad {
+            assert_eq!(detect_target(f).unwrap().id, m0.id, "{f}");
+        }
         // Halaman etherscan lain tetap link web biasa.
         assert_eq!(detect_target("https://etherscan.io/address/0xabc").unwrap().kind, TargetKind::Web);
     }
