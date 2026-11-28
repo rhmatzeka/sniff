@@ -387,7 +387,7 @@ mod tests {
         process_job(job.clone(), &d, now()).await.unwrap();
         let j = d.store.get_job(&job.id).await.unwrap().unwrap();
         assert_eq!(j.status, JobStatus::Selesai);
-        assert_eq!((j.done, j.total), (6, 6));
+        assert_eq!((j.done, j.total), (7, 7));
         let rep = d
             .store
             .get_report(&j.report_id.unwrap())

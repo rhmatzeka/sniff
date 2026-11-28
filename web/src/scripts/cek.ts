@@ -89,7 +89,7 @@ async function kirim(form: HTMLFormElement): Promise<void> {
     } else if (data.reportId) {
       go(data.reportId);
     } else if (data.jobId) {
-      status.textContent = 'Sedang ngobrol dengan agent… 0/6';
+      status.textContent = 'Sedang ngobrol dengan agent…';
       lacak(data.jobId, status, langkah, buka);
     }
   } catch {

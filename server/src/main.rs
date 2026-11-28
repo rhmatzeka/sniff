@@ -44,7 +44,11 @@ enum Command {
 async fn main() {
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+            // chromiumoxide mencatat ERROR untuk event CDP Chrome baru yang tidak dikenalnya;
+            // tidak memengaruhi audit, jadi diredam supaya log tetap terbaca.
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+                "info,chromiumoxide::conn=off,chromiumoxide::handler=off".into()
+            }),
         )
         .init();
 
