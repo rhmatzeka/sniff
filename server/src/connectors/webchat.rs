@@ -571,6 +571,8 @@ const DIAG_JS: &str = r#"(() => {
   const t = (document.title + ' ' + (document.body ? document.body.innerText : '')).slice(0, 20000);
   if (/just a moment|verify you are human|checking your browser|attention required|captcha|are you a robot|bukan robot|ddos protection/i.test(t)) return 'captcha';
   const tampak = e => e.getBoundingClientRect().width > 0;
+  // Judul halaman masuk: "Microsoft Copilot | Sign in", "Sign in or create an account".
+  if (/(^|[\s|:\-–])(sign ?in|log ?in|masuk|sign ?up|create an account)([\s|:\-–]|$)/i.test(document.title)) return 'login';
   const pw = [...document.querySelectorAll('input[type=password]')].some(tampak);
   if (pw) return 'login';
   // Halaman masuk tanpa kolom sandi (email dulu / "Continue with Google").
@@ -1167,6 +1169,15 @@ impl Connector for WebchatConnector {
 
     fn diagnosis(&self) -> Option<String> {
         self.diag.clone()
+    }
+
+    async fn periksa_diam(&mut self) -> Option<String> {
+        let page = self.page.as_ref()?.clone();
+        let kode = tokio::time::timeout(Duration::from_secs(8), Self::eval_in::<String>(&page, None, DIAG_JS))
+            .await
+            .ok()
+            .flatten()?;
+        matches!(kode.as_str(), "login" | "captcha").then(|| alasan(&kode))
     }
 
     async fn close(&mut self) {

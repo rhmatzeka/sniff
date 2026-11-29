@@ -163,6 +163,11 @@ pub trait Connector: Send {
     fn diagnosis(&self) -> Option<String> {
         None
     }
+    /// Pemeriksaan akhir kalau agent tidak pernah membalas: halaman pindah ke login/captcha?
+    /// None = tidak tahu.
+    async fn periksa_diam(&mut self) -> Option<String> {
+        None
+    }
 }
 
 #[cfg(test)]
