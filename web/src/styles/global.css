@@ -32,7 +32,7 @@ a:hover{color:var(--darah)}
 .logo{font-family:var(--judul);font-size:1.5rem;color:var(--tinta);text-decoration:none;display:inline-flex;align-items:center;gap:.5rem;line-height:1;padding-top:.45rem}
 .logo svg{color:var(--merah)}
 .gelap .logo{color:var(--kertas);transition:color .3s}
-.gelap .logo svg{color:var(--kertas);transition:color .3s}
+.gelap .logo svg{color:var(--merah);transition:color .3s}
 /* kop menempel sepanjang halaman: sesudah layar judul gelap lewat, logo jadi tinta di atas kertas */
 .judul-lewat .gelap .logo{color:var(--tinta)}
 .judul-lewat .gelap .logo svg{color:var(--merah)}
@@ -469,7 +469,7 @@ html.lenis,html.lenis body{height:auto}
 .kaki-hitam{display:flex;justify-content:space-between;align-items:flex-start;gap:3rem;background:#111;color:#f4f4f2;padding:7svh 4vw 9svh;min-height:34svh}
 .kh-logo{display:inline-flex;align-items:center;gap:1.1rem;color:#f4f4f2;text-decoration:none;font-family:var(--judul);font-size:clamp(2.2rem,4.4vw,4.4rem);line-height:1}
 .kh-lambang{display:grid;place-items:center;width:clamp(3.6rem,5.4vw,5.6rem);aspect-ratio:1;border:1.5px solid #f4f4f2;border-radius:50%}
-.kh-lambang svg{width:52%;height:52%}
+.kh-lambang svg{width:58%;height:58%;color:var(--merah)}
 .kh-kanan{display:grid;gap:.7rem;max-width:22rem;font-size:.78rem;line-height:1.5}
 .kh-kanan p{margin:0}
 .kh-kanan a{color:#f4f4f2}
