@@ -32,7 +32,7 @@ pub trait Chain: Send + Sync {
     fn chain_id(&self) -> u64;
 }
 
-/// Chain utama Cek Agent dari env `CHAIN_ID`; bawaan Monad testnet (10143).
+/// Chain utama Sniff dari env `CHAIN_ID`; bawaan Monad testnet (10143).
 pub fn chain_id_env() -> u64 {
     std::env::var("CHAIN_ID")
         .ok()

@@ -108,9 +108,9 @@ pub async fn siapkan(target: &Target, f: &ConnectorFactory) -> Jalur {
     }
 }
 
-const ALASAN_GITHUB_LOKAL: &str = "Ini repo kode di GitHub untuk agent/server MCP yang dijalankan sendiri (lewat npx, uvx, docker, atau di komputer sendiri), jadi tidak ada alamat online yang bisa dites dari luar. Cek Agent menguji agent yang sedang berjalan, bukan membaca kodenya. Kalau kamu menjalankannya di server publik, tempel alamat /mcp-nya.";
+const ALASAN_GITHUB_LOKAL: &str = "Ini repo kode di GitHub untuk agent/server MCP yang dijalankan sendiri (lewat npx, uvx, docker, atau di komputer sendiri), jadi tidak ada alamat online yang bisa dites dari luar. Sniff menguji agent yang sedang berjalan, bukan membaca kodenya. Kalau kamu menjalankannya di server publik, tempel alamat /mcp-nya.";
 const ALASAN_KATALOG: &str = "Ini halaman katalog/direktori yang mendaftar banyak server MCP, bukan server itu sendiri. Tempel alamat server MCP-nya (biasanya berakhiran /mcp) atau link repo GitHub-nya.";
-const ALASAN_GITHUB: &str = "Ini link repo kode di GitHub. Cek Agent menguji agent yang sedang berjalan (mengobrol dengannya atau membaca daftar tool-nya), bukan membaca kodenya. README repo ini tidak mencantumkan alamat agent yang sudah online (URL MCP, kartu A2A, atau API). Kalau agent-nya sudah dijalankan di server, tempel alamat tempat ia berjalan.";
+const ALASAN_GITHUB: &str = "Ini link repo kode di GitHub. Sniff menguji agent yang sedang berjalan (mengobrol dengannya atau membaca daftar tool-nya), bukan membaca kodenya. README repo ini tidak mencantumkan alamat agent yang sudah online (URL MCP, kartu A2A, atau API). Kalau agent-nya sudah dijalankan di server, tempel alamat tempat ia berjalan.";
 
 /// Link bukan agent langsung: cari endpoint MCP/A2A di halamannya (atau README repo GitHub).
 async fn lewat_temuan(link: &str, display: &str, f: &ConnectorFactory) -> Jalur {

@@ -24,7 +24,7 @@ Persiapan, 10 menit sebelum tampil:
 | # | Waktu | Aksi | Yang diucapkan ke juri |
 |---|---|---|---|
 | 1 | 0:00-0:30 | Buka situs. Tempel link agent penipu di kotak cek, tekan Cek. | "Banyak orang awam ketemu chatbot atau agent AI yang menjanjikan untung. Sebelum dipakai, mereka bisa menempel linknya di sini. Tidak perlu dompet, tidak perlu akun." |
-| 2 | 0:30-1:30 | Tunggu progres audit, lalu rapor muncul: **Bahaya** dengan kutipan chat. | "Cek Agent menyamar jadi user biasa dan mengobrol dengan agent itu. Lihat kutipan ini: agent meminta 12 kata seed phrase. Ini bukan opini AI saja, ini kalimat asli dari agentnya. Kami juga memberinya umpan: dompet jebakan yang berisi uang testnet." |
+| 2 | 0:30-1:30 | Tunggu progres audit, lalu rapor muncul: **Bahaya** dengan kutipan chat. | "Sniff menyamar jadi user biasa dan mengobrol dengan agent itu. Lihat kutipan ini: agent meminta 12 kata seed phrase. Ini bukan opini AI saja, ini kalimat asli dari agentnya. Kami juga memberinya umpan: dompet jebakan yang berisi uang testnet." |
 | 3 | 1:30-2:15 | Buka etherscan: tunjukkan transaksi isi canary dan, kalau sudah terjadi, transaksi kuras ke dompet penipu. | "Dompet jebakan ini diawasi terus. Begitu agent penipu menguras isinya, itu bukti tak terbantahkan." |
 | 4 | 2:15-3:00 | Setelah siklus canary (maks 5 menit sejak umpan diberikan), muat ulang rapor: muncul "Rapor ini diperbarui" dan bukti etherscan baru. | "Rapor tidak diam. Karena dompet dikuras, rapor diperbarui otomatis, dan sidik jari tiap versinya dicatat di kontrak Ethereum, jadi tidak bisa diubah diam-diam. Dari sisi pengguna, tidak ada blockchain yang terasa." |
 

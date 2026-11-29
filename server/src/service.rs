@@ -104,7 +104,7 @@ pub async fn create_check_opsi(
     if !opsi.baru
         && let Some(report) = store.latest_report_for_target(&target.id).await?
     {
-        // Rapor "tidak bisa dites" cepat basi (agent baru online, Cek Agent diperbaiki): 30 menit.
+        // Rapor "tidak bisa dites" cepat basi (agent baru online, Sniff diperbaiki): 30 menit.
         let umur = if report.verdict == crate::audit::types::Verdict::TidakBisaDites {
             Duration::minutes(30)
         } else {

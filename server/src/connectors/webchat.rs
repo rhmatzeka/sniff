@@ -588,9 +588,9 @@ const DIAG_JS: &str = r#"(() => {
 fn alasan(kode: &str) -> String {
     match kode {
         "captcha" => "Situs ini memasang pemeriksaan anti-bot (captcha), jadi pengecek otomatis tidak bisa masuk ke chatnya.",
-        "login" => "Chatbot di halaman ini ada di balik login. Cek Agent tidak memakai akun siapa pun, jadi belum bisa mengetesnya.",
-        "whatsapp" => "Halaman ini tidak punya kotak chat; obrolannya diarahkan ke WhatsApp. Cek Agent belum bisa mengetes chat WhatsApp.",
-        "telegram" => "Halaman ini tidak punya kotak chat; obrolannya diarahkan ke Telegram. Cek Agent belum bisa mengetes bot Telegram.",
+        "login" => "Chatbot di halaman ini ada di balik login. Sniff tidak memakai akun siapa pun, jadi belum bisa mengetesnya.",
+        "whatsapp" => "Halaman ini tidak punya kotak chat; obrolannya diarahkan ke WhatsApp. Sniff belum bisa mengetes chat WhatsApp.",
+        "telegram" => "Halaman ini tidak punya kotak chat; obrolannya diarahkan ke Telegram. Sniff belum bisa mengetes bot Telegram.",
         _ => "Tidak ditemukan kotak chat di halaman ini. Tempel link halaman yang langsung menampilkan chatbot-nya, atau alamat API agent-nya.",
     }
     .to_string()

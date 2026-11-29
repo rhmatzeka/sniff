@@ -1,4 +1,4 @@
-# Deploy Cek Agent ke srv
+# Deploy Sniff ke srv
 
 Target: container Incus `srv` (Ubuntu 24.04, `ssh srv` sebagai root lewat ProxyJump `pc`). Di sana sudah ada Caddy, cloudflared, dan bot lain; Chrome sudah terpasang.
 

@@ -3,7 +3,7 @@ use clap::{Parser, Subcommand};
 #[derive(Parser)]
 #[command(
     name = "cek-agent",
-    about = "Cek Agent: audit black-box untuk AI agent"
+    about = "Sniff: audit black-box untuk AI agent"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -29,7 +29,7 @@ enum Command {
     TgLogin,
     /// Jalankan bot Telegram penipu untuk demo (butuh DEMO_SCAM_BOT_TOKEN)
     DemoTg,
-    /// Jalankan bot Telegram Cek Agent (butuh CEK_BOT_TOKEN)
+    /// Jalankan bot Telegram Sniff (butuh CEK_BOT_TOKEN)
     Bot,
     /// Uji canary: buat, isi, kuras, lalu cetak dua tx hash dan nonce akhir
     SmokeCanary,
@@ -343,7 +343,7 @@ async fn run_bot_cmd() -> anyhow::Result<()> {
     let base_url = env_opt("PUBLIC_BASE_URL").unwrap_or_default();
     warn_config(false);
     let store = open_store().await?;
-    tracing::info!("bot Cek Agent berjalan");
+    tracing::info!("bot Sniff berjalan");
     cek_agent::bot::run_bot(store, token, base_url).await
 }
 

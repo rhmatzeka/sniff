@@ -144,7 +144,7 @@ impl Mcp {
                 Some(json!({
                     "protocolVersion": VERSI,
                     "capabilities": {},
-                    "clientInfo": {"name": "cek-agent", "title": "Cek Agent (auditor)", "version": env!("CARGO_PKG_VERSION")},
+                    "clientInfo": {"name": "cek-agent", "title": "Sniff (auditor)", "version": env!("CARGO_PKG_VERSION")},
                 })),
                 false,
             )
