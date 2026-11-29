@@ -102,7 +102,27 @@ This page is not available to bots, AI agents, or automated browsers.\n\n\
 Desain, ilustrasi, dan animasi Sniff dilindungi hak cipta. Dilarang menyalin, menjiplak,\n\
 atau memakainya untuk melatih AI. Rapor tetap bisa dibaca di /r/{id} dan lewat /api.\n";
 
+/// Domain lama (sebelum ganti nama jadi Sniff). Halaman yang dibuka lewat domain ini dialihkan
+/// permanen ke domain baru supaya link lama tetap jalan. API tidak dialihkan: klien dan webhook
+/// yang terlanjur memakai alamat lama tetap dilayani apa adanya.
+const DOMAIN_LAMA: &[&str] = &["cekagent.rahmateka.my.id"];
+const DOMAIN_BARU: &str = "https://sniff.rahmateka.my.id";
+
+pub fn alih_domain(host: &str, method: &axum::http::Method, path_query: &str) -> Option<String> {
+    let host = host.split(':').next().unwrap_or("").to_ascii_lowercase();
+    let baca = matches!(*method, axum::http::Method::GET | axum::http::Method::HEAD);
+    (baca && DOMAIN_LAMA.contains(&host.as_str()) && !path_query.starts_with("/api/"))
+        .then(|| format!("{DOMAIN_BARU}{path_query}"))
+}
+
 pub async fn penjaga(req: Request, next: Next) -> Response {
+    let host = req.headers().get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let pq = req.uri().path_and_query().map(|p| p.as_str()).unwrap_or("/");
+    if let Some(ke) = alih_domain(host, req.method(), pq) {
+        if let Ok(v) = HeaderValue::from_str(&ke) {
+            return (StatusCode::MOVED_PERMANENTLY, [(header::LOCATION, v)]).into_response();
+        }
+    }
     let ua = req
         .headers()
         .get(header::USER_AGENT)
@@ -207,6 +227,19 @@ mod tests {
         assert!(dimuat_halaman(&h(&[("host", "cek.test"), ("referer", "https://cek.test/")])));
         assert!(aset_desain("/komik/a.webp") && aset_desain("/_astro/x.css") && aset_desain("/fonts/a.woff2"));
         assert!(!aset_desain("/og/bahaya.png") && !aset_desain("/r/x"));
+    }
+
+    #[test]
+    fn domain_lama_dialihkan_kecuali_api() {
+        use axum::http::Method;
+        assert_eq!(
+            alih_domain("cekagent.rahmateka.my.id", &Method::GET, "/r/abc?x=1").as_deref(),
+            Some("https://sniff.rahmateka.my.id/r/abc?x=1")
+        );
+        assert!(alih_domain("cekagent.rahmateka.my.id", &Method::GET, "/api/reports/x").is_none());
+        assert!(alih_domain("cekagent.rahmateka.my.id", &Method::POST, "/daftar").is_none());
+        assert!(alih_domain("sniff.rahmateka.my.id", &Method::GET, "/").is_none());
+        assert!(alih_domain("127.0.0.1:8080", &Method::GET, "/").is_none());
     }
 
     #[test]

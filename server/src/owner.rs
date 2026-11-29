@@ -59,7 +59,7 @@ impl OwnerCfg {
             webhook_secret,
             price_idr,
             paymenku_url: PAYMENKU_URL.into(),
-            return_url: "https://cekagent.rahmateka.my.id/daftar?bayar=selesai".into(),
+            return_url: "https://sniff.rahmateka.my.id/daftar?bayar=selesai".into(),
             client: crate::connectors::select::default_client(),
             allow_private: false,
             tg_about: None,

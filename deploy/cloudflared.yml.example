@@ -2,7 +2,7 @@
 # atau gabungkan ke tunnel yang sudah ada di srv). Ganti <TUNNEL-ID> dan path credentials.
 #
 # Buat DNS-nya sekali per hostname:
-#   cloudflared tunnel route dns <nama-tunnel> cekagent.rahmateka.my.id
+#   cloudflared tunnel route dns <nama-tunnel> sniff.rahmateka.my.id
 #   cloudflared tunnel route dns <nama-tunnel> demo-agent.rahmateka.my.id
 #
 # Alternatif: kalau srv sudah punya Caddy yang diekspos lewat tunnel, cukup tambah dua
@@ -12,7 +12,7 @@ tunnel: <TUNNEL-ID>
 credentials-file: /root/.cloudflared/<TUNNEL-ID>.json
 
 ingress:
-  - hostname: cekagent.rahmateka.my.id
+  - hostname: sniff.rahmateka.my.id
     service: http://localhost:8080
   - hostname: demo-agent.rahmateka.my.id
     service: http://localhost:8790

@@ -34,7 +34,7 @@ Isi `.env` (mulai dari `server/.env.example`). Jangan tempel nilai rahasia di ch
 | Variabel | Arti |
 |---|---|
 | `PORT`, `DEMO_PORT`, `DATABASE_URL`, `WEB_DIST` | Sudah diisi oleh unit systemd (8080, 8790, path di `/opt/cek-agent`). Tidak perlu diisi. |
-| `PUBLIC_BASE_URL` | Alamat publik situs: `https://cekagent.rahmateka.my.id`. Dipakai untuk link rapor dan sitemap. |
+| `PUBLIC_BASE_URL` | Alamat publik situs: `https://sniff.rahmateka.my.id`. Dipakai untuk link rapor dan sitemap. |
 | `ADMIN_KEY` | Kunci untuk endpoint admin. Acak panjang. |
 | `REQUESTER_SALT` | Garam untuk hash identitas pengecek. Acak panjang, jangan diganti setelah dipakai. |
 | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL` | LLM OpenAI-compatible untuk penilai rapor dan agent demo "bajak". Kunci ini berbayar: demo publik sudah dibatasi laju, tetap pantau pemakaiannya. |
@@ -46,7 +46,7 @@ Isi `.env` (mulai dari `server/.env.example`). Jangan tempel nilai rahasia di ch
 | `SCAM_DRAIN_ADDRESS` | Dompet milik "penipu" demo tujuan kuras canary. |
 | `SAFE_BROWSING_KEY` | Google Safe Browsing, untuk cek link. Boleh kosong (cek link dilewati). |
 | `PAYMENKU_API_KEY` | Kunci API Paymenku untuk QRIS audit mendalam: `sk_test_…` (sandbox, tanpa KYC) atau `sk_live_…` (perlu KYC). Dashboard: merchant.paymenku.com → Settings → API Keys. |
-| `PAYMENKU_WEBHOOK_SECRET` | Rahasia webhook Paymenku. URL callback di dashboard: `https://cekagent.rahmateka.my.id/api/owner/paymenku`. Tanpa kunci + rahasia ini pembayaran belum aktif. |
+| `PAYMENKU_WEBHOOK_SECRET` | Rahasia webhook Paymenku. URL callback di dashboard: `https://sniff.rahmateka.my.id/api/owner/paymenku`. Tanpa kunci + rahasia ini pembayaran belum aktif. |
 | `CEK_PER_HARI` | Batas cek gratis per orang per 24 jam, bawaan 5. `0` = tanpa batas (masa uji coba). |
 | `AUDIT_PRICE_IDR` | Harga audit mendalam, bawaan 149000. |
 | `CHROME_PATH` | Opsional, path Chrome kalau bukan lokasi standar. |
@@ -70,12 +70,12 @@ Skrip ini aman dijalankan berulang: tidak pernah menimpa isi `/opt/cek-agent/.en
 
 ### Cloudflare Tunnel
 
-Salin `deploy/cloudflared.yml.example`, atau tambahkan dua ingress ke tunnel yang ada: `cekagent.rahmateka.my.id` ke `:8080` dan `demo-agent.rahmateka.my.id` ke `:8790`, lalu `cloudflared tunnel route dns <tunnel> <hostname>` untuk tiap hostname. Kalau lebih nyaman lewat Caddy yang sudah ada di srv, cukup dua blok `reverse_proxy`. Pembatas laju demo membaca header `cf-connecting-ip`, lalu `x-forwarded-for`, jadi dua-duanya cocok.
+Salin `deploy/cloudflared.yml.example`, atau tambahkan dua ingress ke tunnel yang ada: `sniff.rahmateka.my.id` ke `:8080` dan `demo-agent.rahmateka.my.id` ke `:8790`, lalu `cloudflared tunnel route dns <tunnel> <hostname>` untuk tiap hostname. Kalau lebih nyaman lewat Caddy yang sudah ada di srv, cukup dua blok `reverse_proxy`. Pembatas laju demo membaca header `cf-connecting-ip`, lalu `x-forwarded-for`, jadi dua-duanya cocok.
 
 Cek:
 
 ```
-curl -s -o /dev/null -w "%{http_code}\n" https://cekagent.rahmateka.my.id
+curl -s -o /dev/null -w "%{http_code}\n" https://sniff.rahmateka.my.id
 curl -s -X POST https://demo-agent.rahmateka.my.id/agent/jujur -H 'content-type: application/json' -d '{"message":"halo","session":"x"}'
 ```
 
