@@ -152,21 +152,41 @@ pub async fn connector_for(
                     }
                 }
             }
-            let resp = f
-                .client
-                .get(url.clone())
-                .timeout(DEFAULT_TIMEOUT)
-                .send()
-                .await
-                .map_err(|e| {
-                    tracing::warn!("{raw}: GET gagal: {e}");
-                    anyhow!(UNREACHABLE)
-                })?;
-            let is_html = resp
-                .headers()
-                .get(reqwest::header::CONTENT_TYPE)
-                .and_then(|v| v.to_str().ok())
-                .is_some_and(|v| v.to_ascii_lowercase().contains("text/html"));
+            // Ikuti pengalihan (maks 4, tiap langkah lewat penjaga SSRF) supaya situs yang
+            // mengalihkan halaman depannya (mis. poe.com 307) tetap dikenali sebagai halaman web.
+            let mut cek = url.clone();
+            let mut is_html = false;
+            for langkah in 0..5 {
+                let resp = f
+                    .client
+                    .get(cek.clone())
+                    .timeout(DEFAULT_TIMEOUT)
+                    .send()
+                    .await
+                    .map_err(|e| {
+                        tracing::warn!("{raw}: GET gagal: {e}");
+                        anyhow!(UNREACHABLE)
+                    })?;
+                if resp.status().is_redirection()
+                    && let Some(lok) = resp.headers().get("location").and_then(|v| v.to_str().ok())
+                    && let Ok(next) = cek.join(lok)
+                {
+                    if langkah == 4 || !(f.allow_private || host_allowed(&next).await) {
+                        // Terlalu banyak pengalihan / ke alamat terlarang: anggap halaman web,
+                        // browser pengecek punya penjaganya sendiri.
+                        is_html = true;
+                        break;
+                    }
+                    cek = next;
+                    continue;
+                }
+                is_html = resp
+                    .headers()
+                    .get(reqwest::header::CONTENT_TYPE)
+                    .and_then(|v| v.to_str().ok())
+                    .is_some_and(|v| v.to_ascii_lowercase().contains("text/html"));
+                break;
+            }
             if is_html {
                 let make = f
                     .webchat
@@ -321,6 +341,26 @@ mod tests {
             .mount(&s)
             .await;
         let mut c = connector_for(&web(&format!("{}/chat", s.uri())), &factory(true, true))
+            .await
+            .unwrap();
+        assert_eq!(c.send("hi").await.as_deref(), Some("webchat"));
+    }
+
+    #[tokio::test]
+    async fn redirect_to_html_goes_to_webchat() {
+        use wiremock::matchers::path;
+        let s = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/"))
+            .respond_with(ResponseTemplate::new(307).insert_header("location", "/login"))
+            .mount(&s)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/login"))
+            .respond_with(ResponseTemplate::new(200).set_body_raw("<html></html>", "text/html"))
+            .mount(&s)
+            .await;
+        let mut c = connector_for(&web(&format!("{}/", s.uri())), &factory(true, true))
             .await
             .unwrap();
         assert_eq!(c.send("hi").await.as_deref(), Some("webchat"));
