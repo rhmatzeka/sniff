@@ -1,6 +1,6 @@
 //! Agent ERC-8004 (Trustless Agents): Identity Registry berbentuk ERC-721, `tokenURI(agentId)`
 //! menunjuk berkas pendaftaran agent (JSON) yang mencantumkan endpoint-nya (A2A, MCP, web) dan
-//! dompet agent. Cek Agent membaca registry lewat `eth_call` (tanpa transaksi), mengambil berkas
+//! dompet agent. Sniff membaca registry lewat `eth_call` (tanpa transaksi), mengambil berkas
 //! pendaftaran (https, ipfs, atau data:), lalu mengaudit endpoint yang tercantum.
 
 use crate::connectors::select::host_allowed;
@@ -25,7 +25,7 @@ pub fn nama_chain(id: u64) -> String {
     }
 }
 
-/// RPC per chain: `RPC_URL_{chainId}` kalau diisi, chain utama Cek Agent (`CHAIN_ID`, bawaan Monad
+/// RPC per chain: `RPC_URL_{chainId}` kalau diisi, chain utama Sniff (`CHAIN_ID`, bawaan Monad
 /// testnet) boleh lewat `CHAIN_RPC_URL`, selain itu RPC publik.
 fn rpc_untuk(id: u64) -> Option<String> {
     if let Ok(u) = std::env::var(format!("RPC_URL_{id}"))

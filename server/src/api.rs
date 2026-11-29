@@ -1415,7 +1415,7 @@ mod tests {
                 .starts_with("text/html")
         );
         assert!(!body.contains("<!--cek:"));
-        assert!(body.contains("<title>Cek @cuancepatbot: Bahaya — Cek Agent</title>"));
+        assert!(body.contains("<title>Cek @cuancepatbot: Bahaya — Sniff</title>"));
         assert!(body.contains(&format!("https://x.test/r/{}", r.id)));
         assert!(!body.contains("<script>x"));
     }

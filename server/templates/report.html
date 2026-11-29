@@ -1,5 +1,5 @@
 <article class="rapor" data-id="{{ id }}">
-<p class="kicker">Rapor Cek Agent</p>
+<p class="kicker">Rapor Sniff</p>
 <h1 class="rapor-judul">{% for p in display_parts %}{% if !loop.first %}<wbr>{% endif %}{{ p }}{% endfor %}</h1>
 <div class="stempel {{ verdict_class }}" role="img" aria-label="Vonis: {{ verdict_label }}">{{ verdict_label }}</div>
 <p class="ringkas">{{ summary }}</p>
@@ -11,7 +11,7 @@
 {% endif %}{% for c in p.catatan %}<p class="catatan-agent">{{ c }}</p>
 {% endfor %}</section>
 {% endif %}{% if tips %}<section class="blok tips" aria-labelledby="h-bisa">
-<h2 id="h-bisa">Yang bisa dicek Cek Agent</h2>
+<h2 id="h-bisa">Yang bisa dicek Sniff</h2>
 <ul>
 <li><strong>Agent A2A</strong>: link agent atau kartu agent-nya (/.well-known/agent-card.json).</li>
 <li><strong>Server MCP</strong>: link /mcp; tool-nya diaudit tanpa dijalankan.</li>
@@ -23,7 +23,7 @@
 <p>Belum bisa: chat di WhatsApp atau Telegram, chatbot di balik login, dan situs yang memasang captcha anti-bot.</p>
 </section>
 {% endif %}
-{% if badge %}<p class="pemilik"><span class="lencana">Terverifikasi Cek Agent</span> Pemilik agent ini sudah membuktikan kepemilikan dan agent lolos audit mendalam.</p>
+{% if badge %}<p class="pemilik"><span class="lencana">Terverifikasi Sniff</span> Pemilik agent ini sudah membuktikan kepemilikan dan agent lolos audit mendalam.</p>
 {% endif %}{% if updated %}<p class="catatan">Rapor ini diperbarui. Ada temuan baru sejak pengecekan sebelumnya{% if let Some(p) = prev_id %}, <a href="/r/{{ p }}">lihat rapor sebelumnya</a>{% endif %}.</p>
 {% endif %}
 {% if !findings.is_empty() %}<section class="blok" aria-labelledby="h-temuan">

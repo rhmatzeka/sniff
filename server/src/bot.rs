@@ -1,4 +1,4 @@
-//! Bot Telegram Cek Agent: pintu masuk (tempel link, dapat rapor) dan pelanggan kabar.
+//! Bot Telegram Sniff: pintu masuk (tempel link, dapat rapor) dan pelanggan kabar.
 
 use crate::audit::types::{Report, Verdict};
 use crate::render::{summary, verdict_label};
@@ -8,7 +8,7 @@ use chrono::{DateTime, Utc};
 
 const QUOTE_MAX: usize = 120;
 
-pub const GREETING: &str = "Halo, aku Cek Agent. Tempel link website, endpoint agent, atau bot Telegram yang mau kamu cek, nanti aku tes dan kabari hasilnya.";
+pub const GREETING: &str = "Halo, aku Sniff. Tempel link website, endpoint agent, atau bot Telegram yang mau kamu cek, nanti aku tes dan kabari hasilnya.";
 pub const WORKING: &str = "Sedang ngobrol dengan agent…";
 const FAILED: &str = "Pengecekan gagal. Coba lagi nanti.";
 const TIMEOUT: &str = "Pengecekan belum selesai. Coba kirim linknya lagi nanti.";

@@ -9,7 +9,7 @@ document.addEventListener('dragstart', (e) => {
   if (kena(e.target)) e.preventDefault();
 });
 console.log(
-  '%cBerhenti.%c\nDesain, ilustrasi, dan animasi Cek Agent dilindungi hak cipta. Dilarang menyalin, menjiplak, atau memakainya untuk melatih AI.',
+  '%cBerhenti.%c\nDesain, ilustrasi, dan animasi Sniff dilindungi hak cipta. Dilarang menyalin, menjiplak, atau memakainya untuk melatih AI.',
   'font:700 28px serif;color:#9E1B1B',
   'font:14px sans-serif',
 );

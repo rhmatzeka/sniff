@@ -181,7 +181,7 @@ pub async fn create_qris_transaction_at(
             "customer_name": pembeli.nama,
             "customer_email": pembeli.email,
             "return_url": return_url,
-            "order_items": [{"name": "Audit mendalam Cek Agent", "quantity": 1}],
+            "order_items": [{"name": "Audit mendalam Sniff", "quantity": 1}],
         }))
         .send()
         .await?;

@@ -256,7 +256,7 @@ pub fn render_report_with_badge(
     let Some(r) = r else {
         return notice(
             StatusCode::NOT_FOUND,
-            "Rapor tidak ditemukan — Cek Agent",
+            "Rapor tidak ditemukan — Sniff",
             "Rapor tidak ditemukan",
             "Link rapor ini tidak dikenal. Coba cek lagi dari beranda.",
             base_url,
@@ -265,7 +265,7 @@ pub fn render_report_with_badge(
     if hidden {
         return notice(
             StatusCode::GONE,
-            "Rapor diturunkan — Cek Agent",
+            "Rapor diturunkan — Sniff",
             "Rapor ini sudah diturunkan",
             "Rapor ini sudah diturunkan dan tidak ditampilkan lagi.",
             base_url,
@@ -273,7 +273,7 @@ pub fn render_report_with_badge(
     }
     let b = base(base_url);
     let label = verdict_label(r.verdict);
-    let title = format!("Cek {}: {} — Cek Agent", r.target.display, label);
+    let title = format!("Cek {}: {} — Sniff", r.target.display, label);
     let description = r
         .findings
         .first()
@@ -372,7 +372,7 @@ const BOT_AI: &[&str] = &[
 
 pub fn robots_txt(base_url: &str) -> String {
     let mut s = String::from(
-        "# Desain, ilustrasi, dan animasi Cek Agent dilindungi hak cipta.\n\
+        "# Desain, ilustrasi, dan animasi Sniff dilindungi hak cipta.\n\
          # Dilarang dipakai untuk melatih atau menjadi masukan AI.\n\n",
     );
     for b in BOT_AI {
@@ -607,7 +607,7 @@ mod tests {
         let out = render_report(Some(&bahaya()), false, BASE);
         assert!(
             out.head
-                .contains("<title>Cek @CuanCepatBot: Bahaya — Cek Agent</title>")
+                .contains("<title>Cek @CuanCepatBot: Bahaya — Sniff</title>")
         );
         assert!(
             out.head
@@ -731,7 +731,7 @@ mod tests {
     fn badge_only_for_aman_with_owner_badge() {
         let aman = report(Verdict::Aman, vec![]);
         let with = render_report_with_badge(Some(&aman), false, BASE, true);
-        assert!(with.body.contains("Terverifikasi Cek Agent"));
+        assert!(with.body.contains("Terverifikasi Sniff"));
         assert!(with.body.contains("audit mendalam"));
         let without = render_report_with_badge(Some(&aman), false, BASE, false);
         assert!(!without.body.contains("Terverifikasi"));
@@ -755,7 +755,7 @@ mod tests {
         }
         let out = render_report(Some(&r), false, BASE);
         assert!(out.body.contains("Tidak ditemukan kotak chat di halaman ini."));
-        assert!(out.body.contains("Yang bisa dicek Cek Agent"));
+        assert!(out.body.contains("Yang bisa dicek Sniff"));
         assert!(out.body.contains("Tak terkirim"));
         // Agent yang memang diam tetap memakai kalimat lama.
         let mut d = report(Verdict::TidakBisaDites, vec![]);

@@ -102,7 +102,7 @@ async fn ambil_teks(f: &ConnectorFactory, url: &Url) -> Option<(Url, String)> {
             .client
             .get(u.clone())
             .header("accept", "text/html,text/plain,text/markdown,application/json;q=0.8,*/*;q=0.5")
-            .header("user-agent", "Mozilla/5.0 (compatible; CekAgent/1.0; +https://cekagent.rahmateka.my.id)")
+            .header("user-agent", "Mozilla/5.0 (compatible; Sniff/1.0; +https://cekagent.rahmateka.my.id)")
             .timeout(WAKTU)
             .send()
             .await

@@ -40,7 +40,7 @@ pub fn jalur_terbuka(path: &str) -> bool {
         || matches!(path, "/robots.txt" | "/sitemap.xml")
 }
 
-/// Aset desain: hanya diberikan kalau dimuat oleh halaman Cek Agent sendiri di browser, bukan
+/// Aset desain: hanya diberikan kalau dimuat oleh halaman Sniff sendiri di browser, bukan
 /// dibuka langsung, disimpan lewat tab baru, atau diunduh skrip. Tidak boleh disimpan di cache
 /// Cloudflare (lihat `cache_aset`), karena salinan di edge tidak melewati penjaga ini.
 pub fn aset_desain(path: &str) -> bool {
@@ -99,7 +99,7 @@ fn pratinjau_ok(req: &Request) -> bool {
 
 const PESAN: &str = "Halaman ini tidak tersedia untuk bot, agent AI, dan browser otomatis.\n\
 This page is not available to bots, AI agents, or automated browsers.\n\n\
-Desain, ilustrasi, dan animasi Cek Agent dilindungi hak cipta. Dilarang menyalin, menjiplak,\n\
+Desain, ilustrasi, dan animasi Sniff dilindungi hak cipta. Dilarang menyalin, menjiplak,\n\
 atau memakainya untuk melatih AI. Rapor tetap bisa dibaca di /r/{id} dan lewat /api.\n";
 
 pub async fn penjaga(req: Request, next: Next) -> Response {
