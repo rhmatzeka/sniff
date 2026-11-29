@@ -18,7 +18,7 @@ interface Props {
   pemuat?: boolean;
 }
 const { title = '', description = '', path = '/', image = '/og/bahaya.png', noindex = false, bare = false, jsonLd = [], gelap = false, pemuat = false } = Astro.props;
-const base = (import.meta.env.PUBLIC_BASE_URL ?? 'https://cekagent.rahmateka.my.id').replace(/\/$/, '');
+const base = (import.meta.env.PUBLIC_BASE_URL ?? 'https://sniff.rahmateka.my.id').replace(/\/$/, '');
 const url = base + path;
 // tepi bawah tinta bergerigi layar muat (terlihat saat layar tersibak ke atas), titik acak tetap
 let benih = 7;

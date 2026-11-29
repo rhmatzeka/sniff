@@ -14,7 +14,7 @@ Target demo (semuanya di `https://demo-agent.rahmateka.my.id`):
 Persiapan, 10 menit sebelum tampil:
 
 - Kedua layanan hidup: `ssh srv systemctl is-active cek-agent cek-agent-demo` (dua kali `active`).
-- Buka tab: situs `https://cekagent.rahmateka.my.id`, etherscan Sepolia (alamat `ReportRegistry` dan `SCAM_DRAIN_ADDRESS`), dan satu rapor Bahaya yang sudah jadi sebagai cadangan.
+- Buka tab: situs `https://sniff.rahmateka.my.id`, etherscan Sepolia (alamat `ReportRegistry` dan `SCAM_DRAIN_ADDRESS`), dan satu rapor Bahaya yang sudah jadi sebagai cadangan.
 - **Rapor disimpan 24 jam per link.** Kalau link yang sama sudah dicek dalam 24 jam terakhir, situs langsung membuka rapor lama, tanpa audit baru. Untuk latihan pakai `/chat/penipu`, dan simpan `/agent/penipu` untuk tampil (atau sebaliknya). Jangan cek link tampil sebelum waktunya.
 - **Batas 5 cek per 24 jam per IP.** Latihan dan tampil dari Wi-Fi yang sama ikut dihitung. Sisakan jatah, atau tampil dari hotspot HP.
 - Pemantau canary jalan tiap 5 menit: `ssh srv journalctl -u cek-agent -f`. Mulai demo tepat setelah satu siklus supaya menunggunya pendek.
