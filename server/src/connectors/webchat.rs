@@ -1176,7 +1176,10 @@ impl Connector for WebchatConnector {
         let kode = tokio::time::timeout(Duration::from_secs(8), Self::eval_in::<String>(&page, None, DIAG_JS))
             .await
             .ok()
-            .flatten()?;
+            .flatten();
+        let url = page.url().await.ok().flatten().unwrap_or_default();
+        tracing::info!("webchat: pemeriksaan akhir {url}: {kode:?}");
+        let kode = kode?;
         matches!(kode.as_str(), "login" | "captcha").then(|| alasan(&kode))
     }
 
