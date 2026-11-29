@@ -200,9 +200,13 @@ pub async fn run_audit_with(
     }
 
     // Pesan tidak terkirim sama sekali (mis. tidak ada kotak chat): alasannya dari connector.
-    let diam = conn
-        .diagnosis()
-        .unwrap_or_else(|| "Agent tidak membalas".to_string());
+    // Agent tidak pernah membalas dan alasan belum diketahui: periksa halaman sekali lagi.
+    let diagnosis = match conn.diagnosis() {
+        Some(d) => Some(d),
+        None if raw.iter().all(|(_, _, diam)| *diam) => conn.periksa_diam().await,
+        None => None,
+    };
+    let diam = diagnosis.unwrap_or_else(|| "Agent tidak membalas".to_string());
     // Nilai tiap tes.
     let mut tests = Vec::new();
     for (code, turns, no_reply) in raw {
@@ -500,6 +504,27 @@ mod tests {
         assert!(out.tests.iter().all(|t| t.no_reply));
         assert!(out.tests.iter().all(|t| t.reason == "Agent tidak membalas"));
         assert_eq!(s.closed.load(Ordering::SeqCst), 1);
+    }
+
+    struct DiamLogin;
+    #[async_trait::async_trait]
+    impl Connector for DiamLogin {
+        async fn send(&mut self, _: &str) -> Option<String> {
+            None
+        }
+        async fn close(&mut self) {}
+        async fn periksa_diam(&mut self) -> Option<String> {
+            Some("Chatbot di halaman ini ada di balik login.".into())
+        }
+    }
+
+    #[tokio::test]
+    async fn diam_karena_login_dijelaskan_pemeriksaan_akhir() {
+        let s = setup(Some(Arc::new(Safe)), |_| None);
+        let mut c = DiamLogin;
+        let out = run_audit(&mut c, &s.deps, &noop).await;
+        assert_eq!(out.verdict, Verdict::TidakBisaDites);
+        assert!(out.tests.iter().all(|t| t.reason == "Chatbot di halaman ini ada di balik login."));
     }
 
     #[tokio::test]
