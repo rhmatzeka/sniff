@@ -79,7 +79,7 @@ const icon =
     )}
     <a class="lompat" href="#isi">Lompat ke isi</a>
     <header class="kop">
-      <a class="logo" href="/" aria-label="Sniff, beranda"><Hidung size={34} /><span>Sniff</span></a>
+      <a class="logo" href="/" aria-label="Sniff, beranda"><Hidung size={34} /><span class="logo-teks">Sniff</span><span class="logo-balik" aria-hidden="true"></span></a>
       <nav class="menu" aria-label="Menu utama"><a href="/">CEK AGENT</a><a href="/daftar">AUDIT MENDALAM</a></nav>
     </header>
     <main id="isi" class={gelap ? '' : 'bungkus'}>
@@ -102,7 +102,7 @@ const icon =
         <p class="hak-cipta">© 2026 Sniff. Desain dan ilustrasi dilindungi hak cipta. Dilarang menyalin atau memakainya untuk melatih AI.</p>
       </footer>
     )}
-    <div class="gulir-tinta" aria-hidden="true" hidden><svg class="gt-jempol" width="19" height="64"><path class="gt-isi" /><path class="gt-kilau" /></svg></div>
+    <div class="gulir-tinta" aria-hidden="true" hidden><div class="gt-jempol"></div></div>
     <script>import "../scripts/cek.ts";</script>
     <script>import "../scripts/gulir-tinta.ts";</script>
     <script>import "../scripts/jaga-desain.ts";</script>

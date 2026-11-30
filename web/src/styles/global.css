@@ -177,7 +177,7 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 .adegan,.penutup{overflow-x:clip}
 @media(max-width:560px){
-  .logo span{display:none}
+  .logo .logo-teks{display:none}
   .menu a{font-size:.66rem;padding:.65rem .6rem;letter-spacing:.04em}
 }
 
@@ -494,15 +494,14 @@ img,video,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:n
 /* penanda gulir tinta (gulir-tinta.ts): scrollbar bawaan disembunyikan hanya kalau skripnya jalan di layar ber-mouse */
 html.gulir-kustom{scrollbar-width:none}
 html.gulir-kustom::-webkit-scrollbar{display:none}
-.gulir-tinta{position:fixed;top:0;right:0;bottom:0;width:26px;z-index:40;display:none;--gt-isi:var(--merah);--gt-garis:var(--tinta);--gt-kilau:#f2c4bb}
+.gulir-tinta{position:fixed;top:0;right:0;bottom:0;width:26px;z-index:40;display:none}
 html.gulir-kustom .gulir-tinta:not([hidden]){display:block}
-.gt-jempol{position:absolute;top:0;right:3px;overflow:visible;cursor:grab;will-change:transform;touch-action:none}
+.gt-jempol{position:absolute;top:0;right:-1px;width:28px;height:124px;cursor:grab;will-change:transform;touch-action:none;background:url(/komik/jempol-tinta-v1.webp) 0 0/112px 248px no-repeat;animation:gt-didih .5s steps(4) infinite}
+@keyframes gt-didih{to{background-position-x:-112px}}
 .gulir-tinta.seret .gt-jempol{cursor:grabbing}
-.gt-isi{fill:var(--gt-isi);stroke:var(--gt-garis);stroke-width:2.2;stroke-linejoin:round;transition:fill .3s,stroke .3s}
-.gt-kilau{fill:none;stroke:var(--gt-kilau);stroke-width:1.7;stroke-linecap:round;opacity:.75;transition:stroke .3s}
-.gulir-tinta[data-latar=gelap]{--gt-garis:var(--kertas)}
-.gulir-tinta[data-latar=merah]{--gt-isi:var(--kertas);--gt-garis:var(--tinta);--gt-kilau:#fff}
-.gt-jempol:hover .gt-isi{stroke-width:2.8}
+/* latar gelap: pil merah bergaris tinta (baris 2 lembar sprite); terang/merah: goresan kuas hitam */
+.gulir-tinta[data-latar=gelap] .gt-jempol{background-position-y:-124px}
+@media (prefers-reduced-motion:reduce){.gt-jempol{animation:none}}
 /* logo kop mengikuti latar di bawahnya (data-latar diisi gulir-tinta.ts) */
 .kop .logo[data-latar]{transition:color .3s}
 .kop .logo[data-latar] svg{transition:color .3s}
@@ -515,3 +514,9 @@ html.gulir-kustom .gulir-tinta:not([hidden]){display:block}
 /* kop dan tombol suara bergeser sedikit dari tepi kanan supaya tidak menempel ke penanda gulir */
 html.gulir-kustom .kop{padding-right:calc(clamp(.8rem,3vw,1.6rem) + 14px)}
 html.gulir-kustom .suara{right:calc(.9rem + 14px)}
+/* logo terbalik per piksel (gulir-tinta.ts): huruf asli transparan, lapisan backdrop-filter bertopeng huruf + lingkar hidung */
+.logo{position:relative}
+.logo-balik{position:absolute;inset:-6px;pointer-events:none;display:none;-webkit-backdrop-filter:grayscale(1) invert(1) contrast(40);backdrop-filter:grayscale(1) invert(1) contrast(40);-webkit-mask:var(--topeng) 0 0/100% 100% no-repeat;mask:var(--topeng) 0 0/100% 100% no-repeat}
+html.logo-balik-aktif .logo-balik{display:block}
+html.logo-balik-aktif .kop .logo .logo-teks{color:transparent}
+html.logo-balik-aktif .kop .logo svg{color:var(--merah)}

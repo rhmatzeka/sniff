@@ -1,17 +1,19 @@
 export {};
-// Penanda gulir tinta (pengganti scrollbar bawaan di layar ber-mouse) + warna kop yang mengikuti latar.
-// - Jempol = pil merah bergaris tinta yang "mendidih" (garisnya bergetar 8x per detik seperti animasi gambar
-//   tangan) walau tidak digulir. Bisa diseret dan tracknya bisa diklik.
-// - Jempol dan logo membaca latar di bawahnya (elementsFromPoint -> data-latar atau warna latar elemen) lalu
-//   berganti warna: di atas merah jadi krem, di atas gelap garisnya krem, di atas kertas merah bergaris tinta.
+// Penanda gulir tinta (pengganti scrollbar bawaan di layar ber-mouse) + logo kop yang warnanya terbalik PER PIKSEL.
+// - Jempol = aset lukis (public/komik/jempol-tinta-v1.webp, dibuat scripts/jempol.mjs): goresan kuas tinta hitam di
+//   latar terang/merah, pil merah bergaris tinta di latar gelap. 4 frame "mendidih" diputar CSS walau tidak digulir.
+//   Bisa diseret dan jalurnya bisa diklik. Varian dipilih dari latar di bawah jempol (data-latar).
+// - Logo: lapisan .logo-balik di atas huruf + lingkar luar hidung memakai backdrop-filter (abu-abu, dibalik,
+//   kontras tinggi) yang dipotong topeng berbentuk huruf. Bagian huruf yang menimpa hitam jadi putih, yang menimpa
+//   kertas jadi hitam, yang menimpa merah jadi putih, masing-masing per piksel (huruf "f" saja bisa berubah).
 type Latar = 'terang' | 'gelap' | 'merah';
-const html = document.documentElement;
+const akar = document.documentElement;
 const wadah = document.querySelector<HTMLElement>('.gulir-tinta');
 const logo = document.querySelector<HTMLElement>('.kop .logo');
 const halus = matchMedia('(pointer: fine)').matches;
-const diam = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const klem = (v: number): number => Math.min(1, Math.max(0, v));
 
-// ---------- baca latar ----------
+// ---------- baca latar (untuk varian jempol, dan cadangan warna logo kalau backdrop-filter tidak ada) ----------
 const LEWATI = '.kop, .gulir-tinta, .pemuat, .suara, #suara, .lompat';
 function kelas(warna: string): Latar | null {
   const m = warna.match(/[\d.]+/g);
@@ -25,6 +27,15 @@ function kelas(warna: string): Latar | null {
 function latarDi(x: number, y: number): Latar {
   for (const el of document.elementsFromPoint(x, y)) {
     if (el.closest(LEWATI)) continue;
+    // kanvas peralihan "tinta naik" (tinta-naik.ts): kertas di atas, hitam di bawah. Ambang medannya y ~ 0,52
+    // dari tinggi bloknya, jadi latarnya dihitung dari posisi titik di dalam blok (pikselnya tidak bisa dibaca)
+    if (el instanceof HTMLCanvasElement && el.classList.contains('tinta-naik') && el.parentElement) {
+      const b = el.parentElement.getBoundingClientRect(), mulai = Number(el.dataset['mulai'] ?? 0);
+      const yy = mulai + ((y - b.top) / Math.max(1, b.height)) * (1 - mulai);
+      if (yy > 0.56) return 'gelap';
+      if (el.dataset['tembus'] !== undefined) continue;
+      return 'terang';
+    }
     for (let e: Element | null = el; e; e = e.parentElement) {
       const d = (e as HTMLElement).dataset?.['latar'] as Latar | undefined;
       if (d) return d;
@@ -38,105 +49,104 @@ function setLatar(el: HTMLElement | null, l: Latar): void {
   if (el && el.dataset['latar'] !== l) el.dataset['latar'] = l;
 }
 
-// ---------- bentuk pil bergetar ----------
-let S = 1;
-const acak = (): number => { S = (S * 1664525 + 1013904223) >>> 0; return S / 4294967296; };
-const f = (n: number): string => n.toFixed(1);
-function kurva(p: [number, number][]): string {
-  // Catmull-Rom tertutup -> Bezier kubik: garis lunak yang tetap tampak digambar tangan
-  const n = p.length;
-  let d = `M${f(p[0]![0])},${f(p[0]![1])}`;
-  for (let i = 0; i < n; i++) {
-    const a = p[(i - 1 + n) % n]!, b = p[i]!, c = p[(i + 1) % n]!, e = p[(i + 2) % n]!;
-    d += `C${f(b[0] + (c[0] - a[0]) / 6)},${f(b[1] + (c[1] - a[1]) / 6)} ${f(c[0] - (e[0] - b[0]) / 6)},${f(c[1] - (e[1] - b[1]) / 6)} ${f(c[0])},${f(c[1])}`;
+// ---------- logo terbalik per piksel ----------
+const balik = logo?.querySelector<HTMLElement>('.logo-balik') ?? null;
+const bisaBalik = !!balik && (CSS.supports('backdrop-filter', 'invert(1)') || CSS.supports('-webkit-backdrop-filter', 'invert(1)'));
+async function topengLogo(): Promise<void> {
+  if (!logo || !balik || !bisaBalik) return;
+  await document.fonts.ready;
+  // diukur dari kotak logo (lapisan .logo-balik masih display:none sebelum aktif), inset -6px seperti di CSS
+  const rl = logo.getBoundingClientRect();
+  if (!rl.width || !rl.height) return;
+  const rb = { left: rl.left - 6, top: rl.top - 6, width: rl.width + 12, height: rl.height + 12 };
+  const dpr = Math.min(3, devicePixelRatio || 1);
+  const cv = document.createElement('canvas');
+  cv.width = Math.ceil(rb.width * dpr); cv.height = Math.ceil(rb.height * dpr);
+  const c = cv.getContext('2d');
+  if (!c) return;
+  c.scale(dpr, dpr);
+  c.fillStyle = c.strokeStyle = '#000';
+  // huruf: digambar dengan font yang sama persis di posisi span aslinya
+  const teks = logo.querySelector<HTMLElement>('.logo-teks');
+  if (teks && teks.offsetWidth) {
+    const cs = getComputedStyle(teks), rt = teks.getBoundingClientRect();
+    c.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    const m = c.measureText(teks.textContent ?? '');
+    const asc = m.fontBoundingBoxAscent, desc = m.fontBoundingBoxDescent;
+    c.fillText(teks.textContent ?? '', rt.left - rb.left, rt.top - rb.top + (rt.height - asc - desc) / 2 + asc);
   }
-  return d + 'Z';
+  // lingkar luar hidung (hanya di LUAR badan hidung, supaya badan merahnya tetap merah)
+  const svg = logo.querySelector<SVGSVGElement>('svg.hidung'), badan = svg?.querySelector('path');
+  if (svg && badan) {
+    const rs = svg.getBoundingClientRect(), sk = rs.width / 64, p = new Path2D(badan.getAttribute('d') ?? '');
+    c.save(); c.translate(rs.left - rb.left, rs.top - rb.top); c.scale(sk, sk);
+    c.lineWidth = 7; c.lineJoin = 'round'; c.stroke(p);
+    c.globalCompositeOperation = 'destination-out'; c.fill(p);
+    c.restore();
+  }
+  balik.style.setProperty('--topeng', `url(${cv.toDataURL()})`);
+  akar.classList.add('logo-balik-aktif');
 }
-const LEBAR = 13, TEPI = 4;
-function pil(h: number, benih: number): { isi: string; kilau: string } {
-  S = benih * 9973 + 7;
-  const r = LEBAR / 2, cx = TEPI + r, y0 = TEPI + r, y1 = TEPI + h - r;
-  const goyang = (): number => (acak() - 0.5) * 1.3;
-  const p: [number, number][] = [];
-  const langkah = Math.max(2, Math.round((y1 - y0) / 9));
-  for (let i = 0; i < langkah; i++) { const y = y0 + ((y1 - y0) * i) / langkah; p.push([cx + r + goyang(), y + goyang()]); }
-  for (let i = 0; i < 6; i++) { const t = (Math.PI * i) / 6; p.push([cx + r * Math.cos(t) + goyang(), y1 + r * Math.sin(t) + goyang()]); }
-  for (let i = 0; i < langkah; i++) { const y = y1 - ((y1 - y0) * i) / langkah; p.push([cx - r + goyang(), y + goyang()]); }
-  for (let i = 0; i < 6; i++) { const t = Math.PI + (Math.PI * i) / 6; p.push([cx + r * Math.cos(t) + goyang(), y0 + r * Math.sin(t) + goyang()]); }
-  const kx = cx - r * 0.42, ka = y0 + 1, kb = y0 + Math.min(h * 0.38, Math.max(8, h - LEBAR - 6));
-  const kilau = `M${f(kx + goyang() * 0.5)},${f(ka)}Q${f(kx + goyang())},${f((ka + kb) / 2)} ${f(kx + goyang() * 0.5)},${f(kb)}`;
-  return { isi: kurva(p), kilau };
+if (logo && bisaBalik) {
+  let antre = false;
+  const ulang = (): void => { if (antre) return; antre = true; requestAnimationFrame(() => { antre = false; void topengLogo(); }); };
+  new ResizeObserver(ulang).observe(logo);
+  document.fonts.addEventListener?.('loadingdone', ulang);
+  void topengLogo();
 }
 
+// ---------- penanda gulir ----------
 if (wadah && halus) {
-  const svg = wadah.querySelector<SVGSVGElement>('.gt-jempol')!;
-  const isi = svg.querySelector<SVGPathElement>('.gt-isi')!;
-  const kilau = svg.querySelector<SVGPathElement>('.gt-kilau')!;
-  html.classList.add('gulir-kustom');
-  const ATAS = 8, BAWAH = 8;
-  let tinggiJ = 0, ruang = 0, maks = 1, bentuk: { isi: string; kilau: string }[] = [], ke = 0;
+  const jempol = wadah.querySelector<HTMLElement>('.gt-jempol')!;
+  akar.classList.add('gulir-kustom');
+  const ATAS = 6, BAWAH = 6, TINGGI = 124;
+  let ruang = 0, maks = 1, yJ = 0;
   const ukur = (): void => {
     const vh = innerHeight, dok = document.documentElement.scrollHeight;
     maks = Math.max(1, dok - vh);
-    const jalur = vh - ATAS - BAWAH;
-    const h = Math.round(Math.max(96, Math.min(jalur * 0.5, (jalur * vh) / dok)));
     wadah.hidden = dok <= vh + 2;
-    if (h !== tinggiJ) {
-      tinggiJ = h;
-      svg.setAttribute('width', String(LEBAR + TEPI * 2));
-      svg.setAttribute('height', String(h + TEPI * 2));
-      svg.setAttribute('viewBox', `0 0 ${LEBAR + TEPI * 2} ${h + TEPI * 2}`);
-      bentuk = [0, 1, 2].map((i) => pil(h, i + 1));
-      gambar();
-    }
-    ruang = jalur - tinggiJ;
+    ruang = Math.max(0, vh - ATAS - BAWAH - TINGGI);
   };
-  const gambar = (): void => { const b = bentuk[ke % bentuk.length]; if (b) { isi.setAttribute('d', b.isi); kilau.setAttribute('d', b.kilau); } };
-  let yJ = 0;
   const posisi = (): void => {
-    yJ = ATAS - TEPI + (klem(scrollY / maks) * ruang);
-    svg.style.transform = `translate3d(0,${yJ.toFixed(1)}px,0)`;
+    yJ = ATAS + klem(scrollY / maks) * ruang;
+    jempol.style.transform = `translate3d(0,${yJ.toFixed(1)}px,0)`;
   };
-  const klem = (v: number): number => Math.min(1, Math.max(0, v));
   const baca = (): void => {
-    setLatar(wadah, latarDi(innerWidth - 8, Math.min(innerHeight - 2, yJ + TEPI + tinggiJ / 2)));
-    if (logo) { const r = logo.getBoundingClientRect(); setLatar(logo, latarDi(r.left + 16, r.top + r.height / 2)); }
+    // tiga titik di sepanjang jempol, suara terbanyak menang (satu titik bisa kena garis tinta kecil)
+    const x = innerWidth - 10, hit: Record<Latar, number> = { terang: 0, gelap: 0, merah: 0 };
+    for (const f of [0.25, 0.5, 0.75]) hit[latarDi(x, Math.min(innerHeight - 2, yJ + TINGGI * f))]++;
+    setLatar(wadah, (Object.keys(hit) as Latar[]).reduce((a, b) => (hit[b] > hit[a] ? b : a)));
+    // cadangan untuk browser tanpa backdrop-filter: logo berganti warna utuh
+    if (logo && !bisaBalik) { const r = logo.getBoundingClientRect(); setLatar(logo, latarDi(r.left + 16, r.top + r.height / 2)); }
   };
   let antre = false;
   const jadwal = (): void => { if (antre) return; antre = true; requestAnimationFrame(() => { antre = false; posisi(); baca(); }); };
   addEventListener('scroll', jadwal, { passive: true });
   addEventListener('resize', () => { ukur(); jadwal(); });
   new ResizeObserver(() => { ukur(); jadwal(); }).observe(document.body);
-  // garis mendidih ~8 fps; latar dibaca ulang tiap ~0,3 dtk (pembuka masih bergerak sesudah gulir berhenti)
-  let lalu = 0, tik = 0;
-  const denyut = (ms: number): void => {
-    if (!document.hidden && ms - lalu > 125) {
-      lalu = ms; tik++;
-      if (!diam) { ke++; gambar(); }
-      if (tik % 3 === 0) baca();
-    }
-    requestAnimationFrame(denyut);
-  };
-  requestAnimationFrame(denyut);
+  // pembuka masih bergerak (lerp) sesudah gulir berhenti: latar dibaca ulang berkala
+  setInterval(() => { if (!document.hidden) baca(); }, 350);
   // seret jempol / klik jalur
-  const lenis = (): { scrollTo(y: number, o: { immediate: boolean }): void } | undefined => (window as unknown as { __lenis?: never }).__lenis;
-  const ke_ = (y: number): void => { const l = lenis(); if (l) l.scrollTo(y, { immediate: true }); else scrollTo(0, y); };
+  type L = { scrollTo(y: number, o: { immediate: boolean }): void };
+  const lenis = (): L | undefined => (window as unknown as { __lenis?: L }).__lenis;
+  const lompat = (y: number, halusLompat: boolean): void => {
+    const l = lenis();
+    if (l) l.scrollTo(y, { immediate: !halusLompat });
+    else scrollTo({ top: y, behavior: halusLompat ? 'smooth' : 'auto' });
+  };
   let seret: { y: number; s: number } | null = null;
-  svg.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); svg.setPointerCapture(e.pointerId); seret = { y: e.clientY, s: scrollY }; wadah.classList.add('seret'); });
-  svg.addEventListener('pointermove', (e) => { if (seret) ke_(seret.s + ((e.clientY - seret.y) * maks) / Math.max(1, ruang)); });
+  jempol.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); jempol.setPointerCapture(e.pointerId); seret = { y: e.clientY, s: scrollY }; wadah.classList.add('seret'); });
+  jempol.addEventListener('pointermove', (e) => { if (seret) lompat(seret.s + ((e.clientY - seret.y) * maks) / Math.max(1, ruang), false); });
   const lepas = (): void => { seret = null; wadah.classList.remove('seret'); };
-  svg.addEventListener('pointerup', lepas); svg.addEventListener('pointercancel', lepas);
+  jempol.addEventListener('pointerup', lepas); jempol.addEventListener('pointercancel', lepas);
   wadah.addEventListener('pointerdown', (e) => {
     if (e.target !== wadah) return;
-    const t = klem((e.clientY - ATAS - tinggiJ / 2) / Math.max(1, ruang));
-    const l = lenis(); if (l) l.scrollTo(t * maks, { immediate: false }); else scrollTo({ top: t * maks, behavior: 'smooth' });
+    lompat(klem((e.clientY - ATAS - TINGGI / 2) / Math.max(1, ruang)) * maks, true);
   });
   ukur(); posisi(); baca();
-} else if (logo) {
-  // layar sentuh: scrollbar bawaan tetap, logo tetap mengikuti latar
-  let antre = false;
+} else if (logo && !bisaBalik) {
+  // layar sentuh tanpa backdrop-filter: logo berganti warna utuh mengikuti latar
   const baca = (): void => { const r = logo.getBoundingClientRect(); setLatar(logo, latarDi(r.left + 16, r.top + r.height / 2)); };
-  addEventListener('scroll', () => { if (antre) return; antre = true; requestAnimationFrame(() => { antre = false; baca(); }); }, { passive: true });
-  setInterval(() => { if (!document.hidden) baca(); }, 400);
+  setInterval(() => { if (!document.hidden) baca(); }, 350);
   baca();
 }
