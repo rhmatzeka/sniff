@@ -43,7 +43,10 @@ void main(){
   float fc = min(f, 2.0);
   float w = fwidth(fc) * 0.8;
   float a = smoothstep(1.0 - w, 1.0 + w, fc);
-  o = vec4(uWarna * a, a);
+  // bayangan lunak di tepi tiap gumpalan dan celah antar gumpalan (medan dekat ambang = tepi): awan terasa
+  // bervolume seperti kembang kol, bagian dalam tetap krem rata menyatu dengan kertas
+  vec3 warna = mix(uWarna * vec3(0.885, 0.875, 0.86), uWarna, smoothstep(1.0, 1.7, fc));
+  o = vec4(warna * a, a);
 }`;
 
 const geser = { pita: 0, gunung: 0 };
