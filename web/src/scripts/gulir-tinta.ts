@@ -1,7 +1,7 @@
 export {};
 // Penanda gulir tinta (pengganti scrollbar bawaan di layar ber-mouse) + logo kop yang warnanya terbalik PER PIKSEL.
-// - Jempol = aset lukis (public/komik/jempol-tinta-v1.webp, dibuat scripts/jempol.mjs): goresan kuas tinta hitam di
-//   latar terang/merah, pil merah bergaris tinta di latar gelap. 4 frame "mendidih" diputar CSS walau tidak digulir.
+// - Jempol = aset lukis (public/komik/jempol-tinta-v2.webp, dibuat scripts/jempol.mjs): goresan kuas tinta hitam di
+//   latar terang/merah, goresan kuas merah di latar gelap. 8 frame bergelombang diputar CSS walau tidak digulir.
 //   Bisa diseret dan jalurnya bisa diklik. Varian dipilih dari latar di bawah jempol (data-latar).
 // - Logo: lapisan .logo-balik di atas huruf + lingkar luar hidung memakai backdrop-filter (abu-abu, dibalik,
 //   kontras tinggi) yang dipotong topeng berbentuk huruf. Bagian huruf yang menimpa hitam jadi putih, yang menimpa

@@ -496,10 +496,10 @@ html.gulir-kustom{scrollbar-width:none}
 html.gulir-kustom::-webkit-scrollbar{display:none}
 .gulir-tinta{position:fixed;top:0;right:0;bottom:0;width:26px;z-index:40;display:none}
 html.gulir-kustom .gulir-tinta:not([hidden]){display:block}
-.gt-jempol{position:absolute;top:0;right:-1px;width:28px;height:124px;cursor:grab;will-change:transform;touch-action:none;background:url(/komik/jempol-tinta-v1.webp) 0 0/112px 248px no-repeat;animation:gt-didih .5s steps(4) infinite}
-@keyframes gt-didih{to{background-position-x:-112px}}
+.gt-jempol{position:absolute;top:0;right:-1px;width:28px;height:124px;cursor:grab;will-change:transform;touch-action:none;background:url(/komik/jempol-tinta-v2.webp) 0 0/224px 248px no-repeat;animation:gt-didih .66s steps(8) infinite}
+@keyframes gt-didih{to{background-position-x:-224px}}
 .gulir-tinta.seret .gt-jempol{cursor:grabbing}
-/* latar gelap: pil merah bergaris tinta (baris 2 lembar sprite); terang/merah: goresan kuas hitam */
+/* bentuk goresan kuas sama di semua latar: hitam di terang/merah, merah di gelap (baris 2 lembar sprite) */
 .gulir-tinta[data-latar=gelap] .gt-jempol{background-position-y:-124px}
 @media (prefers-reduced-motion:reduce){.gt-jempol{animation:none}}
 /* logo kop mengikuti latar di bawahnya (data-latar diisi gulir-tinta.ts) */
