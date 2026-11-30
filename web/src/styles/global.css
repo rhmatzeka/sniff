@@ -490,3 +490,28 @@ img,video,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:n
 .contoh span{opacity:.8;margin-right:.2rem}
 .contoh button{font:inherit;font-size:.78rem;line-height:1.2;color:inherit;background:transparent;border:1px solid currentColor;padding:.2rem .55rem;cursor:pointer}
 .contoh button:hover,.contoh button:focus-visible{text-decoration:underline;text-underline-offset:3px;outline:none;border-width:2px;padding:calc(.2rem - 1px) calc(.55rem - 1px)}
+
+/* penanda gulir tinta (gulir-tinta.ts): scrollbar bawaan disembunyikan hanya kalau skripnya jalan di layar ber-mouse */
+html.gulir-kustom{scrollbar-width:none}
+html.gulir-kustom::-webkit-scrollbar{display:none}
+.gulir-tinta{position:fixed;top:0;right:0;bottom:0;width:26px;z-index:40;display:none;--gt-isi:var(--merah);--gt-garis:var(--tinta);--gt-kilau:#f2c4bb}
+html.gulir-kustom .gulir-tinta:not([hidden]){display:block}
+.gt-jempol{position:absolute;top:0;right:3px;overflow:visible;cursor:grab;will-change:transform;touch-action:none}
+.gulir-tinta.seret .gt-jempol{cursor:grabbing}
+.gt-isi{fill:var(--gt-isi);stroke:var(--gt-garis);stroke-width:2.2;stroke-linejoin:round;transition:fill .3s,stroke .3s}
+.gt-kilau{fill:none;stroke:var(--gt-kilau);stroke-width:1.7;stroke-linecap:round;opacity:.75;transition:stroke .3s}
+.gulir-tinta[data-latar=gelap]{--gt-garis:var(--kertas)}
+.gulir-tinta[data-latar=merah]{--gt-isi:var(--kertas);--gt-garis:var(--tinta);--gt-kilau:#fff}
+.gt-jempol:hover .gt-isi{stroke-width:2.8}
+/* logo kop mengikuti latar di bawahnya (data-latar diisi gulir-tinta.ts) */
+.kop .logo[data-latar]{transition:color .3s}
+.kop .logo[data-latar] svg{transition:color .3s}
+.kop .logo[data-latar=terang]{color:var(--tinta)}
+.kop .logo[data-latar=terang] svg{color:var(--merah)}
+.kop .logo[data-latar=gelap]{color:var(--kertas)}
+.kop .logo[data-latar=gelap] svg{color:var(--merah)}
+.kop .logo[data-latar=merah]{color:var(--kertas)}
+.kop .logo[data-latar=merah] svg{color:var(--kertas)}
+/* kop dan tombol suara bergeser sedikit dari tepi kanan supaya tidak menempel ke penanda gulir */
+html.gulir-kustom .kop{padding-right:calc(clamp(.8rem,3vw,1.6rem) + 14px)}
+html.gulir-kustom .suara{right:calc(.9rem + 14px)}

@@ -94,14 +94,17 @@ function mulaiAwan(): [number, number] {
     if (el.hidden || !el.offsetHeight) continue;
     bawahTeks = Math.max(bawahTeks, el.offsetTop + el.offsetHeight);
   }
-  // ruang untuk cipratan yang naik dari puncak
+  // ruang untuk cipratan yang naik dari puncak. Di layar judul awan hanya MENGINTIP di dasar layar
+  // (puncak gundukan >= 80% tinggi layar, pita >= 91%), baru naik saat digulir: awan yang sudah setinggi
+  // tombol di tampilan awal terlihat berat (masukan user 2026-11-30)
   const batas = bawahTeks + L.clientHeight * 0.02 + 50 * sk;
+  const batasGunung = Math.max(batas, L.clientHeight * 0.8), batasPita = Math.max(batas, L.clientHeight * 0.91);
   const atas = Number(P.awanD.dataset['atas'] ?? 200);
   const atasAlami = L.clientHeight - 700 * sk + atas * sk;
   // tepi atas pita alami = garis pita (434) dikurangi tonjolan + cipratan (~80 satuan)
   const pitaAlami = L.clientHeight - 700 * sk + (434 - 80) * sk;
-  const gP = Math.max(PITA_TURUN, (batas - pitaAlami) / sk);
-  geserAwan = [gP, Math.max(gP, (batas - atasAlami) / sk)];
+  const gP = Math.max(PITA_TURUN, (batasPita - pitaAlami) / sk);
+  geserAwan = [gP, Math.max(gP, (batasGunung - atasAlami) / sk)];
   return geserAwan;
 }
 let pHalus = 0, lanjutPembuka = false;
@@ -273,6 +276,8 @@ document.querySelectorAll('.pmb, .pt').forEach((el) => luar.observe(el));
 // Lenis hanya untuk roda/trackpad (layar sentuh tetap gulir bawaan). Pembuka tidak lagi memakai lerp sendiri.
 if (halusRoda) {
   const lenis = new Lenis({ lerp: 0.14, wheelMultiplier: 1, smoothWheel: true, syncTouch: false });
+  // dipakai penanda gulir tinta (gulir-tinta.ts) untuk seret/klik jalur
+  (window as unknown as { __lenis: Lenis }).__lenis = lenis;
   const putar = (t: number): void => { lenis.raf(t); requestAnimationFrame(putar); };
   requestAnimationFrame(putar);
 }
