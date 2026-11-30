@@ -19,9 +19,8 @@ import { contohLink } from '../data/contoh';
     <div class="pmb-isi"><div class="pmb-kamera">
       <div class="pmb-langit" data-dalam="0.7" aria-hidden="true"><canvas data-langit data-dasar="#232323" data-banyak="18"></canvas></div>
       <div class="pmb-judul" data-dalam="0.5">
-        <p class="atas">Detektif untuk bot dan AI agent</p>
-        <h1><span>The</span> Sniff <br />Experience</h1>
-        <p class="lead">Tempel link AI agent yang bikin kamu ragu. Detektif kami mengujinya, lalu kasih vonis yang bisa kamu bagikan.</p>
+        <h1><span>Sniff</span> Cek AI Agent</h1>
+        <p class="lead">Tempel link-nya, langsung tahu aman atau penipu. Gratis.</p>
         <div class="kotak-cek">
           <form class="cek-form" action="/api/check" method="post">
             <label class="sembunyi" for="link-1">Link yang mau dicek</label>
@@ -32,10 +31,8 @@ import { contohLink } from '../data/contoh';
           <ol class="langkah"></ol>
         </div>
         <div class="petunjuk contoh-link">
-          <p>Website, chatbot, server MCP, agent A2A, NFT ERC-8004, atau repo GitHub. Gratis, tanpa login.</p>
           <p class="contoh"><span>Coba:</span>{contohLink.map((c) => <button type="button" data-contoh={c.link}>{c.label}</button>)}</p>
         </div>
-        <div id="masuk" class="masuk" role="group" aria-label="Pilihan suara"><span>Ceritanya lebih seru dengan musik jazz malam.</span><button type="button" class="tombol" data-suara="1">Masuk dengan suara</button><button type="button" class="tombol tombol-pelan" data-suara="0">Tanpa suara</button></div>
       </div>
       <div class="pmb-awan depan" data-dalam="0.7" data-atas={aw.atasGunung.toFixed(0)} aria-hidden="true">
         <canvas class="awan-gl" data-awan={JSON.stringify(aw.data)}></canvas>
@@ -152,7 +149,7 @@ import { contohLink } from '../data/contoh';
      ukuran teks ikut lebar layar supaya muat */
   .pmb-judul{padding:calc(4.4rem + 2svh) 1rem 2rem;gap:0}
   .pmb-judul .atas{font-size:min(.62rem,2.6vw);letter-spacing:.16em;margin-bottom:.6rem}
-  .pmb-judul h1{font-size:min(2.7rem,12vw,6.2svh);margin-bottom:.7rem}
+  .pmb-judul h1{font-size:min(3.4rem,13.5vw,7.5svh);margin-bottom:.7rem}
   .pmb-judul .lead{font-size:min(.95rem,4vw);line-height:1.5}
   .pmb-judul .cek-form input{font-size:min(1rem,4vw)}
   .pmb-judul .petunjuk{font-size:min(.8rem,3.4vw)}
