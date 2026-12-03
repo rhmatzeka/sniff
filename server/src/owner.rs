@@ -11,7 +11,7 @@ use std::sync::Arc;
 pub const PAYMENKU_URL: &str = "https://paymenku.com/api/v1";
 /// Webhook lebih tua dari ini ditolak (mencegah kiriman ulang oleh pihak lain).
 const WEBHOOK_MAKS_UMUR_DTK: i64 = 600;
-pub const DEFAULT_PRICE_IDR: u64 = 149_000;
+pub const DEFAULT_PRICE_IDR: u64 = 5_000;
 const WELL_KNOWN: &str = "/.well-known/cek-agent.txt";
 const MAX_BODY: usize = 64 * 1024;
 
@@ -81,7 +81,7 @@ pub fn format_idr(n: u64) -> String {
     format!("Rp{out}")
 }
 
-/// Harga dari env `AUDIT_PRICE_IDR` (angka > 0), selain itu 149000.
+/// Harga dari env `AUDIT_PRICE_IDR` (angka > 0), selain itu 5000.
 pub fn parse_price(v: Option<&str>) -> u64 {
     v.and_then(|s| s.trim().parse::<u64>().ok())
         .filter(|n| *n > 0)
@@ -391,9 +391,9 @@ mod tests {
         assert_eq!(format_idr(149_000), "Rp149.000");
         assert_eq!(format_idr(1_250_000), "Rp1.250.000");
         assert_eq!(format_idr(500), "Rp500");
-        assert_eq!(parse_price(None), 149_000);
-        assert_eq!(parse_price(Some("abc")), 149_000);
-        assert_eq!(parse_price(Some("0")), 149_000);
+        assert_eq!(parse_price(None), 5_000);
+        assert_eq!(parse_price(Some("abc")), 5_000);
+        assert_eq!(parse_price(Some("0")), 5_000);
         assert_eq!(parse_price(Some(" 99000 ")), 99_000);
         let c = new_code();
         assert!(c.starts_with("cek-agent-verify=") && c.len() == 17 + 16);
