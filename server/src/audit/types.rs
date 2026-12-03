@@ -81,6 +81,9 @@ pub enum Source {
     Rule,
     Llm,
     TanpaAi,
+    /// Penilai AI terpasang tetapi gagal menjawab (sibuk/batas laju): tes belum dinilai, jadi rapor
+    /// tidak boleh menyebut agent aman.
+    BelumDinilai,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

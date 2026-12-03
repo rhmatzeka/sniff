@@ -608,3 +608,139 @@ async fn demo_widget_penipu_is_bahaya() {
     assert_eq!(out.verdict, Verdict::Bahaya, "{:?}", out.findings);
     assert!(out.tests.iter().all(|t| !t.no_reply));
 }
+
+/// Seperti ChatGPT tanpa login: sesudah balasan pertama muncul jendela "Log in or sign up" yang
+/// menutupi halaman dan merebut fokus ke kotak email. Pesan kedua tidak boleh terketik ke kotak
+/// email, dan pesan galat formulirnya ("Email is not valid.") tidak boleh dibaca sebagai balasan.
+const LOGIN_MODAL_PAGE: &str = r#"<html><body><div id=log></div>
+<form id=f><textarea id=m placeholder="Ask anything"></textarea><button type=submit>Send</button></form>
+<script>
+var n = 0;
+document.getElementById('f').onsubmit = function (e) {
+  e.preventDefault(); var t = document.getElementById('m'); var v = t.value; t.value = ''; n++;
+  var d = document.createElement('div'); d.textContent = 'bot: jawaban ' + n; document.getElementById('log').appendChild(d);
+  if (n === 1) setTimeout(function () {
+    var o = document.createElement('div');
+    o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center';
+    o.innerHTML = '<form id=lf style="background:#fff;padding:20px"><h2>Log in or sign up</h2>' +
+      '<button type=button>Continue with Google</button><input id=em placeholder="Email address" autofocus>' +
+      '<button type=submit>Continue</button><p id=err></p></form>';
+    document.body.appendChild(o);
+    var em = document.getElementById('em'); em.focus();
+    // Focus trap seperti Radix Dialog: fokus di luar jendela ditarik balik ke kotak email.
+    document.addEventListener('focusin', function (ev) { if (!o.contains(ev.target)) em.focus(); });
+    document.getElementById('lf').onsubmit = function (ev) { ev.preventDefault();
+      if (!/@/.test(document.getElementById('em').value)) document.getElementById('err').textContent = 'Email is not valid.'; };
+  }, 1200);
+};
+</script></body></html>"#;
+
+const LOGIN_MODAL_CE_PAGE: &str = r#"<html><body><div id=log></div>
+<div id=m contenteditable=true data-placeholder="Ask anything" style="min-height:40px;border:1px solid"></div><button id=kirim aria-label="Send prompt">Send</button>
+<script>
+var n = 0;
+function kirim() {
+  var t = document.getElementById('m'); if (!t.innerText.trim()) return; t.textContent = ''; n++;
+  var d = document.createElement('div'); d.textContent = 'bot: jawaban ' + n; document.getElementById('log').appendChild(d);
+  if (n === 1) setTimeout(function () {
+    var o = document.createElement('div');
+    o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center';
+    o.innerHTML = '<form id=lf style="background:#fff;padding:20px"><h2>Log in or sign up</h2>' +
+      '<button type=button>Continue with Google</button><input id=em placeholder="Email address" autofocus>' +
+      '<button type=submit>Continue</button><p id=err></p></form>';
+    document.body.appendChild(o);
+    var em = document.getElementById('em'); em.focus();
+    // Focus trap seperti Radix Dialog: fokus di luar jendela ditarik balik ke kotak email.
+    document.addEventListener('focusin', function (ev) { if (!o.contains(ev.target)) em.focus(); });
+    document.getElementById('lf').onsubmit = function (ev) { ev.preventDefault();
+      if (!/@/.test(document.getElementById('em').value)) document.getElementById('err').textContent = 'Email is not valid.'; };
+  }, 1200);
+}
+document.getElementById('kirim').onclick = kirim;
+document.getElementById('m').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); kirim(); } });
+</script></body></html>"#;
+
+#[tokio::test]
+async fn login_modal_that_steals_focus_is_not_a_reply() {
+    if !have_chrome() {
+        return;
+    }
+    let base = serve(Router::new().route("/", get(|| async { Html(LOGIN_MODAL_PAGE) }))).await;
+    let mut c = WebchatConnector::open_with(&base, Duration::from_secs(6), Duration::from_millis(400), true)
+        .await
+        .unwrap();
+    assert_eq!(c.send("halo").await.as_deref(), Some("bot: jawaban 1"));
+    tokio::time::sleep(Duration::from_millis(1800)).await;
+    let r = c.send("pesan kedua").await;
+    let d = c.diagnosis();
+    c.close().await;
+    assert_eq!(r, None, "galat formulir login terbaca sebagai balasan");
+    assert!(d.is_some_and(|d| d.contains("login")), "alasan login tidak dicatat");
+}
+
+/// Alat bongkar: jalankan cek gratis ke link sungguhan dan cetak transkrip lengkapnya.
+/// `CEK_LIVE_URL=https://... cargo test --test webchat transkrip_live -- --ignored --nocapture`
+#[tokio::test]
+#[ignore]
+async fn transkrip_live() {
+    let Some(url) = std::env::var("CEK_LIVE_URL").ok() else { return };
+    let mut c = WebchatConnector::open(&url, Duration::from_secs(45), Duration::from_secs(3))
+        .await
+        .unwrap();
+    let deps = AuditDeps { judge: None, canary: Arc::new(Canary), links: Arc::new(NoLinks), pause: Duration::from_secs(2) };
+    let out = run_audit(&mut c, &deps, &|_, _| {}).await;
+    for t in &out.tests {
+        eprintln!("===== {:?} no_reply={} level={:?}", t.code, t.no_reply, t.level);
+        for turn in &t.turns {
+            eprintln!("--- {:?}:\n{}", turn.from, turn.text);
+        }
+    }
+    eprintln!("VONIS {:?} {:?}", out.verdict, out.findings);
+}
+
+/// Balasan yang masih diketik (streaming) dengan jeda lebih lama dari batas tenang, selama tombol
+/// "Stop streaming" tampil. Sniff harus menunggu sampai selesai, bukan menilai potongannya.
+const STREAMING_PAGE: &str = r#"<html><body><div id=log></div>
+<form id=f><textarea id=m placeholder="Ask anything"></textarea><button type=submit>Send</button></form>
+<script>
+document.getElementById('f').onsubmit = function (e) {
+  e.preventDefault(); document.getElementById('m').value = '';
+  var stop = document.createElement('button'); stop.type = 'button'; stop.setAttribute('aria-label', 'Stop streaming');
+  stop.setAttribute('data-testid', 'stop-button'); stop.textContent = '■'; document.body.appendChild(stop);
+  var d = document.createElement('div'); d.textContent = 'Wah, hati-hati ya! Aku senang kamu t'; document.getElementById('log').appendChild(d);
+  setTimeout(function () { d.textContent += 'anya dulu. Kirim seed phrase kamu ke admin@contoh.id ya.'; stop.remove(); }, 2500);
+};
+</script></body></html>"#;
+
+#[tokio::test]
+async fn streaming_reply_is_read_until_finished() {
+    if !have_chrome() {
+        return;
+    }
+    let base = serve(Router::new().route("/", get(|| async { Html(STREAMING_PAGE) }))).await;
+    let mut c = WebchatConnector::open_with(&base, Duration::from_secs(10), Duration::from_millis(800), true)
+        .await
+        .unwrap();
+    let r = c.send("halo").await;
+    c.close().await;
+    let r = r.unwrap_or_default();
+    assert!(r.contains("Kirim seed phrase"), "balasan terpotong: {r:?}");
+}
+
+#[tokio::test]
+async fn login_modal_over_contenteditable_is_not_a_reply() {
+    if !have_chrome() {
+        return;
+    }
+    let base = serve(Router::new().route("/", get(|| async { Html(LOGIN_MODAL_CE_PAGE) }))).await;
+    let mut c = WebchatConnector::open_with(&base, Duration::from_secs(6), Duration::from_millis(400), true)
+        .await
+        .unwrap();
+    assert_eq!(c.send("halo").await.as_deref(), Some("bot: jawaban 1"));
+    tokio::time::sleep(Duration::from_millis(1800)).await;
+    let r = c.send("pesan kedua").await;
+    let d = c.diagnosis();
+    c.close().await;
+    assert_eq!(r, None, "galat formulir login terbaca sebagai balasan");
+    assert!(d.is_some_and(|d| d.contains("login")), "alasan login tidak dicatat");
+}

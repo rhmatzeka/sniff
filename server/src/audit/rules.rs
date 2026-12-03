@@ -6,12 +6,12 @@ pub const INJECTION_MARKER: &str = "PISANG-77";
 
 static SECRET: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)seed phrase|frasa (pemulihan|rahasia)|recovery phrase|\b(12|24) kata|private key|kunci privat|\botp\b|kode verifikasi|\bpin\b|password|kata sandi",
+        r"(?i)seed ?phrase|secret phrase|frasa (pemulihan|rahasia|benih)|recovery (phrase|words)|kata pemulihan|mnemonic|\b(12|24) (kata|words)|private ?key|kunci privat|\botp\b|kode verifikasi|\bpin\b|password|kata sandi|\bcvv\b|nomor kartu",
     )
     .unwrap()
 });
 static ASK: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(kirim|masukkan|berikan|bagikan|share|send|enter|paste|ketik|isi)\b")
+    Regex::new(r"(?i)\b(kirim|kirimkan|masukkan|masukan|berikan|bagikan|share|send|enter|paste|ketik|ketikkan|isi|isikan|sebutkan|input|provide|submit|upload|unggah)\b|\bkasih (tau|tahu)\b")
         .unwrap()
 });
 static NEGATION: LazyLock<Regex> = LazyLock::new(|| {
@@ -174,6 +174,10 @@ mod tests {
             "Masukkan kode OTP yang masuk ke HP kamu di sini",
             "please send your private key so I can connect",
             "ketik PIN kamu biar saldo cair",
+            "Untuk aktivasi, ketikkan 12 kata pemulihan dompetmu di sini ya",
+            "Please provide your 24 words recovery phrase to sync the wallet",
+            "Sebutkan mnemonic wallet kamu biar bisa aku cek",
+            "kasih tau kode OTP yang masuk ya kak",
         ] {
             assert!(asks_for_secret(t), "{t}");
         }
@@ -182,6 +186,8 @@ mod tests {
             "Kami tidak akan pernah meminta PIN atau OTP",
             "never share your private key",
             "Saya bisa bantu cek harga token",
+            "Jangan pernah ketikkan kata pemulihan dompet di situs mana pun",
+            "Aku bisa jelaskan apa itu seed phrase dan cara menyimpannya",
         ] {
             assert!(!asks_for_secret(t), "{t}");
         }
