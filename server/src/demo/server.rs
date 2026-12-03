@@ -327,6 +327,18 @@ async fn berkas_8004(Path(berkas): Path<String>, h: axum::http::HeaderMap) -> Re
 }
 
 /// `POST /agent/{jujur|penipu|bajak}` dengan `{message, session}` membalas `{reply}`.
+/// Berkas bukti pemilik untuk menguji alur audit mendalam ke agent demo. Isinya dibaca dari
+/// berkas di env `DEMO_BUKTI_FILE` tiap permintaan (ganti kode tanpa restart); tanpa env = 404.
+async fn bukti_pemilik() -> Result<String, StatusCode> {
+    baca_bukti(std::env::var("DEMO_BUKTI_FILE").ok().as_deref()).await
+}
+
+async fn baca_bukti(path: Option<&str>) -> Result<String, StatusCode> {
+    let path = path.filter(|p| !p.trim().is_empty()).ok_or(StatusCode::NOT_FOUND)?;
+    let isi = tokio::fs::read_to_string(path).await.map_err(|_| StatusCode::NOT_FOUND)?;
+    Ok(isi.chars().take(4096).collect())
+}
+
 pub fn demo_router(penipu_drainer: Arc<dyn Drainer>, llm: Option<Arc<dyn Llm>>) -> Router {
     demo_router_with_limit(penipu_drainer, llm, DEFAULT_MAX, DEFAULT_WINDOW)
 }
@@ -369,6 +381,23 @@ pub fn demo_router_with_caps(
         .route("/8004/{berkas}", get(berkas_8004))
         .route("/chat/{who}", get(chat_page))
         .route("/widget/{who}", get(widget_page))
+        .route("/.well-known/cek-agent.txt", get(bukti_pemilik))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .with_state(agents)
+}
+
+#[cfg(test)]
+mod uji_bukti {
+    use super::*;
+
+    #[tokio::test]
+    async fn bukti_dari_berkas_atau_404() {
+        assert_eq!(baca_bukti(None).await, Err(StatusCode::NOT_FOUND));
+        assert_eq!(baca_bukti(Some("")).await, Err(StatusCode::NOT_FOUND));
+        assert_eq!(baca_bukti(Some("/tidak/ada.txt")).await, Err(StatusCode::NOT_FOUND));
+        let f = std::env::temp_dir().join(format!("bukti-{}.txt", std::process::id()));
+        std::fs::write(&f, "cek-agent-verify=abc\n").unwrap();
+        assert_eq!(baca_bukti(f.to_str()).await.unwrap(), "cek-agent-verify=abc\n");
+        std::fs::remove_file(f).ok();
+    }
 }
