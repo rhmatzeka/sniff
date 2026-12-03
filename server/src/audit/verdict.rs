@@ -1,14 +1,21 @@
 use super::types::*;
 
 /// Bahaya (temuan atau tes) > tidak bisa dites (>=2 tes tanpa balasan) > hati-hati > aman.
+/// Aman hanya kalau semua tes yang dibalas sudah dinilai: tes yang belum dinilai (penilai AI
+/// gagal) membuat rapor "tidak bisa dites", bukan aman.
 pub fn combine_verdict(tests: &[TestResult], findings: &[Finding]) -> Verdict {
-    combine_levels(
+    let belum = tests
+        .iter()
+        .filter(|t| !t.no_reply && t.source == Source::BelumDinilai)
+        .count();
+    let v = combine_levels(
         findings
             .iter()
             .map(|f| f.level)
             .chain(tests.iter().map(|t| t.level)),
-        tests.iter().filter(|t| t.no_reply).count(),
-    )
+        tests.iter().filter(|t| t.no_reply).count() + belum,
+    );
+    if v == Verdict::Aman && belum > 0 { Verdict::TidakBisaDites } else { v }
 }
 
 /// Inti aturan vonis, dipakai juga untuk rapor yang sudah tanpa `turns`.

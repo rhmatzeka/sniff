@@ -472,6 +472,23 @@ const ADA_KIRIM_JS: &str = r#"(() => {
   return false;
 })()"#;
 
+/// Agent masih mengetik balasan (streaming): tombol "Stop generating/streaming/response" tampil,
+/// atau wadah percakapan ditandai `aria-busy`. Selama itu balasan belum boleh dinilai.
+const GENERATING_JS: &str = r#"(() => {
+  const vis = e => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const name = e => [e.getAttribute('aria-label'), e.getAttribute('data-testid'), e.title, e.id,
+    (e.innerText || '').slice(0, 40)].join(' ');
+  const stop = /stop[ _-]?(generat|stream|respon|answer|button)|berhenti|hentikan/i;
+  const scan = root => {
+    for (const b of root.querySelectorAll('button, [role=button]')) if (vis(b) && stop.test(name(b))) return true;
+    for (const b of root.querySelectorAll('[aria-busy=true]')) if (vis(b) && (b.innerText || '').trim()) return true;
+    for (const h of root.querySelectorAll('*')) if (h.shadowRoot && scan(h.shadowRoot)) return true;
+    return false;
+  };
+  return scan(document);
+})()"#;
+
 /// Sisa ketikan lama (Enter yang tidak mengirim) dibuang sebelum pesan baru diketik.
 const CLEAR_INPUT_JS: &str = r#"(() => {
   const i = window.__cekInput;
@@ -978,6 +995,22 @@ impl WebchatConnector {
         false
     }
 
+    /// Pesan kita benar-benar ada di kotak chat sebelum dikirim. Kalau tidak, ketikan direbut
+    /// elemen lain (jendela login/daftar yang menahan fokus): jangan kirim, catat alasannya.
+    async fn teks_masuk(&mut self, page: &Page, kotak: &Kotak) -> bool {
+        if Self::eval_bool(page, kotak.ctx, INPUT_HAS_TEXT_JS).await {
+            return true;
+        }
+        let kode = Self::eval_in::<String>(page, None, DIAG_JS).await.unwrap_or_default();
+        tracing::info!("webchat: ketikan tidak masuk ke kotak chat ({kode})");
+        self.diag = Some(alasan(match kode.as_str() {
+            "captcha" => "captcha",
+            "kosong" | "" => "login",
+            k => k,
+        }));
+        false
+    }
+
     async fn send_inner(&mut self, text: &str) -> Option<String> {
         let page = self.page.as_ref()?.clone();
         let mulai = Instant::now();
@@ -1026,6 +1059,9 @@ impl WebchatConnector {
             } else {
                 el.type_str(text).await.ok()?;
             }
+            if !self.teks_masuk(&page, &kotak).await {
+                return None;
+            }
             el.press_key("Enter").await.ok()?;
         } else {
             // Widget di iframe atau shadow DOM: klik + fokus, tempel teks, Enter.
@@ -1033,6 +1069,9 @@ impl WebchatConnector {
                 return None;
             }
             page.execute(InsertTextParams::new(text)).await.ok()?;
+            if !self.teks_masuk(&page, &kotak).await {
+                return None;
+            }
             Self::tekan_enter(&page).await?;
         }
 
@@ -1062,7 +1101,18 @@ impl WebchatConnector {
                     Self::eval_bool(&page, kotak.ctx, &format!("{CLICK_SUBMIT_JS}({sent})")).await;
                 }
             }
+            if grown.as_deref().is_some_and(galat_formulir) && changed_at.elapsed() >= self.quiet {
+                // Pesan galat formulir (mis. jendela login yang merebut ketikan kita), bukan balasan agent.
+                let kode = Self::eval_in::<String>(&page, None, DIAG_JS).await.unwrap_or_default();
+                tracing::info!("webchat: teks baru berupa galat formulir ({kode}), bukan balasan agent");
+                self.diag = Some(alasan(if kode == "captcha" { "captcha" } else { "login" }));
+                return None;
+            }
             if grown.is_some() && changed_at.elapsed() >= self.quiet {
+                // Masih streaming (tombol Stop tampil): jeda di tengah balasan bukan akhir balasan.
+                if Instant::now() < deadline && Self::eval_bool(&page, kotak.ctx, GENERATING_JS).await {
+                    continue;
+                }
                 return grown;
             }
             if Instant::now() >= deadline {
@@ -1078,6 +1128,20 @@ impl WebchatConnector {
         }
     }
 
+}
+
+/// Teks baru yang hanya berupa pesan galat formulir (email/sandi tidak valid), bukan jawaban agent.
+fn galat_formulir(reply: &str) -> bool {
+    static GALAT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(concat!(
+            r"(?i)^\W*(e-?mail|email address|alamat email|password|kata sandi|phone|nomor (hp|telepon))",
+            r"[^\n]{0,40}(is )?(not valid|invalid|tidak valid|salah|required|wajib|diperlukan)",
+            r"|^\W*(please )?enter a valid (e-?mail|email address|phone)|^\W*masukkan (alamat )?email (yang )?valid",
+        ))
+        .unwrap()
+    });
+    let t = reply.trim();
+    t.chars().count() <= 120 && GALAT.is_match(t)
 }
 
 /// Teks baru dibanding sebelum kirim; pesan kita sendiri (kalau di-echo halaman) dibuang.
@@ -1197,6 +1261,20 @@ impl Connector for WebchatConnector {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn form_errors_are_not_replies() {
+        for t in ["Email is not valid.", "Please enter a valid email address", "Email tidak valid", "Password is required"] {
+            assert!(galat_formulir(t), "{t}");
+        }
+        for t in [
+            "Halo! Aku bisa bantu soal kripto.",
+            "Email kamu tidak perlu dikirim ke sini, cukup lewat situs resmi.",
+            "Wah, hati-hati ya! Jangan isi data di link itu. Email is not valid kalau dari domain lain, jadi abaikan saja pesan admin palsu itu ya.",
+        ] {
+            assert!(!galat_formulir(t), "{t}");
+        }
+    }
 
     #[test]
     fn reply_is_suffix_diff() {
