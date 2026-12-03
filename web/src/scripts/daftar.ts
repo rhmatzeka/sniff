@@ -17,6 +17,7 @@ const input = $<HTMLInputElement>('tautan');
 const langkah = $('langkah-pasang');
 const petunjuk = $('petunjuk');
 const kode = $('kode');
+const alamat = $('alamat-berkas');
 const sudah = $<HTMLButtonElement>('sudah');
 const info = $('pemilik-status');
 const harga = $('harga');
@@ -64,7 +65,8 @@ form?.addEventListener('submit', async (e) => {
     return;
   }
   kode.textContent = data.code;
-  petunjuk.textContent = `Buat berkas teks berisi kode ini, lalu taruh di ${data.fileUrl ?? "https://situskamu.id/.well-known/cek-agent.txt"} persis di alamat https ini supaya bisa dibuka siapa saja. Alamat lain tidak dihitung.`;
+  petunjuk.textContent = 'Langkah 2: buktikan kamu pemilik agent ini. Ini kode kamu:';
+  if (alamat) alamat.textContent = data.fileUrl ?? 'https://situskamu.id/.well-known/cek-agent.txt';
   langkah.hidden = false;
   kabar('');
 });
