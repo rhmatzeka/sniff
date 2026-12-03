@@ -30,14 +30,23 @@ import Base from '../layouts/Base.astro';
   </div>
   <section class="panel pemilik-alur" aria-labelledby="h-mulai">
     <h2 id="h-mulai">Mulai</h2>
+    <ol class="alur-pemilik">
+      <li><strong>Tempel link agent kamu.</strong> Website atau endpoint agent yang kamu kelola.</li>
+      <li><strong>Pasang kode di situsmu.</strong> Ini bukti kamu pemiliknya, supaya orang lain tidak bisa membeli audit atas nama agent kamu.</li>
+      <li><strong>Bayar Rp5.000 lewat QRIS.</strong></li>
+      <li><strong>Audit jalan otomatis.</strong> Rapornya muncul di halaman rapor agent kamu.</li>
+    </ol>
     <form id="form-klaim" class="cek-form">
-      <label class="sembunyi" for="tautan">Link website atau endpoint agent kamu</label>
+      <label class="label-tautan" for="tautan">Link website atau endpoint agent kamu</label>
       <input id="tautan" name="link" type="text" inputmode="url" autocomplete="off" placeholder="https://situskamu.id" required />
-      <button class="tombol" type="submit">Minta kode</button>
+      <button class="tombol" type="submit">Dapatkan kode</button>
     </form>
     <div id="langkah-pasang" hidden>
       <p id="petunjuk"></p>
       <p><code id="kode" class="kode"></code></p>
+      <p class="petunjuk-alamat">Simpan sebagai file teks dan unggah ke alamat ini:</p>
+      <p><code id="alamat-berkas" class="kode"></code></p>
+      <p class="petunjuk-kecil">Contoh: di hosting, buat folder <code>.well-known</code>, lalu isi file <code>cek-agent.txt</code> dengan kode di atas. Coba buka alamatnya di browser; kalau kodenya tampil, berarti sudah benar.</p>
       <label class="label-email" for="email">Email untuk bukti pembayaran</label>
       <input id="email" class="isian-email" type="email" autocomplete="email" inputmode="email" placeholder="kamu@contoh.id" required />
       <button id="sudah" class="tombol" type="button">Saya sudah pasang, lanjut bayar</button>

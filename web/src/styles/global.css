@@ -140,6 +140,11 @@ summary.tombol-pelan::-webkit-details-marker{display:none}
 .daftar-grid{display:grid;gap:1.6rem;margin-top:1.2rem}
 .pemilik-alur{margin-top:2rem}
 .pemilik-alur .cek-form{margin:.6rem 0}
+.alur-pemilik{margin:.4rem 0 1.2rem;padding-left:1.4rem;line-height:1.55}
+.alur-pemilik li{margin:.25rem 0}
+.label-tautan{flex:0 0 100%;font-size:.85rem;margin:0 0 -.4rem}
+.petunjuk-alamat{margin:.8rem 0 .2rem}
+.petunjuk-kecil{font-size:.85rem;opacity:.8;margin:.2rem 0 .4rem}
 .kode{display:block;overflow-wrap:anywhere;padding:.6rem .8rem;border:2px solid var(--tinta);background:var(--kertas);font-size:1rem;user-select:all}
 .pemilik{margin:.6rem 0}
 .lencana{display:inline-flex;align-items:center;gap:.7rem;border:3px solid var(--hijau);color:var(--hijau);background:var(--putih);padding:.4rem .9rem;font-family:var(--judul);font-size:1.2rem;transform:rotate(-2deg)}
