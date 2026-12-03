@@ -137,3 +137,36 @@ async fn erc8004_agent_resolves_to_a2a_and_is_audited() {
     assert!(p.catatan.iter().any(|c| c.contains("agent #7")), "{:?}", p.catatan);
     assert!(p.catatan.iter().any(|c| c.contains("0x1234567890abcdef1234567890abcdef12345678")), "{:?}", p.catatan);
 }
+
+/// Alat bongkar: baca daftar tool server MCP dari berkas (satu URL per baris, tab lalu nama
+/// opsional) dan cetak satu baris JSON per server. Hanya initialize + tools/list; tidak ada tool
+/// yang dijalankan dan tidak ada rapor yang disimpan.
+/// `CEK_MCP_FILE=urls.txt cargo test --test agents pindai_mcp -- --ignored --nocapture`
+#[tokio::test]
+#[ignore]
+async fn pindai_mcp() {
+    use cek_agent::agents::mcp;
+    use futures::StreamExt;
+    let Some(path) = std::env::var("CEK_MCP_FILE").ok() else { return };
+    let isi = std::fs::read_to_string(path).unwrap();
+    let baris: Vec<String> = isi.lines().filter(|l| l.starts_with("https://")).map(str::to_string).collect();
+    futures::stream::iter(baris)
+        .for_each_concurrent(24, |l| async move {
+            let url = l.split('\t').next().unwrap_or("").to_string();
+            let hasil = tokio::time::timeout(Duration::from_secs(40), async {
+                match mcp::Mcp::hubungkan_dengan(&url, Duration::from_secs(15)).await {
+                    Ok((m, init)) => {
+                        let o = mcp::audit(m, &init, "MCP").await;
+                        json!({"url": url, "verdict": o.verdict, "findings": o.findings,
+                               "nama": o.profil.as_ref().map(|p| p.nama.clone()),
+                               "tools": o.profil.as_ref().map(|p| p.daftar.len())})
+                    }
+                    Err(e) => json!({"url": url, "gagal": format!("{e:?}")}),
+                }
+            })
+            .await
+            .unwrap_or_else(|_| json!({"url": url, "gagal": "timeout"}));
+            println!("HASIL {hasil}");
+        })
+        .await;
+}
