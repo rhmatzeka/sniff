@@ -509,6 +509,7 @@ async fn serve() -> anyhow::Result<()> {
     };
     let relay = Arc::new(cek_agent::relay::RelayHub::new(
         deps.store.clone(),
+        deps.chain.clone(),
         deps.audit.judge.clone(),
         deps.audit.links.clone(),
         cek_agent::relay::TUNGGU_BALASAN,

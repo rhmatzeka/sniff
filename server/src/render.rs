@@ -322,7 +322,6 @@ pub fn render_report_with_badge(
         anchor_url: r
             .anchor_tx
             .as_ref()
-            .filter(|_| !uji_akun)
             .zip(explorer)
             .map(|(t, e)| format!("{e}/tx/{t}")),
         share_title: title,
@@ -647,7 +646,8 @@ mod tests {
         assert!(out.head.contains(r#"<meta name="robots" content="noindex">"#));
         assert!(out.body.contains("Diuji lewat akun pengguna"), "{}", out.body);
         assert!(!out.body.contains("Terverifikasi Sniff"));
-        assert!(!out.body.contains("tercatat permanen"));
+        // Tetap dicatat on-chain: hash mencakup tanda "diuji lewat akun pengguna".
+        assert!(out.body.contains("tercatat permanen"));
     }
 
     #[test]
