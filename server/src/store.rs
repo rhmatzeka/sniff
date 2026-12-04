@@ -501,6 +501,19 @@ impl Store {
         Ok(())
     }
 
+    /// Untuk rapor yang dicatat menyusul: simpan tx sekaligus chain-nya (link explorer).
+    pub async fn set_anchor(&self, report_id: &str, tx: &str, chain_id: u64) -> Result<()> {
+        sqlx::query(
+            "UPDATE reports SET data = json_set(data, '$.anchor_tx', ?, '$.chain_id', ?) WHERE id = ?",
+        )
+        .bind(tx)
+        .bind(chain_id as i64)
+        .bind(report_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
     pub async fn hide_report(&self, id: &str) -> Result<()> {
         sqlx::query("UPDATE reports SET hidden = 1 WHERE id = ?")
             .bind(id)
@@ -938,6 +951,17 @@ mod tests {
         assert_eq!(ids, vec!["resmi"]);
         // Tetap bisa dibuka lewat link-nya sendiri.
         assert!(s.get_report("akun").await.unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn set_anchor_records_tx_and_chain_for_late_anchoring() {
+        let s = store().await;
+        let a = target("a");
+        s.save_report(&report("r1", &a, t0())).await.unwrap();
+        s.set_anchor("r1", "0xabc", 10143).await.unwrap();
+        let r = s.get_report("r1").await.unwrap().unwrap();
+        assert_eq!(r.anchor_tx.as_deref(), Some("0xabc"));
+        assert_eq!(r.chain_id, Some(10143));
     }
 
     #[tokio::test]
