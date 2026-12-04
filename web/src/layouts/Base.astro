@@ -32,6 +32,7 @@ const icon =
 <html lang="id">
   <head>
     <meta charset="utf-8" />
+    <script is:inline>(function(){try{var b=localStorage.getItem('sniff-bahasa'),p=location.pathname.replace(/\/$/,'')||'/',en=p==='/en'||p.indexOf('/en/')===0;if(/^\/(admin|api)/.test(p))return;if(b==='en'&&!en)location.replace((p==='/'?'/en':'/en'+p)+location.search+location.hash);else if(b==='id'&&en)location.replace((p.slice(3)||'/')+location.search+location.hash)}catch(e){}})();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#EFEDE8" />
     <meta name="robots" content="noai, noimageai" />
@@ -80,7 +81,14 @@ const icon =
     <a class="lompat" href="#isi">Lompat ke isi</a>
     <header class="kop">
       <a class="logo" href="/" aria-label="Sniff, beranda"><Hidung size={34} /><span class="logo-teks">Sniff</span><span class="logo-balik" aria-hidden="true"></span></a>
-      <nav class="menu" aria-label="Menu utama"><a href="/">CEK AGENT</a><a href="/daftar">AUDIT MENDALAM</a></nav>
+      <div class="kop-kanan">
+        <nav class="menu" aria-label="Menu utama"><a href="/">CEK AGENT</a><a href="/daftar">AUDIT MENDALAM</a></nav>
+        <div class="bahasa" role="group" aria-label="Pilih bahasa">
+          <a data-bhs="id" lang="id" hreflang="id" href={path} title="Bahasa Indonesia">ID</a>
+          <a data-bhs="en" lang="en" hreflang="en" href={path === '/' ? '/en' : '/en' + path} title="English">EN</a>
+        </div>
+      </div>
+      <script is:inline>(function(){var p=location.pathname.replace(/\/$/,'')||'/',en=p==='/en'||p.indexOf('/en/')===0,asal=en?(p.slice(3)||'/'):p,ke={id:asal,en:asal==='/'?'/en':'/en'+asal};document.querySelectorAll('.bahasa a').forEach(function(a){var b=a.getAttribute('data-bhs');a.href=ke[b]+location.search+location.hash;if((b==='en')===en)a.setAttribute('aria-current','true');a.addEventListener('click',function(){try{localStorage.setItem('sniff-bahasa',b)}catch(e){}})})})();</script>
     </header>
     <main id="isi" class={gelap ? '' : 'bungkus'}>
       {bare ? <Fragment set:html={'<!--cek:report-->'} /> : <slot />}

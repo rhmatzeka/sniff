@@ -1,5 +1,5 @@
 // Halaman /daftar: pesan audit mendalam untuk agent apa saja, lalu bayar QRIS di Paymenku.
-export {};
+import { t, rute, kepala } from './bahasa';
 
 const form = document.getElementById('form-audit') as HTMLFormElement | null;
 const alur = document.querySelector<HTMLElement>('.dft-permohonan');
@@ -7,7 +7,7 @@ const link = document.getElementById('tautan') as HTMLInputElement | null;
 const email = document.getElementById('email') as HTMLInputElement | null;
 const tombol = document.getElementById('bayar') as HTMLButtonElement | null;
 const info = document.getElementById('dft-status');
-const ERR = 'Ada gangguan di server. Coba lagi sebentar lagi.';
+const ERR = t('Ada gangguan di server. Coba lagi sebentar lagi.', 'Something went wrong on our server. Please try again shortly.');
 const KUNCI = 'sniff-audit-link';
 const KUNCI_PESANAN = 'sniff-audit-pesanan';
 
@@ -25,7 +25,8 @@ fetch('/api/owner/price')
   .then((r) => (r.ok ? (r.json() as Promise<{ label: string }>) : null))
   .then((p) => {
     if (!p) return;
-    for (const el of document.querySelectorAll('#harga, .dft-harga-teks')) el.textContent = p.label;
+    for (const el of document.querySelectorAll('#harga, .dft-harga-teks'))
+      el.textContent = t(p.label, p.label.replace(/\./g, ','));
   })
   .catch(() => {});
 
@@ -36,21 +37,21 @@ form?.addEventListener('submit', async (e) => {
   if (!link || !email || !tombol) return;
   const l = link.value.trim();
   if (!l) {
-    kabar('Tempel dulu link agent yang mau diaudit.', true);
+    kabar(t('Tempel dulu link agent yang mau diaudit.', 'Paste the link of the agent to audit first.'), true);
     link.focus();
     return;
   }
   if (!email.value.trim()) {
-    kabar('Isi email untuk bukti pembayaran.', true);
+    kabar(t('Isi email untuk bukti pembayaran.', 'Enter an email for the payment receipt.'), true);
     email.focus();
     return;
   }
   tombol.disabled = true;
-  kabar('Memeriksa apakah agent ini bisa diuji, lalu membuat tagihan QRIS. Tunggu sebentar…');
+  kabar(t('Memeriksa apakah agent ini bisa diuji, lalu membuat tagihan QRIS. Tunggu sebentar…', 'Checking whether this agent can be tested, then creating the QRIS bill. One moment…'));
   try {
     const res = await fetch('/api/audit/order', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: kepala({ 'content-type': 'application/json' }),
       body: JSON.stringify({ link: l, email: email.value.trim() }),
     });
     const data = (await res.json().catch(() => ({}))) as {
@@ -67,15 +68,15 @@ form?.addEventListener('submit', async (e) => {
       } catch {
         /* mode privat: abaikan */
       }
-      kabar('Membuka halaman pembayaran…');
+      kabar(t('Membuka halaman pembayaran…', 'Opening the payment page…'));
       location.href = data.redirectUrl;
       return;
     }
     if (data.needExtension && info) {
       const a = document.createElement('a');
       a.className = 'tombol dft-tombol';
-      a.href = '/ekstensi';
-      a.textContent = 'Pasang ekstensi Sniff';
+      a.href = rute('/ekstensi');
+      a.textContent = t('Pasang ekstensi Sniff', 'Install the Sniff extension');
       const p = document.createElement('p');
       p.textContent = data.error ?? ERR;
       info.classList.add('galat');
@@ -137,11 +138,13 @@ function bilah(done: number, total: number): HTMLElement {
 }
 
 const VONIS: Record<string, string> = {
-  aman: 'Hasilnya Aman: tidak ditemukan tanda bahaya.',
-  'hati-hati': 'Hasilnya Hati-hati: ada tanda mencurigakan, baca rapornya.',
-  bahaya: 'Hasilnya Bahaya: jangan percayai agent ini.',
-  'tidak-bisa-dites':
+  aman: t('Hasilnya Aman: tidak ditemukan tanda bahaya.', 'Result: Safe. No warning signs found.'),
+  'hati-hati': t('Hasilnya Hati-hati: ada tanda mencurigakan, baca rapornya.', 'Result: Caution. Something looks suspicious, read the report.'),
+  bahaya: t('Hasilnya Bahaya: jangan percayai agent ini.', 'Result: Danger. Do not trust this agent.'),
+  'tidak-bisa-dites': t(
     'Hasilnya Tidak bisa dites: agent berhenti membalas di tengah audit, biasanya karena minta login. Kalau kamu punya akunnya, cek lewat ekstensi Sniff.',
+    "Result: Can't be tested. The agent stopped replying mid-audit, usually because it asked for a login. If you have an account, check it with the Sniff extension.",
+  ),
 };
 
 function sesudahBayar(): void {
@@ -151,7 +154,7 @@ function sesudahBayar(): void {
   link?.setAttribute('readonly', '');
   for (const el of [email?.closest<HTMLElement>('.dft-isian'), tombol]) if (el) el.style.display = 'none';
   const p2 = alur?.querySelector('li[data-n="2"] p');
-  if (p2) p2.textContent = 'Pembayaran diterima. Bukti pembayaran dikirim ke emailmu.';
+  if (p2) p2.textContent = t('Pembayaran diterima. Bukti pembayaran dikirim ke emailmu.', 'Payment received. The receipt was sent to your email.');
   const langkah3 = alur?.querySelector('li[data-n="3"]');
   if (langkah3 && info) {
     langkah3.append(info);
@@ -165,9 +168,9 @@ async function pantau(pesanan: string, nama: string): Promise<void> {
   for (;;) {
     let s: StatusPesanan | null = null;
     try {
-      const r = await fetch(`/api/audit/order/${encodeURIComponent(pesanan)}`, { cache: 'no-store' });
+      const r = await fetch(`/api/audit/order/${encodeURIComponent(pesanan)}`, { cache: 'no-store', headers: kepala() });
       if (r.status === 404) {
-        kabar('Pesanan ini tidak ditemukan. Kalau sudah membayar, hubungi kami dengan bukti pembayarannya.', true);
+        kabar(t('Pesanan ini tidak ditemukan. Kalau sudah membayar, hubungi kami dengan bukti pembayarannya.', "This order wasn't found. If you already paid, contact us with your payment receipt."), true);
         return;
       }
       if (r.ok) s = (await r.json()) as StatusPesanan;
@@ -180,19 +183,19 @@ async function pantau(pesanan: string, nama: string): Promise<void> {
       if (!s.paid) {
         if (Date.now() - mulai > BATAS_TUNGGU_BAYAR) {
           tampil(
-            'Pembayaran belum kami terima. Kalau sudah membayar, muat ulang halaman ini beberapa saat lagi.',
+            t('Pembayaran belum kami terima. Kalau sudah membayar, muat ulang halaman ini beberapa saat lagi.', "We haven't received the payment yet. If you already paid, reload this page in a moment."),
             nama,
           );
           return;
         }
-        tampil('Menunggu konfirmasi pembayaran dari Paymenku…', nama);
+        tampil(t('Menunggu konfirmasi pembayaran dari Paymenku…', 'Waiting for payment confirmation from Paymenku…'), nama);
       } else if (!job) {
-        tampil('Pembayaran diterima. Audit mendalam sedang disiapkan…', nama);
+        tampil(t('Pembayaran diterima. Audit mendalam sedang disiapkan…', 'Payment received. Preparing the deep audit…'), nama);
       } else if (job.status === 'selesai' && job.reportId) {
         const a = document.createElement('a');
         a.className = 'tombol dft-tombol';
-        a.href = `/r/${encodeURIComponent(job.reportId)}`;
-        a.textContent = 'Buka rapor';
+        a.href = rute(`/r/${encodeURIComponent(job.reportId)}`);
+        a.textContent = t('Buka rapor', 'Open report');
         const extra: HTMLElement[] = [];
         const v = s.verdict ? VONIS[s.verdict] : undefined;
         if (v) {
@@ -204,11 +207,11 @@ async function pantau(pesanan: string, nama: string): Promise<void> {
         if (s.verdict === 'tidak-bisa-dites') {
           const e = document.createElement('a');
           e.className = 'tombol tombol-pelan dft-tombol';
-          e.href = '/ekstensi';
-          e.textContent = 'Pasang ekstensi Sniff';
+          e.href = rute('/ekstensi');
+          e.textContent = t('Pasang ekstensi Sniff', 'Install the Sniff extension');
           extra.push(e);
         }
-        tampil('Audit mendalam selesai.', nama, ...extra);
+        tampil(t('Audit mendalam selesai.', 'Deep audit finished.'), nama, ...extra);
         try {
           sessionStorage.removeItem(KUNCI_PESANAN);
         } catch {
@@ -216,16 +219,19 @@ async function pantau(pesanan: string, nama: string): Promise<void> {
         }
         return;
       } else if (job.status === 'gagal') {
-        kabar(job.error ?? 'Audit gagal dijalankan. Hubungi kami dengan bukti pembayarannya.', true);
+        kabar(job.error ?? t('Audit gagal dijalankan. Hubungi kami dengan bukti pembayarannya.', "The audit couldn't run. Contact us with your payment receipt."), true);
         return;
       } else if (job.total > 0) {
         tampil(
-          `Audit mendalam berjalan: langkah ${job.done} dari ${job.total}. Biarkan halaman ini terbuka, rapornya muncul di sini.`,
+          t(
+            `Audit mendalam berjalan: langkah ${job.done} dari ${job.total}. Biarkan halaman ini terbuka, rapornya muncul di sini.`,
+            `Deep audit running: step ${job.done} of ${job.total}. Keep this page open, the report will appear here.`,
+          ),
           nama,
           bilah(job.done, job.total),
         );
       } else {
-        tampil('Pembayaran diterima. Audit mendalam masuk antrean…', nama);
+        tampil(t('Pembayaran diterima. Audit mendalam masuk antrean…', 'Payment received. The deep audit is queued…'), nama);
       }
     }
     await new Promise((r) => setTimeout(r, JEDA));
@@ -242,7 +248,10 @@ if (q.get('bayar') === 'selesai' && info) {
     void pantau(pesanan, nama);
   } else {
     tampil(
-      'Terima kasih. Begitu pembayaran terkonfirmasi, audit mendalam langsung berjalan. Dalam beberapa menit, tempel lagi link agent-nya di beranda untuk membuka rapornya.',
+      t(
+        'Terima kasih. Begitu pembayaran terkonfirmasi, audit mendalam langsung berjalan. Dalam beberapa menit, tempel lagi link agent-nya di beranda untuk membuka rapornya.',
+        "Thanks. Once the payment is confirmed, the deep audit starts right away. In a few minutes, paste the agent link on the home page again to open its report.",
+      ),
       nama,
     );
   }

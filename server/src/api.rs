@@ -50,6 +50,8 @@ struct WebState {
     base_url: String,
     /// None kalau cangkang hilang atau tanpa kedua penanda.
     shell: Option<std::sync::Arc<String>>,
+    /// Cangkang versi Inggris (`en/r/index.html`), untuk `/en/r/{id}`.
+    shell_en: Option<std::sync::Arc<String>>,
 }
 
 fn html_response(status: StatusCode, body: String) -> Response {
@@ -65,7 +67,16 @@ fn html_response(status: StatusCode, body: String) -> Response {
 }
 
 async fn report_page(State(ws): State<WebState>, Path(id): Path<String>) -> Response {
-    let Some(shell) = &ws.shell else {
+    tampil_rapor(&ws, &id, false).await
+}
+
+async fn report_page_en(State(ws): State<WebState>, Path(id): Path<String>) -> Response {
+    tampil_rapor(&ws, &id, true).await
+}
+
+async fn tampil_rapor(ws: &WebState, id: &str, en: bool) -> Response {
+    let shell = if en { &ws.shell_en } else { &ws.shell };
+    let Some(shell) = shell else {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
             [
@@ -77,7 +88,7 @@ async fn report_page(State(ws): State<WebState>, Path(id): Path<String>) -> Resp
         )
             .into_response();
     };
-    let found = match ws.store.get_report_any(&id).await {
+    let found = match ws.store.get_report_any(id).await {
         Ok(f) => f,
         Err(e) => return internal(e),
     };
@@ -89,6 +100,15 @@ async fn report_page(State(ws): State<WebState>, Path(id): Path<String>) -> Resp
             render_report_with_badge(Some(r), *hidden, &ws.base_url, badge)
         }
         None => render_report_with_badge(None, false, &ws.base_url, false),
+    };
+    let rendered = if en {
+        crate::render::RenderedReport {
+            head: crate::bahasa::html(&rendered.head),
+            body: crate::bahasa::html(&rendered.body),
+            status: rendered.status,
+        }
+    } else {
+        rendered
     };
     html_response(rendered.status, fill_shell(shell, &rendered))
 }
@@ -136,13 +156,19 @@ pub fn app(state: AppState, web_dist: Option<std::path::PathBuf>) -> Router {
                 dir.display()
             );
         }
+        let shell_en = std::fs::read_to_string(dir.join("en").join("r").join("index.html"))
+            .ok()
+            .filter(|s| s.contains("<!--cek:head-->") && s.contains("<!--cek:report-->"));
         let ws = WebState {
             store: state.store.clone(),
             base_url: state.public_base_url.clone(),
             shell: shell.map(std::sync::Arc::new),
+            shell_en: shell_en.map(std::sync::Arc::new),
         };
-        let mut pages = Router::new().route("/r/{id}", get(report_page));
-        for name in ["daftar", "admin", "ekstensi"] {
+        let mut pages = Router::new()
+            .route("/r/{id}", get(report_page))
+            .route("/en/r/{id}", get(report_page_en));
+        for name in ["daftar", "admin", "ekstensi", "en", "en/daftar", "en/ekstensi"] {
             let file = dir.join(name).join("index.html");
             pages = pages.route(
                 &format!("/{name}"),
@@ -167,6 +193,88 @@ pub fn app(state: AppState, web_dist: Option<std::path::PathBuf>) -> Router {
         .layer(axum::middleware::from_fn(crate::penjaga::penjaga))
 }
 
+/// `x-bahasa: en` (atau `?bahasa=en` untuk SSE): terjemahkan pesan galat JSON ke bahasa Inggris.
+async fn bahasa_api(req: axum::extract::Request, next: axum::middleware::Next) -> Response {
+    let en = req.headers().get("x-bahasa").is_some_and(|v| v.as_bytes() == b"en")
+        || req.uri().query().is_some_and(|q| q.split('&').any(|p| p == "bahasa=en"));
+    let resp = next.run(req).await;
+    if !en {
+        return resp;
+    }
+    let is_json = resp
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("application/json"));
+    let is_sse = resp
+        .headers()
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("text/event-stream"));
+    if is_sse {
+        use futures::StreamExt;
+        let (parts, body) = resp.into_parts();
+        let stream = body.into_data_stream().map(|chunk| {
+            chunk.map(|b| match std::str::from_utf8(&b) {
+                Ok(s) if s.contains("\"error\"") => Bytes::from(terjemah_sse(s)),
+                _ => b,
+            })
+        });
+        return Response::from_parts(parts, axum::body::Body::from_stream(stream));
+    }
+    if !is_json {
+        return resp;
+    }
+    let (mut parts, body) = resp.into_parts();
+    let Ok(bytes) = axum::body::to_bytes(body, 1 << 20).await else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+    let out = match serde_json::from_slice::<Value>(&bytes) {
+        Ok(mut v) => {
+            terjemah_galat(&mut v);
+            Bytes::from(v.to_string())
+        }
+        Err(_) => bytes,
+    };
+    parts.headers.remove(header::CONTENT_LENGTH);
+    Response::from_parts(parts, axum::body::Body::from(out))
+}
+
+fn terjemah_galat(v: &mut Value) {
+    match v {
+        Value::Object(m) => {
+            for (k, x) in m.iter_mut() {
+                if k == "error"
+                    && let Value::String(s) = x
+                {
+                    *s = crate::bahasa::teks(s);
+                } else {
+                    terjemah_galat(x);
+                }
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(terjemah_galat),
+        _ => {}
+    }
+}
+
+/// Baris `data: {...}` SSE: terjemahkan pesan galatnya.
+fn terjemah_sse(s: &str) -> String {
+    s.split('\n')
+        .map(|l| match l.strip_prefix("data:") {
+            Some(d) => match serde_json::from_str::<Value>(d.trim()) {
+                Ok(mut v) => {
+                    terjemah_galat(&mut v);
+                    format!("data: {v}")
+                }
+                Err(_) => l.to_string(),
+            },
+            None => l.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 pub fn api_router(state: AppState) -> Router {
     Router::new()
         .route("/api/check", post(check))
@@ -186,6 +294,7 @@ pub fn api_router(state: AppState) -> Router {
         .route("/api/admin/reports/{id}/hide", post(admin_hide))
         .route("/sitemap.xml", get(sitemap))
         .route("/robots.txt", get(robots))
+        .layer(axum::middleware::from_fn(bahasa_api))
         .layer(CompressionLayer::new().gzip(true).br(true))
         .with_state(state)
 }
@@ -1308,6 +1417,7 @@ mod tests {
             std::fs::write(f, c).unwrap();
         };
         w("r/index.html", SHELL);
+        w("en/r/index.html", &SHELL.replace("<html>", "<html lang=\"en\">"));
         w("index.html", "<html>beranda</html>");
         w("daftar/index.html", "<html>daftar</html>");
         w("_astro/app.abc123.js", "console.log(1)");
@@ -1425,6 +1535,38 @@ mod tests {
         assert!(body.contains("<title>Cek @cuancepatbot: Bahaya — Sniff</title>"));
         assert!(body.contains(&format!("https://x.test/r/{}", r.id)));
         assert!(!body.contains("<script>x"));
+    }
+
+    #[tokio::test]
+    async fn english_report_page_is_translated() {
+        let st = state().await;
+        let dir = web_dir();
+        let r = bahaya_report(&st).await;
+        let (s, _, body) = call_web(&st, &dir, &format!("/en/r/{}", r.id)).await;
+        assert_eq!(s, StatusCode::OK);
+        assert!(body.contains("<title>Check @cuancepatbot: Danger — Sniff</title>"), "{body}");
+        assert!(body.contains(&format!("https://x.test/en/r/{}", r.id)), "{body}");
+        assert!(body.contains("Test results") || body.contains("Findings"), "{body}");
+        let (s, _, _) = call_web(&st, &dir, "/en/r/tidak-ada").await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn api_errors_follow_requested_language() {
+        let st = state().await;
+        let kirim = |h: &'static [(&'static str, &'static str)]| {
+            let st = st.clone();
+            async move {
+                let (c, b) = call(&st, "POST", "/api/check", Some(r#"{"link":"halo dunia"}"#), h).await;
+                (c, json(&b)["error"].as_str().unwrap().to_string())
+            }
+        };
+        let (c, id) = kirim(&[]).await;
+        assert_eq!(c, StatusCode::BAD_REQUEST);
+        assert!(id.starts_with("Link belum dikenali"), "{id}");
+        let (c, en) = kirim(&[("x-bahasa", "en")]).await;
+        assert_eq!(c, StatusCode::BAD_REQUEST);
+        assert!(en.starts_with("Link not recognized"), "{en}");
     }
 
     #[tokio::test]
