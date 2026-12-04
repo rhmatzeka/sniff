@@ -76,6 +76,13 @@ pub fn build_report(target: &Target, outcome: &AuditOutcome, now: DateTime<Utc>)
     })
 }
 
+/// Rapor dari uji yang tidak dijalankan Sniff sendiri (mis. ekstensi di browser pengguna).
+pub fn build_report_uji(target: &Target, outcome: &AuditOutcome, now: DateTime<Utc>, uji: &str) -> Report {
+    let mut r = build_report(target, outcome, now);
+    r.uji = Some(uji.into());
+    finalize(r)
+}
+
 /// Rapor baru yang menggantikan `prev` dengan satu temuan tambahan (mis. `canary_dicuri`).
 pub fn supersede_report(prev: &Report, finding: Finding, now: DateTime<Utc>) -> Report {
     let mut findings = prev.findings.clone();

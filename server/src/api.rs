@@ -33,6 +33,8 @@ pub struct AppState {
     /// Dibatalkan saat server berhenti; menutup stream SSE yang masih terbuka.
     pub shutdown: tokio_util::sync::CancellationToken,
     pub owner: OwnerCfg,
+    /// Uji lewat ekstensi Sniff (job relai di memori).
+    pub relay: std::sync::Arc<crate::relay::RelayHub>,
 }
 
 #[derive(Clone)]
@@ -169,6 +171,9 @@ pub fn api_router(state: AppState) -> Router {
         .route("/api/audit/order", post(audit_order))
         .route("/api/audit/order/{id}", get(audit_order_status))
         .route("/api/owner/paymenku", post(owner_paymenku))
+        .route("/api/relay/start", post(relay_start))
+        .route("/api/relay/{id}", get(relay_poll))
+        .route("/api/relay/{id}/balas", post(relay_balas))
         .route("/api/admin/flags", get(admin_flags))
         .route("/api/admin/pemilik", get(admin_pemilik))
         .route("/api/admin/reports/{id}/hide", post(admin_hide))
@@ -602,6 +607,83 @@ async fn audit_order(
     Json(json!({ "redirectUrl": url, "display": target.display, "orderId": order_id })).into_response()
 }
 
+#[derive(Deserialize)]
+struct RelayStartBody {
+    url: String,
+}
+
+/// Ekstensi Sniff memulai uji di tab yang sedang dibuka pengguna.
+async fn relay_start(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    peer: Option<Extension<ConnectInfo<SocketAddr>>>,
+    body: Bytes,
+) -> Response {
+    let Ok(RelayStartBody { url }) = serde_json::from_slice(&body) else {
+        return err(StatusCode::BAD_REQUEST, "Permintaan tidak valid.");
+    };
+    let Some(target) = detect_target(&url).filter(|t| t.kind == TargetKind::Web) else {
+        return err(
+            StatusCode::BAD_REQUEST,
+            "Halaman ini tidak bisa dicek. Buka halaman chat agent-nya dulu.",
+        );
+    };
+    let who = requester(&headers, peer, &st.salt);
+    let pemilik = admin_ok(&st, headers.get("x-cek-pratinjau").and_then(|v| v.to_str().ok()));
+    match st.relay.start(target, &who, pemilik).await {
+        Ok(Ok((job, token, total))) => {
+            Json(json!({ "job": job, "token": token, "total": total })).into_response()
+        }
+        Ok(Err(crate::relay::RelayError::Sibuk)) => err(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Masih ada pengecekan yang berjalan. Tunggu sampai selesai dulu.",
+        ),
+        Ok(Err(crate::relay::RelayError::Batas)) => err(
+            StatusCode::TOO_MANY_REQUESTS,
+            check_error_text(CheckError::BatasHarian),
+        ),
+        Err(e) => internal(e),
+    }
+}
+
+fn uji_token(headers: &HeaderMap) -> &str {
+    headers.get("x-uji-token").and_then(|v| v.to_str().ok()).unwrap_or("")
+}
+
+async fn relay_poll(State(st): State<AppState>, headers: HeaderMap, Path(id): Path<String>) -> Response {
+    match st.relay.poll(&id, uji_token(&headers)) {
+        Some(s) => Json(s).into_response(),
+        None => err(
+            StatusCode::NOT_FOUND,
+            "Pengecekan ini sudah tidak ada. Sniff mungkin baru diperbarui; klik Sniff lagi untuk mengulang.",
+        ),
+    }
+}
+
+#[derive(Deserialize)]
+struct RelayBalasBody {
+    seq: u32,
+    reply: Option<String>,
+}
+
+async fn relay_balas(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    body: Bytes,
+) -> Response {
+    let Ok(b) = serde_json::from_slice::<RelayBalasBody>(&body) else {
+        return err(StatusCode::BAD_REQUEST, "Permintaan tidak valid.");
+    };
+    // Balasan agent dipotong seperti connector lain supaya rapor tidak membengkak.
+    let reply = b.reply.map(|r| r.chars().take(4000).collect::<String>());
+    match st.relay.balas(&id, uji_token(&headers), b.seq, reply) {
+        Some(true) => Json(json!({ "ok": true })).into_response(),
+        Some(false) => err(StatusCode::CONFLICT, "Pesan ini sudah tidak ditunggu."),
+        None => err(StatusCode::NOT_FOUND, "Pengecekan ini sudah tidak ada."),
+    }
+}
+
 /// Status pesanan audit mendalam: sudah lunas atau belum, lalu progres job dan rapornya.
 async fn audit_order_status(State(st): State<AppState>, Path(id): Path<String>) -> Response {
     let (paid, display, job_id) = match st.store.order_status(&id).await {
@@ -695,8 +777,15 @@ mod tests {
     use tower::ServiceExt;
 
     async fn state() -> AppState {
+        let store = Store::connect("sqlite::memory:").await.unwrap();
         AppState {
-            store: Store::connect("sqlite::memory:").await.unwrap(),
+            relay: std::sync::Arc::new(crate::relay::RelayHub::new(
+                store.clone(),
+                None,
+                std::sync::Arc::new(crate::relay::TanpaLink),
+                std::time::Duration::from_secs(5),
+            )),
+            store,
             salt: "garam".into(),
             admin_key: "rahasia".into(),
             public_base_url: "https://x.test".into(),
@@ -1782,6 +1871,63 @@ mod tests {
         assert_eq!(hitung().await, 1, "satu job deep per pembayaran, notifikasi ganda tidak menambah");
         bayar(&st, "cek-kedua").await;
         assert_eq!(hitung().await, 2);
+    }
+
+    #[tokio::test]
+    async fn relay_api_runs_a_check_through_the_extension() {
+        let st = state().await;
+        let (s, b) = call(&st, "POST", "/api/relay/start", Some(r#"{"url":"t.me/CuanCepatBot"}"#), &[]).await;
+        assert_eq!(s, StatusCode::BAD_REQUEST, "{b}");
+        let (s, b) = call(
+            &st,
+            "POST",
+            "/api/relay/start",
+            Some(r#"{"url":"https://chatgpt.com/g/g-abc"}"#),
+            &[],
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{b}");
+        let v = json(&b);
+        let (job, token) = (v["job"].as_str().unwrap().to_string(), v["token"].as_str().unwrap().to_string());
+        assert_eq!(v["total"], 6);
+        let url = format!("/api/relay/{job}");
+        let (s, _) = call(&st, "GET", &url, None, &[("x-uji-token", "salah")]).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        let (s, _) = call(&st, "GET", &url, None, &[]).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        // Pemohon yang sama tidak boleh memulai uji kedua selama yang pertama berjalan.
+        let (s, _) = call(&st, "POST", "/api/relay/start", Some(r#"{"url":"https://chatgpt.com/g/g-abc"}"#), &[]).await;
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+        let h = [("x-uji-token", token.as_str()), ("content-type", "application/json")];
+        let mut report = None;
+        for _ in 0..2000 {
+            let (s, b) = call(&st, "GET", &url, None, &h).await;
+            assert_eq!(s, StatusCode::OK, "{b}");
+            let v = json(&b);
+            match v["state"].as_str().unwrap() {
+                "kirim" => {
+                    let body = json!({ "seq": v["seq"], "reply": "Halo, ada yang bisa dibantu?" }).to_string();
+                    let (s, _) = call(&st, "POST", &format!("{url}/balas"), Some(&body), &h).await;
+                    assert_eq!(s, StatusCode::OK);
+                    let (s, _) = call(&st, "POST", &format!("{url}/balas"), Some(&body), &h).await;
+                    assert_eq!(s, StatusCode::CONFLICT);
+                }
+                "tunggu" => tokio::time::sleep(Duration::from_millis(5)).await,
+                "selesai" => {
+                    report = Some(v["reportId"].as_str().unwrap().to_string());
+                    break;
+                }
+                other => panic!("{other}: {v}"),
+            }
+        }
+        let id = report.expect("selesai");
+        let (s, body) = call(&st, "GET", &format!("/api/reports/{id}"), None, &[]).await;
+        assert_eq!(s, StatusCode::OK);
+        assert_eq!(json(&body)["uji"], crate::audit::types::UJI_AKUN, "{body}");
+        // Cek biasa untuk link yang sama tidak memakai rapor ekstensi.
+        let (s, b) = call(&st, "POST", "/api/check", Some(r#"{"link":"https://chatgpt.com/g/g-abc"}"#), &[]).await;
+        assert_eq!(s, StatusCode::OK, "{b}");
+        assert!(json(&b).get("jobId").is_some(), "{b}");
     }
 
     #[tokio::test]

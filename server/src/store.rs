@@ -265,6 +265,42 @@ impl Store {
         self.insert_job(target, requester, now, false).await
     }
 
+    /// Job dari ekstensi Sniff: langsung `jalan` (tidak diambil worker), dan tidak dianggap job
+    /// aktif link itu. Tetap dihitung di batas harian pemohon. Kalau server mati, job ini ikut
+    /// ditandai gagal oleh `fail_stale_running_jobs`.
+    pub async fn create_relay_job(
+        &self,
+        target: &Target,
+        requester: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Job> {
+        let now = parse_ts(&ts(now))?;
+        let id = uuid::Uuid::new_v4().to_string();
+        sqlx::query(
+            "INSERT INTO jobs (id, target_id, target, status, requester, created_at, deep, relai) \
+             VALUES (?, ?, ?, 'jalan', ?, ?, 0, 1)",
+        )
+        .bind(&id)
+        .bind(&target.id)
+        .bind(serde_json::to_string(target)?)
+        .bind(requester)
+        .bind(ts(now))
+        .execute(&self.pool)
+        .await?;
+        Ok(Job {
+            id,
+            target: target.clone(),
+            status: JobStatus::Jalan,
+            done: 0,
+            total: 0,
+            requester: requester.into(),
+            report_id: None,
+            error: None,
+            created_at: now,
+            deep: false,
+        })
+    }
+
     /// Job audit mendalam (pemilik sudah membayar).
     pub async fn create_deep_job(
         &self,
@@ -372,7 +408,7 @@ impl Store {
     pub async fn active_job_for_target(&self, target_id: &str) -> Result<Option<Job>> {
         let row: Option<JobRow> = sqlx::query_as(
             "SELECT id, target, status, done, total, requester, report_id, error, created_at, deep \
-             FROM jobs WHERE target_id = ? AND status IN ('antre', 'jalan') \
+             FROM jobs WHERE target_id = ? AND status IN ('antre', 'jalan') AND relai = 0 \
              ORDER BY created_at, rowid LIMIT 1",
         )
         .bind(target_id)
