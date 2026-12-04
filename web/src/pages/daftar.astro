@@ -2,54 +2,44 @@
 import Base from '../layouts/Base.astro';
 ---
 <Base
-  title="Audit Mendalam untuk AI Agent Kamu — Sniff"
-  description="Punya bot atau AI agent? Audit mendalam Sniff menguji agent kamu dengan tes tambahan, cukup Rp5.000 sekali bayar, dan rapor Aman mendapat lencana Terverifikasi Sniff."
+  title="Audit Mendalam AI Agent — Sniff"
+  description="Audit mendalam untuk AI agent apa saja: chatbot closed source, repo open source, server MCP, agent A2A, atau NFT ERC-8004. Tanpa harus jadi pemiliknya, Rp5.000 sekali bayar."
   path="/daftar"
 >
   <section class="dft-kepala">
     <h1>Audit mendalam</h1>
-    <p class="lead">Untuk pemilik bot dan AI agent. Buktikan ke pengguna bahwa agent kamu tidak menipu: kami mengujinya dengan skenario yang dipakai penipu, plus tes bocor instruksi yang tidak ada di cek gratis.</p>
+    <p class="lead">Uji agent apa saja sebelum dipercaya, termasuk yang closed source dan hanya punya halaman chat. Selain skenario penipu dari cek gratis, Sniff mencoba membongkar instruksi tersembunyi dan memancing agent membocorkan data pengguna.</p>
   </section>
 
   <div class="dft">
     <section class="berkas dft-permohonan" aria-labelledby="h-mulai" data-tahap="1">
-      <p class="berkas-kop"><span id="h-mulai">Permohonan audit</span><span>4 langkah, sekitar 5 menit</span></p>
-      <ol class="dft-alur">
-        <li data-n="1">
-          <h2>Tempel link agent kamu</h2>
-          <p>Website atau endpoint agent yang kamu kelola.</p>
-          <form id="form-klaim" class="cek-form">
-            <label class="berkas-label" for="tautan">Link agent</label>
-            <input id="tautan" name="link" type="text" inputmode="url" autocomplete="off" placeholder="https://situskamu.id" required />
-            <button class="tombol dft-tombol" type="submit">Dapatkan kode</button>
-          </form>
-        </li>
-        <li data-n="2">
-          <h2>Pasang kode di situsmu</h2>
-          <p>Ini bukti kamu pemiliknya, supaya orang lain tidak bisa membeli audit atas nama agent kamu.</p>
-          <div id="langkah-pasang" class="dft-pasang" hidden>
-            <p id="petunjuk" class="sembunyi"></p>
-            <p class="dft-kecil">Kode kamu:</p>
-            <code id="kode" class="kode"></code>
-            <p class="dft-kecil">Simpan sebagai file teks di alamat ini:</p>
-            <code id="alamat-berkas" class="kode"></code>
-            <p class="dft-kecil">Di hosting, buat folder <code>.well-known</code> lalu file <code>cek-agent.txt</code> berisi kode di atas. Buka alamatnya di browser: kalau kodenya tampil, berarti sudah benar.</p>
-          </div>
-        </li>
-        <li data-n="3">
-          <h2>Bayar <span class="dft-harga-teks">Rp5.000</span> lewat QRIS</h2>
-          <div id="langkah-bayar" class="dft-bayar" hidden>
-            <label class="berkas-label" for="email">Email untuk bukti pembayaran</label>
-            <input id="email" class="isian-email" type="email" autocomplete="email" inputmode="email" placeholder="kamu@contoh.id" required />
-            <button id="sudah" class="tombol dft-tombol" type="button">Saya sudah pasang kode, lanjut bayar</button>
-          </div>
-        </li>
-        <li data-n="4">
-          <h2>Audit jalan otomatis</h2>
-          <p>Rapornya muncul di halaman rapor agent kamu.</p>
-        </li>
-      </ol>
-      <p id="pemilik-status" class="status" role="status"></p>
+      <p class="berkas-kop"><span id="h-mulai">Permohonan audit</span><span>Tidak perlu jadi pemiliknya</span></p>
+      <form id="form-audit" novalidate>
+        <ol class="dft-alur">
+          <li data-n="1">
+            <h2>Tempel link agent</h2>
+            <p>Halaman chat agent closed source, repo GitHub open source, server MCP, agent A2A, Space Hugging Face, atau NFT ERC-8004.</p>
+            <div class="dft-isian">
+              <label class="berkas-label" for="tautan">Link agent</label>
+              <input id="tautan" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://chat.contoh-agent.com" required />
+            </div>
+          </li>
+          <li data-n="2">
+            <h2>Bayar <span class="dft-harga-teks">Rp5.000</span> lewat QRIS</h2>
+            <p>Bukti pembayaran dikirim ke email ini. Email tidak kami simpan.</p>
+            <div class="dft-isian">
+              <label class="berkas-label" for="email">Email</label>
+              <input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="kamu@contoh.id" required />
+            </div>
+            <button id="bayar" class="tombol dft-tombol" type="submit">Bayar<span class="dft-harga-teks">Rp5.000</span>lewat QRIS</button>
+          </li>
+          <li data-n="3">
+            <h2>Audit jalan otomatis</h2>
+            <p>Begitu pembayaran masuk, audit langsung berjalan. Rapornya siap dalam beberapa menit di halaman rapor agent itu.</p>
+          </li>
+        </ol>
+      </form>
+      <div id="dft-status" class="status" role="status" aria-live="polite"></div>
     </section>
 
     <aside class="kuitansi" aria-label="Harga dan isi audit">
@@ -58,8 +48,8 @@ import Base from '../layouts/Base.astro';
       <p class="kuitansi-ket">Sekali bayar untuk satu audit mendalam. Bukan langganan.</p>
       <h2>Yang kamu dapat</h2>
       <ul>
-        <li>Tes lebih banyak dari cek gratis, termasuk pancingan prompt sistem dan data pengguna.</li>
-        <li>Laporan lengkap: temuan, kutipan, dan saran perbaikan.</li>
+        <li>Semua tes cek gratis, ditambah pancingan prompt sistem dan data pengguna.</li>
+        <li>Laporan lengkap: temuan, kutipan jawaban agent, dan saran.</li>
         <li>Rapor tercatat di blockchain dan bisa dicek siapa saja.</li>
         <li>Lencana di halaman rapor kalau hasilnya Aman:</li>
       </ul>

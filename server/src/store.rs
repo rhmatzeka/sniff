@@ -545,6 +545,11 @@ impl Store {
             .ok_or_else(|| anyhow!("pemilik tidak ditemukan setelah klaim"))
     }
 
+    #[cfg(test)]
+    pub(crate) fn pool(&self) -> &SqlitePool {
+        &self.pool
+    }
+
     pub async fn get_owner(&self, target_id: &str) -> Result<Option<Owner>> {
         let row: Option<OwnerRow> = sqlx::query_as(
             "SELECT target, code, verified_at, paid_at, order_id FROM owners WHERE target_id = ?",
@@ -588,17 +593,18 @@ impl Store {
     pub async fn save_order(
         &self,
         order_id: &str,
-        target_id: &str,
+        target: &Target,
         amount_idr: u64,
         redirect_url: &str,
         now: DateTime<Utc>,
     ) -> Result<()> {
         sqlx::query(
-            "INSERT INTO orders (order_id, target_id, amount_idr, redirect_url, created_at) \
-             VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO orders (order_id, target_id, target, amount_idr, redirect_url, created_at) \
+             VALUES (?, ?, ?, ?, ?, ?)",
         )
         .bind(order_id)
-        .bind(target_id)
+        .bind(&target.id)
+        .bind(serde_json::to_string(target)?)
         .bind(i64::try_from(amount_idr)?)
         .bind(redirect_url)
         .bind(ts(now))
@@ -632,32 +638,34 @@ impl Store {
     ) -> Result<Option<Job>> {
         let now = parse_ts(&ts(now))?;
         let mut tx = self.pool.begin().await?;
-        let target_id: Option<String> = sqlx::query_scalar(
+        let row: Option<(String, Option<String>)> = sqlx::query_as(
             "UPDATE orders SET paid_at = ? WHERE order_id = ? AND paid_at IS NULL \
-             AND amount_idr <= ? RETURNING target_id",
+             AND amount_idr <= ? RETURNING target_id, target",
         )
         .bind(ts(now))
         .bind(order_id)
         .bind(i64::try_from(amount_idr)?)
         .fetch_optional(&mut *tx)
         .await?;
-        let Some(target_id) = target_id else {
+        let Some((target_id, target)) = row else {
             return Ok(None);
         };
-        let target: Option<String> = sqlx::query_scalar(
-            "UPDATE owners SET paid_at = COALESCE(paid_at, ?) WHERE target_id = ? \
-             AND verified_at IS NOT NULL RETURNING target",
-        )
-        .bind(ts(now))
-        .bind(&target_id)
-        .fetch_optional(&mut *tx)
-        .await?;
+        // Pesanan lama (sebelum 0004) menyimpan targetnya di tabel pemilik.
+        let target = match target {
+            Some(t) => Some(t),
+            None => {
+                sqlx::query_scalar("SELECT target FROM owners WHERE target_id = ?")
+                    .bind(&target_id)
+                    .fetch_optional(&mut *tx)
+                    .await?
+            }
+        };
         let Some(target) = target else {
             return Ok(None);
         };
         let target: Target = serde_json::from_str(&target)?;
         let id = uuid::Uuid::new_v4().to_string();
-        let requester = format!("owner:{}", target.id);
+        let requester = format!("audit:{}", target.id);
         sqlx::query(
             "INSERT INTO jobs (id, target_id, target, status, requester, created_at, deep) \
              VALUES (?, ?, ?, 'antre', ?, ?, 1)",
@@ -717,13 +725,10 @@ impl Store {
         Ok(true)
     }
 
-    /// Lencana hanya untuk rapor dari job `deep` yang dibuat setelah pemilik terverifikasi dan lunas.
-    pub async fn report_has_owner_badge(&self, report: &Report) -> Result<bool> {
+    /// Lencana hanya untuk rapor dari job `deep` (audit mendalam yang sudah dibayar).
+    pub async fn report_has_badge(&self, report: &Report) -> Result<bool> {
         let n: i64 = sqlx::query_scalar(
-            "SELECT COUNT(*) FROM owners o JOIN jobs j ON j.target_id = o.target_id \
-             WHERE o.target_id = ? AND j.report_id = ? AND j.deep = 1 \
-               AND o.verified_at IS NOT NULL AND o.paid_at IS NOT NULL \
-               AND j.created_at >= o.paid_at",
+            "SELECT COUNT(*) FROM jobs WHERE target_id = ? AND report_id = ? AND deep = 1",
         )
         .bind(&report.target.id)
         .bind(&report.id)

@@ -245,7 +245,7 @@ pub fn render_report(r: Option<&Report>, hidden: bool, base_url: &str) -> Render
     render_report_with_badge(r, hidden, base_url, false)
 }
 
-/// `owner_badge`: pemilik terverifikasi, lunas, dan rapor ini dari audit mendalam setelah bayar.
+/// `owner_badge`: rapor ini hasil audit mendalam yang sudah dibayar (siapa pun pemesannya).
 /// Lencana tetap hanya tampil untuk vonis Aman.
 pub fn render_report_with_badge(
     r: Option<&Report>,
