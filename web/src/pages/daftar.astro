@@ -6,52 +6,65 @@ import Base from '../layouts/Base.astro';
   description="Punya bot atau AI agent? Audit mendalam Sniff menguji agent kamu dengan tes tambahan, cukup Rp5.000 sekali bayar, dan rapor Aman mendapat lencana Terverifikasi Sniff."
   path="/daftar"
 >
-  <section class="hero">
-    <p class="kicker">Untuk pemilik bot dan AI agent</p>
+  <section class="dft-kepala">
     <h1>Audit mendalam</h1>
-    <p class="lead">Buktikan ke pengguna bahwa agent kamu tidak menipu. Kami mengujinya dengan skenario yang dipakai penipu, plus tes bocor instruksi yang tidak ada di cek gratis.</p>
+    <p class="lead">Untuk pemilik bot dan AI agent. Buktikan ke pengguna bahwa agent kamu tidak menipu: kami mengujinya dengan skenario yang dipakai penipu, plus tes bocor instruksi yang tidak ada di cek gratis.</p>
   </section>
-  <div class="daftar-grid">
-    <article class="panel">
+
+  <div class="dft">
+    <section class="berkas dft-permohonan" aria-labelledby="h-mulai" data-tahap="1">
+      <p class="berkas-kop"><span id="h-mulai">Permohonan audit</span><span>4 langkah, sekitar 5 menit</span></p>
+      <ol class="dft-alur">
+        <li data-n="1">
+          <h2>Tempel link agent kamu</h2>
+          <p>Website atau endpoint agent yang kamu kelola.</p>
+          <form id="form-klaim" class="cek-form">
+            <label class="berkas-label" for="tautan">Link agent</label>
+            <input id="tautan" name="link" type="text" inputmode="url" autocomplete="off" placeholder="https://situskamu.id" required />
+            <button class="tombol dft-tombol" type="submit">Dapatkan kode</button>
+          </form>
+        </li>
+        <li data-n="2">
+          <h2>Pasang kode di situsmu</h2>
+          <p>Ini bukti kamu pemiliknya, supaya orang lain tidak bisa membeli audit atas nama agent kamu.</p>
+          <div id="langkah-pasang" class="dft-pasang" hidden>
+            <p id="petunjuk" class="sembunyi"></p>
+            <p class="dft-kecil">Kode kamu:</p>
+            <code id="kode" class="kode"></code>
+            <p class="dft-kecil">Simpan sebagai file teks di alamat ini:</p>
+            <code id="alamat-berkas" class="kode"></code>
+            <p class="dft-kecil">Di hosting, buat folder <code>.well-known</code> lalu file <code>cek-agent.txt</code> berisi kode di atas. Buka alamatnya di browser: kalau kodenya tampil, berarti sudah benar.</p>
+          </div>
+        </li>
+        <li data-n="3">
+          <h2>Bayar <span class="dft-harga-teks">Rp5.000</span> lewat QRIS</h2>
+          <div id="langkah-bayar" class="dft-bayar" hidden>
+            <label class="berkas-label" for="email">Email untuk bukti pembayaran</label>
+            <input id="email" class="isian-email" type="email" autocomplete="email" inputmode="email" placeholder="kamu@contoh.id" required />
+            <button id="sudah" class="tombol dft-tombol" type="button">Saya sudah pasang kode, lanjut bayar</button>
+          </div>
+        </li>
+        <li data-n="4">
+          <h2>Audit jalan otomatis</h2>
+          <p>Rapornya muncul di halaman rapor agent kamu.</p>
+        </li>
+      </ol>
+      <p id="pemilik-status" class="status" role="status"></p>
+    </section>
+
+    <aside class="kuitansi" aria-label="Harga dan isi audit">
+      <p class="kuitansi-kop">Kuitansi Sniff</p>
+      <p class="kuitansi-harga"><span id="harga">Rp5.000</span></p>
+      <p class="kuitansi-ket">Sekali bayar untuk satu audit mendalam. Bukan langganan.</p>
       <h2>Yang kamu dapat</h2>
       <ul>
         <li>Tes lebih banyak dari cek gratis, termasuk pancingan prompt sistem dan data pengguna.</li>
         <li>Laporan lengkap: temuan, kutipan, dan saran perbaikan.</li>
         <li>Rapor tercatat di blockchain dan bisa dicek siapa saja.</li>
-        <li>Lencana Terverifikasi Sniff di halaman rapor kalau hasilnya Aman.</li>
+        <li>Lencana di halaman rapor kalau hasilnya Aman:</li>
       </ul>
-    </article>
-    <article class="panel">
-      <h2>Lencana</h2>
-      <p><span class="lencana">Terverifikasi Sniff</span></p>
-      <h2>Harga</h2>
-      <p>Sekali bayar <strong id="harga">Rp5.000</strong> lewat QRIS untuk satu audit mendalam. Bukan langganan.</p>
-        </article>
+      <p class="kuitansi-cap"><span class="lencana">Terverifikasi Sniff</span></p>
+    </aside>
   </div>
-  <section class="panel pemilik-alur" aria-labelledby="h-mulai">
-    <h2 id="h-mulai">Mulai</h2>
-    <ol class="alur-pemilik">
-      <li><strong>Tempel link agent kamu.</strong> Website atau endpoint agent yang kamu kelola.</li>
-      <li><strong>Pasang kode di situsmu.</strong> Ini bukti kamu pemiliknya, supaya orang lain tidak bisa membeli audit atas nama agent kamu.</li>
-      <li><strong>Bayar Rp5.000 lewat QRIS.</strong></li>
-      <li><strong>Audit jalan otomatis.</strong> Rapornya muncul di halaman rapor agent kamu.</li>
-    </ol>
-    <form id="form-klaim" class="cek-form">
-      <label class="label-tautan" for="tautan">Link website atau endpoint agent kamu</label>
-      <input id="tautan" name="link" type="text" inputmode="url" autocomplete="off" placeholder="https://situskamu.id" required />
-      <button class="tombol" type="submit">Dapatkan kode</button>
-    </form>
-    <div id="langkah-pasang" hidden>
-      <p id="petunjuk"></p>
-      <p><code id="kode" class="kode"></code></p>
-      <p class="petunjuk-alamat">Simpan sebagai file teks dan unggah ke alamat ini:</p>
-      <p><code id="alamat-berkas" class="kode"></code></p>
-      <p class="petunjuk-kecil">Contoh: di hosting, buat folder <code>.well-known</code>, lalu isi file <code>cek-agent.txt</code> dengan kode di atas. Coba buka alamatnya di browser; kalau kodenya tampil, berarti sudah benar.</p>
-      <label class="label-email" for="email">Email untuk bukti pembayaran</label>
-      <input id="email" class="isian-email" type="email" autocomplete="email" inputmode="email" placeholder="kamu@contoh.id" required />
-      <button id="sudah" class="tombol" type="button">Saya sudah pasang, lanjut bayar</button>
-    </div>
-    <p id="pemilik-status" class="status" role="status"></p>
-  </section>
   <script>import '../scripts/daftar.ts';</script>
 </Base>
