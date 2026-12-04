@@ -33,6 +33,11 @@ enum Command {
     Bot,
     /// Uji canary: buat, isi, kuras, lalu cetak dua tx hash dan nonce akhir
     SmokeCanary,
+    /// Catat permanen rapor yang belum tercatat (mis. rapor ekstensi sebelum PR #107)
+    Catat {
+        /// Id rapor
+        id: String,
+    },
     /// Periksa apakah link chat web bisa dites (cari kotak chat, buka widget) TANPA mengirim pesan
     Intip {
         /// Link halaman chat
@@ -101,6 +106,12 @@ async fn main() {
                     }
                 }
                 Err(e) => println!("TIDAK BISA DIBUKA: {e:#}"),
+            }
+        }
+        Command::Catat { id } => {
+            if let Err(e) = catat_rapor(&id).await {
+                eprintln!("catat gagal: {e:#}");
+                std::process::exit(1);
             }
         }
         Command::SmokeCanary => {
@@ -407,6 +418,26 @@ fn config_warnings(
 
 fn env_opt(k: &str) -> Option<String> {
     std::env::var(k).ok().filter(|v| !v.trim().is_empty())
+}
+
+async fn catat_rapor(id: &str) -> anyhow::Result<()> {
+    use cek_agent::chain::{AlloyChain, Chain, anchor_report};
+    let store = open_store().await?;
+    let r = store
+        .get_report(id)
+        .await?
+        .ok_or_else(|| anyhow::anyhow!("rapor {id} tidak ada"))?;
+    if let Some(tx) = &r.anchor_tx {
+        println!("sudah tercatat: {tx}");
+        return Ok(());
+    }
+    let chain = AlloyChain::from_env().await?.ok_or_else(|| {
+        anyhow::anyhow!("CHAIN_RPC_URL, WRITER_PRIVATE_KEY, REGISTRY_ADDRESS harus diisi")
+    })?;
+    let tx = anchor_report(&r, &chain).await?;
+    store.set_anchor(id, &tx, chain.chain_id()).await?;
+    println!("tercatat: {tx}");
+    Ok(())
 }
 
 async fn open_store() -> anyhow::Result<cek_agent::store::Store> {
