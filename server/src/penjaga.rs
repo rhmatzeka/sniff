@@ -35,6 +35,7 @@ pub fn penyalin(ua: &str) -> bool {
 /// Jalur yang tetap boleh diambil siapa saja.
 pub fn jalur_terbuka(path: &str) -> bool {
     path.starts_with("/r/")
+        || path.starts_with("/en/r/")
         || path.starts_with("/api/")
         || path.starts_with("/.well-known/")
         || matches!(path, "/robots.txt" | "/sitemap.xml")
@@ -244,7 +245,7 @@ mod tests {
 
     #[test]
     fn rapor_dan_api_tetap_terbuka() {
-        for p in ["/r/abc", "/api/reports/x", "/robots.txt", "/sitemap.xml", "/.well-known/tdmrep.json"] {
+        for p in ["/r/abc", "/en/r/abc", "/api/reports/x", "/robots.txt", "/sitemap.xml", "/.well-known/tdmrep.json"] {
             assert!(jalur_terbuka(p), "{p}");
         }
         for p in ["/", "/daftar", "/_astro/x.css", "/komik/a.webp", "/fonts/x.woff2"] {

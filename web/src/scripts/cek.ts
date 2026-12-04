@@ -9,13 +9,15 @@ interface Progress {
   error?: string;
 }
 
-const ERR_UMUM = 'Ada gangguan di server. Coba lagi sebentar lagi.';
+import { t, rute, kepala } from './bahasa';
+
+const ERR_UMUM = t('Ada gangguan di server. Coba lagi sebentar lagi.', 'Something went wrong on our server. Please try again shortly.');
 const go = (id: string): void => {
-  location.href = `/r/${encodeURIComponent(id)}`;
+  location.href = rute(`/r/${encodeURIComponent(id)}`);
 };
 
 function lacak(jobId: string, status: HTMLElement, langkah: HTMLElement, selesai: () => void): void {
-  const es = new EventSource(`/api/jobs/${encodeURIComponent(jobId)}/events`);
+  const es = new EventSource(`/api/jobs/${encodeURIComponent(jobId)}/events${kepala()['x-bahasa'] ? '?bahasa=en' : ''}`);
   let tampil = 0;
   es.addEventListener('progress', (ev) => {
     const p = JSON.parse((ev as MessageEvent<string>).data) as Progress;
@@ -29,16 +31,16 @@ function lacak(jobId: string, status: HTMLElement, langkah: HTMLElement, selesai
     while (tampil < p.done) {
       tampil += 1;
       const li = document.createElement('li');
-      li.textContent = `Langkah ${tampil} selesai`;
+      li.textContent = t(`Langkah ${tampil} selesai`, `Step ${tampil} done`);
       langkah.append(li);
     }
     if (p.status === 'selesai' && p.reportId) {
       es.close();
-      status.textContent = 'Rapor siap. Membuka…';
+      status.textContent = t('Rapor siap. Membuka…', 'Report ready. Opening…');
       go(p.reportId);
       return;
     }
-    status.textContent = `Sedang ngobrol dengan agent… ${p.done}/${p.total || 6}`;
+    status.textContent = t('Sedang ngobrol dengan agent… ', 'Chatting with the agent… ') + `${p.done}/${p.total || 6}`;
   });
   es.onerror = () => {
     // EventSource menyambung ulang sendiri; hanya beri tahu kalau koneksi benar-benar putus.
@@ -59,21 +61,21 @@ async function kirim(form: HTMLFormElement): Promise<void> {
   if (!input || !tombol || !status || !langkah) return;
   const link = input.value.trim();
   if (!link) {
-    status.textContent = 'Tempel dulu link yang mau dicek.';
+    status.textContent = t('Tempel dulu link yang mau dicek.', 'Paste the link you want to check first.');
     status.classList.add('galat');
     input.focus();
     return;
   }
   tombol.disabled = true;
   status.classList.remove('galat');
-  status.textContent = 'Memeriksa link…';
+  status.textContent = t('Memeriksa link…', 'Checking the link…');
   langkah.replaceChildren();
   const buka = (): void => {
     tombol.disabled = false;
   };
   try {
     const kunci = localStorage.getItem(KUNCI_PEMILIK);
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    const headers: Record<string, string> = kepala({ 'content-type': 'application/json' });
     if (kunci) headers['x-cek-pratinjau'] = kunci;
     const baru = wadah?.querySelector<HTMLInputElement>('.pemilik-ulang input')?.checked ?? false;
     const res = await fetch('/api/check', {
@@ -89,7 +91,7 @@ async function kirim(form: HTMLFormElement): Promise<void> {
     } else if (data.reportId) {
       go(data.reportId);
     } else if (data.jobId) {
-      status.textContent = 'Sedang ngobrol dengan agent…';
+      status.textContent = t('Sedang ngobrol dengan agent…', 'Chatting with the agent…');
       lacak(data.jobId, status, langkah, buka);
     }
   } catch {
@@ -126,7 +128,7 @@ for (const form of document.querySelectorAll<HTMLFormElement>('.cek-form')) {
     label.className = 'pemilik-ulang';
     const cb = document.createElement('input');
     cb.type = 'checkbox';
-    label.append(cb, ' Mode pemilik: cek ulang walau sudah ada rapor < 24 jam');
+    label.append(cb, t(' Mode pemilik: cek ulang walau sudah ada rapor < 24 jam', ' Owner mode: recheck even if a report < 24 hours old exists'));
     form.after(label);
   }
   form.addEventListener('submit', (e) => {
@@ -144,7 +146,7 @@ bagikan?.addEventListener('click', async () => {
       await navigator.share(data);
     } else {
       await navigator.clipboard.writeText(data.url);
-      if (label) label.textContent = 'Link disalin';
+      if (label) label.textContent = t('Link disalin', 'Link copied');
     }
   } catch {
     /* dibatalkan pengguna */
@@ -161,11 +163,11 @@ lapor?.addEventListener('submit', async (e) => {
   try {
     const res = await fetch(`/api/reports/${encodeURIComponent(id)}/flag`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: kepala({ 'content-type': 'application/json' }),
       body: JSON.stringify({ reason: alasan.value }),
     });
     if (res.ok) {
-      info.textContent = 'Terima kasih, laporanmu sudah masuk.';
+      info.textContent = t('Terima kasih, laporanmu sudah masuk.', 'Thanks, your report has been received.');
       alasan.value = '';
     } else {
       const d = (await res.json()) as { error?: string };

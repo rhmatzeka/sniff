@@ -1,3 +1,4 @@
+import { t } from './bahasa';
 // Tombol suara kanan-bawah + pilihan "Masuk dengan suara". Musik (musik.ts) dimuat malas saat suara dinyalakan.
 const btn = document.getElementById('suara') as HTMLButtonElement | null;
 const box = document.getElementById('masuk');
@@ -31,7 +32,7 @@ function mati(): void {
 function set(v: boolean): void {
   on = v;
   btn?.setAttribute('aria-pressed', String(v));
-  btn?.setAttribute('aria-label', v ? 'Matikan suara' : 'Nyalakan suara');
+  btn?.setAttribute('aria-label', v ? t('Matikan suara', 'Turn sound off') : t('Nyalakan suara', 'Turn sound on'));
   if (v) void nyala();
   else mati();
 }

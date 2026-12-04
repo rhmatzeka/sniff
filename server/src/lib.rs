@@ -1,6 +1,7 @@
 pub mod agents;
 pub mod api;
 pub mod audit;
+pub mod bahasa;
 pub mod bot;
 pub mod canary;
 pub mod chain;

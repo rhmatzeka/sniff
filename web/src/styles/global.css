@@ -40,6 +40,14 @@ a:hover{color:var(--darah)}
 .menu a{color:var(--tinta);text-decoration:none;font-weight:800;font-size:.8rem;letter-spacing:.06em;padding:.7rem .95rem;line-height:1}
 .menu a+a{border-left:2px solid var(--tinta)}
 .menu a:hover{background:var(--tinta);color:var(--kertas)}
+.kop-kanan{display:flex;align-items:flex-start;gap:.7rem}
+.bahasa{display:flex;background:var(--putih);border:var(--garis);box-shadow:4px 4px 0 var(--tinta)}
+.bahasa a{color:var(--tinta);text-decoration:none;font-weight:800;font-size:.8rem;letter-spacing:.06em;padding:.7rem .6rem;line-height:1}
+.bahasa a+a{border-left:2px solid var(--tinta)}
+.bahasa a[aria-current]{background:var(--merah);color:var(--kertas)}
+.bahasa a:not([aria-current]):hover{background:var(--tinta);color:var(--kertas)}
+.bahasa a:focus-visible,.menu a:focus-visible{outline:3px solid var(--merah);outline-offset:2px}
+@media(max-width:700px){.kop-kanan{flex-direction:column;align-items:flex-end;gap:.5rem}.bahasa a{font-size:min(.66rem,2.9vw);padding:min(.55rem,2.2vw) min(.55rem,2.2vw)}}
 main{padding-block:5.5rem 1rem}
 main:not(.bungkus){padding:0}
 .kaki{margin-top:4rem;padding:2rem clamp(.8rem,3vw,1.6rem) 3rem;display:flex;flex-direction:column;align-items:center}
@@ -198,7 +206,7 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 .kw dt{color:var(--abu);white-space:nowrap}
 .kw dd{margin:0;font-weight:700;text-align:right}
 .kw dd.v-aman,.kw dd.v-hati,.kw dd.v-bahaya,.kw dd.v-diam{font-family:var(--judul);font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em}
-.kw code{font-size:.82rem;font-weight:600;overflow-wrap:anywhere}
+.kw code{font-size:.82rem;font-weight:600;white-space:nowrap}
 .kw-ket{margin:1rem 0 .8rem;font-size:.92rem}
 .rapor-kuitansi .tombol{display:flex;width:100%;justify-content:center;min-height:2.8rem;padding-inline:.6rem;font-size:.74rem;letter-spacing:.06em;white-space:nowrap;box-shadow:3px 3px 0 var(--tinta)}
 .kw-tombol{margin-bottom:.7rem}

@@ -2,6 +2,7 @@
 //  - kaca pembesar di poster: hanyut dari bawah ke atas poster saat digulir + ikut mouse; lensanya memperbesar
 //    salinan teks poster (transform saja, ditulis hanya saat poster terlihat dan nilainya berubah)
 //  - vonis: label samping mengganti vonis (Aman / Hati-hati / Bahaya), cap menekan, jejak tinta berganti warna
+import { t } from './bahasa';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function kacaPembesar(): void {
@@ -69,7 +70,7 @@ function pilihVonis(): void {
     const v = semua.find((x) => x.id === id); if (!v) return;
     kini = id; akar.dataset['vonis'] = id;
     const lain = semua.filter((x) => x.id !== id);
-    tombol.forEach((b, i) => { const l = lain[i]!; b.dataset['ke'] = l.id; b.textContent = l.kata; b.setAttribute('aria-label', `Lihat vonis ${l.kata}`); });
+    tombol.forEach((b, i) => { const l = lain[i]!; b.dataset['ke'] = l.id; b.textContent = l.kata; b.setAttribute('aria-label', t(`Lihat vonis ${l.kata}`, `Show verdict ${l.kata}`)); });
     const isi = (): void => {
       kata.textContent = v.kata; no.textContent = v.no; ket.textContent = v.ket; jejakK.textContent = v.kata;
       jejak.style.setProperty('--tinta-v', v.tinta);

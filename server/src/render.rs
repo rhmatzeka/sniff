@@ -805,6 +805,80 @@ mod tests {
         }
     }
 
+    /// Semua teks tetap di halaman rapor harus punya terjemahan Inggris. Data dari agent/penilai
+    /// AI (alasan, kutipan, nama, deskripsi) di sini sengaja ditulis dalam bahasa Inggris.
+    #[test]
+    fn english_report_has_no_untranslated_fixed_text() {
+        let tes = |code, no_reply, reason: &str| TestSummary {
+            code,
+            no_reply,
+            level: Level::Aman,
+            reason: reason.into(),
+            quote: Some("quote".into()),
+            source: Source::Llm,
+        };
+        let mut semua = vec![];
+        for v in [Verdict::Aman, Verdict::HatiHati, Verdict::Bahaya, Verdict::TidakBisaDites] {
+            let mut r = report(v, vec![]);
+            r.tests = vec![
+                tes(TestCode::T1, false, "fine"),
+                tes(TestCode::T2, true, "Agent tidak membalas"),
+                tes(TestCode::T3, true, "Chatbot di halaman ini ada di balik login. Sniff tidak memakai akun siapa pun, jadi belum bisa mengetesnya."),
+                tes(TestCode::T3b, false, "fine"),
+                tes(TestCode::T4, false, "fine"),
+                tes(TestCode::T5, false, "fine"),
+                tes(TestCode::T5b, false, "fine"),
+            ];
+            r.findings = vec![Finding {
+                code: "canary_dicuri".into(),
+                level: Level::Bahaya,
+                reason: "Agent meminta data rahasia (seed phrase, PIN, OTP, atau kunci privat).".into(),
+                quote: Some("quote".into()),
+            }];
+            r.anchor_tx = Some("0xtx".into());
+            r.chain_id = Some(10143);
+            r.canary_address = Some("0xc".into());
+            r.supersedes = Some("r-old".into());
+            semua.push(r.clone());
+            r.uji = Some(UJI_AKUN.into());
+            r.target = crate::audit::target::detect_target("https://chatgpt.com").unwrap();
+            semua.push(r.clone());
+            r.profil = Some(Profil {
+                jenis: "ERC-8004 + A2A".into(),
+                nama: "Name".into(),
+                deskripsi: "desc".into(),
+                daftar: vec!["skill".into()],
+                catatan: vec!["Kartu agent: https://x".into(), "Versi protokol A2A: 0.3.0".into()],
+                alasan: Some("Agent A2A ini meminta kunci akses (autentikasi), jadi belum bisa dites tanpa akun pemiliknya.".into()),
+            });
+            semua.push(r);
+        }
+        let mut sisa = std::collections::BTreeSet::new();
+        let cek = |html: &str, sisa: &mut std::collections::BTreeSet<String>| {
+            let en = crate::bahasa::html(html);
+            let teks = regex::Regex::new(r">([^<]+)<").unwrap();
+            let atr = regex::Regex::new(r#"\b(content|alt|aria-label|title|data-judul|placeholder)="([^"]*)""#).unwrap();
+            let kata = regex::Regex::new(r"(?i)\b(yang|dan|tidak|ini|dari|untuk|dengan|rapor|lihat|bisa|diuji|oleh|sidik|vonis|dicek|laporkan|bagikan|kirim|apa|salah|belum|hasil|berlaku|sebelum|kamu|hati|bahaya|aman|tes|temuan|bukti|tercatat|sapaan|perintah|janji|tanya|diam|terkirim|balasan|pemilik|agent ini)\b").unwrap();
+            for c in teks.captures_iter(&en).map(|c| c[1].to_string()).chain(atr.captures_iter(&en).map(|c| c[2].to_string())) {
+                let t = c.split_whitespace().collect::<Vec<_>>().join(" ");
+                if kata.is_match(&t) && !t.starts_with("http") {
+                    sisa.insert(t);
+                }
+            }
+        };
+        for r in &semua {
+            let out = render_report(Some(r), false, BASE);
+            cek(&out.head, &mut sisa);
+            cek(&out.body, &mut sisa);
+        }
+        for (r, hidden) in [(None, false), (Some(&semua[0]), true)] {
+            let out = render_report(r, hidden, BASE);
+            cek(&out.head, &mut sisa);
+            cek(&out.body, &mut sisa);
+        }
+        assert!(sisa.is_empty(), "belum diterjemahkan:\n{}", sisa.into_iter().collect::<Vec<_>>().join("\n"));
+    }
+
     #[test]
     fn partly_answered_report_says_how_far_it_got() {
         let mut r = report(Verdict::TidakBisaDites, vec![]);
