@@ -515,51 +515,17 @@ html.gulir-kustom .suara{right:calc(.9rem + 14px)}
 html.logo-balik-aktif .logo-balik{display:block}
 html.logo-balik-aktif .kop .logo .logo-teks{color:transparent}
 html.logo-balik-aktif .kop .logo svg{color:var(--merah)}
-/* berkas kasus: kotak cek beranda (components/BerkasCek.astro) */
+/* berkas kasus: kartu kertas di halaman /daftar */
 .berkas{--kartu:#EFEDE8;--manila:#D9C79F;--manila-tepi:#8A7444;position:relative;width:100%;max-width:43rem;margin:1.6rem auto 0;padding:1.4rem 1.5rem 1.1rem;background:var(--kartu) var(--noise);color:var(--tinta);border:2.5px solid var(--tinta);box-shadow:8px 9px 0 rgba(0,0,0,.55);rotate:-.6deg;text-align:left}
 .berkas::before{content:"";position:absolute;left:1.2rem;bottom:calc(100% - 1px);width:8.5rem;height:.85rem;background:var(--kartu);border:2.5px solid var(--tinta);border-bottom:0;border-radius:6px 6px 0 0}
-.berkas-jepit{position:absolute;top:-1.7rem;left:11.2rem;width:3.2rem;height:auto;color:#a9a7a0;rotate:-42deg;filter:drop-shadow(1px 2px 0 rgba(0,0,0,.45));pointer-events:none}
 .berkas-kop{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;margin:0 0 .9rem;padding-bottom:.35rem;border-bottom:2px solid var(--tinta);font-family:"Imbue",var(--judul);font-weight:600;font-size:1.15rem;line-height:1.1}
 .berkas-kop span+span{font-family:var(--badan);font-weight:400;font-size:.78rem;color:var(--abu)}
 .berkas .cek-form{display:grid;grid-template-columns:1fr auto;gap:.15rem 1.3rem;align-items:end;margin:0;max-width:none}
 .berkas-label{grid-column:1;font-family:"Imbue",var(--judul);font-weight:600;font-size:1rem;line-height:1.1;color:var(--merah)}
 .berkas .cek-form input{grid-column:1;grid-row:2;min-height:2.7rem;padding:.45rem .1rem;border:0;border-bottom:2px solid var(--tinta);background:transparent;font-size:1.02rem}
 .berkas .cek-form input:focus-visible{outline:none;border-bottom-color:var(--merah);box-shadow:0 2px 0 var(--merah)}
-.berkas .cap{grid-column:2;grid-row:1/span 2;align-self:center;min-height:0;padding:.3rem 1.05rem .4rem;font-family:var(--judul);font-weight:400;font-size:1.75rem;letter-spacing:.08em;color:var(--merah);background:rgba(158,27,27,.05);border:4px double var(--merah);box-shadow:none;rotate:-7deg;transition:rotate .15s,transform .08s,background-color .15s,color .15s}
-.berkas .cap:hover{rotate:-3deg;color:var(--darah);background:rgba(158,27,27,.12)}
-.berkas .cap:active{transform:scale(.9);box-shadow:none}
-.berkas .cap:disabled{color:var(--kertas);background:var(--merah);border-color:var(--merah);cursor:progress}
-.berkas .cap:focus-visible{outline:3px solid var(--tinta);outline-offset:4px}
-.berkas .pemilik-ulang{display:block;margin-top:.5rem;font-size:.8rem}
 .berkas .status{min-height:0;margin:.6rem 0 0;font-size:.9rem}
 .berkas .status:empty,.berkas .langkah:empty{display:none}
-.berkas .langkah{display:flex;flex-wrap:wrap;gap:.3rem;margin:.3rem 0 0}
-.berkas .langkah li{font-size:0;width:1.6rem;height:.35rem;background:var(--tinta)}
-.bukti-contoh{margin-top:1rem;padding-top:.8rem;border-top:2px dashed rgba(20,20,20,.3)}
-.bukti-judul{margin:0 0 .65rem;font-size:.84rem;color:var(--abu)}
-.bukti-contoh ul{display:flex;flex-wrap:wrap;gap:.6rem .55rem;margin:0;padding:0;list-style:none}
-.bukti-contoh li{rotate:var(--miring,0deg);transition:rotate .15s}
-.bukti-contoh li:hover,.bukti-contoh li:focus-within{rotate:0deg}
-.bukti-contoh button{position:relative;isolation:isolate;display:grid;justify-items:start;padding:.32rem .75rem .36rem 1.45rem;font:inherit;line-height:1.15;text-align:left;color:var(--tinta);background:none;border:0;cursor:pointer}
-.bukti-contoh button::before,.bukti-contoh button::after{content:"";position:absolute;z-index:-1;clip-path:polygon(.8rem 0,100% 0,100% 100%,.8rem 100%,0 50%)}
-.bukti-contoh button::before{inset:0;background:var(--manila-tepi)}
-.bukti-contoh button::after{inset:1.5px;background:radial-gradient(circle at .62rem 50%,var(--kartu) 3px,var(--manila-tepi) 3.6px,var(--manila-tepi) 4.6px,transparent 5.2px),var(--manila)}
-.bukti-contoh button:hover::after{background:radial-gradient(circle at .62rem 50%,var(--kartu) 3px,var(--manila-tepi) 3.6px,var(--manila-tepi) 4.6px,transparent 5.2px),#E6D7B3}
-.bukti-contoh button:focus-visible{outline:3px solid var(--merah);outline-offset:3px}
-.bukti-contoh b{font-size:.8rem;font-weight:700}
-.bukti-contoh small{font-size:.68rem;color:#5B4A26}
-.berkas .ak-bisa{margin:.8rem 0 0;max-width:none;font-size:.8rem}
-@media(max-width:560px){
-  .berkas{padding:1.1rem 1rem .9rem;margin-top:1.2rem}
-  .berkas-kop{font-size:1rem;margin-bottom:.6rem}
-  .berkas-kop span+span{display:none}
-  .berkas .cek-form{gap:.1rem .8rem}
-  .berkas .cap{font-size:1.3rem;padding:.25rem .7rem .3rem}
-  .bukti-judul{font-size:.78rem;margin-bottom:.5rem}
-  .bukti-contoh ul{gap:.45rem .4rem}
-  .bukti-contoh small{display:none}
-}
-@media(prefers-reduced-motion:reduce){.berkas .cap,.bukti-contoh li{transition:none}}
 /* halaman /daftar: permohonan audit (berkas) + kuitansi */
 .dft-kepala{max-width:44rem;padding:1.2rem 0 .2rem}
 .dft-kepala h1{font-size:clamp(2.6rem,8vw,4.4rem);margin-bottom:.3em}

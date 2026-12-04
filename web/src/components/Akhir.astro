@@ -9,6 +9,7 @@
 //     berganti vonis (Aman / Hati-hati / Bahaya), cap menekan dan jejak tintanya berganti warna
 //  5. halaman putih: hiasan, "Giliran bot yang kamu curigai" + kotak cek + pertanyaan
 // Footer hitam ada di Base.astro (versi beranda).
+import Kaca from './Kaca.astro';
 import { faq } from '../data/faq';
 
 // tepi sobek halaman merah (titik acak tetap: dua frekuensi, kasar + rincian)
@@ -37,7 +38,7 @@ const isiPoster = (
   `<p class="ak-puisi">${puisi}</p>` +
   `<footer class="ak-pkaki">${ikonKaca}<span>Tanda penipuan yang bisa ketahuan</span></footer>`
 );
-import BerkasCek from './BerkasCek.astro';
+import { contohLink } from '../data/contoh';
 ---
 <div class="ak-tinta" aria-hidden="true"><canvas class="tinta-naik" data-tembus data-fps="30"></canvas></div>
 
@@ -104,9 +105,17 @@ import BerkasCek from './BerkasCek.astro';
     <h2 id="h-akhir">Giliran bot yang<br />kamu curigai</h2>
     <p class="ak-lbl-m">Tanpa login<br />tanpa dana</p>
   </div>
-  <BerkasCek id="link-2" kelas="ak-kotak">
+  <div class="kotak-cek ak-kotak">
+    <form class="cek-form" action="/api/check" method="post">
+      <label class="sembunyi" for="link-2">Link yang mau dicek</label>
+      <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link agent atau website" required />
+      <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
+    </form>
     <p class="ak-bisa">Bisa: website dan chatbot, server MCP, agent A2A, NFT ERC-8004, API agent, Space Hugging Face, repo GitHub. Belum bisa: WhatsApp, Telegram, agent yang wajib login.</p>
-  </BerkasCek>
+    <p class="contoh ak-contoh"><span>Coba:</span>{contohLink.map((c) => <button type="button" data-contoh={c.link}>{c.label}</button>)}</p>
+    <p class="status" role="status" aria-live="polite"></p>
+    <ol class="langkah"></ol>
+  </div>
   <div class="ak-faq">
     <h2 class="ak-lbl-m">Pertanyaan yang sering muncul</h2>
     {faq.map((f) => <details><summary>{f.q}</summary><p>{f.a}</p></details>)}
@@ -194,6 +203,8 @@ import BerkasCek from './BerkasCek.astro';
 .ak-putih-baris .ak-lbl-m:first-child{text-align:right}
 .ak-putih-baris .ak-lbl-m:last-child{text-align:left}
 .ak-kotak{margin-top:6svh}
+.ak-kotak .cek-form input{border:0;border-bottom:2px solid var(--ak-hitam);background:transparent}
+.ak-kotak .tombol{background:var(--ak-merah);box-shadow:none;border:2px solid var(--ak-hitam)}
 .ak-kotak .status.galat{color:var(--ak-merah)}
 .ak-bisa{margin:1rem auto 0;max-width:34rem;font-size:.82rem;line-height:1.5;color:#555}
 .ak-faq{max-width:46rem;margin:12svh auto 0;text-align:left}
