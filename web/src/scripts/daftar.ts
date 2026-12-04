@@ -22,6 +22,11 @@ const sudah = $<HTMLButtonElement>('sudah');
 const info = $('pemilik-status');
 const harga = $('harga');
 const email = $<HTMLInputElement>('email');
+const bayar = $('langkah-bayar');
+const alur = document.querySelector<HTMLElement>('.dft-permohonan');
+const tahap = (n: number): void => {
+  if (alur) alur.dataset['tahap'] = String(n);
+};
 const ERR = 'Ada gangguan di server. Coba lagi sebentar lagi.';
 
 function kabar(teks: string, galat = false): void {
@@ -51,7 +56,9 @@ async function kirim(
 fetch('/api/owner/price')
   .then((r) => (r.ok ? (r.json() as Promise<{ label: string }>) : null))
   .then((p) => {
-    if (p && harga) harga.textContent = p.label;
+    if (!p) return;
+    if (harga) harga.textContent = p.label;
+    for (const el of document.querySelectorAll('.dft-harga-teks')) el.textContent = p.label;
   })
   .catch(() => {});
 
@@ -68,6 +75,8 @@ form?.addEventListener('submit', async (e) => {
   petunjuk.textContent = 'Langkah 2: buktikan kamu pemilik agent ini. Ini kode kamu:';
   if (alamat) alamat.textContent = data.fileUrl ?? 'https://situskamu.id/.well-known/cek-agent.txt';
   langkah.hidden = false;
+  if (bayar) bayar.hidden = false;
+  tahap(2);
   kabar('');
 });
 
@@ -78,11 +87,13 @@ sudah?.addEventListener('click', async () => {
   const { ok, data } = await kirim('/api/owner/verify', input.value.trim(), { email: email?.value.trim() ?? '' });
   sudah.disabled = false;
   if (ok && data.redirectUrl) {
+    tahap(3);
     kabar('Terverifikasi. Membuka halaman pembayaran…');
     location.href = data.redirectUrl;
     return;
   }
   if (ok && data.paid) {
+    tahap(4);
     kabar('Pemilik sudah terverifikasi dan sudah membayar. Audit mendalam sedang atau sudah berjalan.');
     return;
   }
@@ -92,5 +103,6 @@ sudah?.addEventListener('click', async () => {
 
 // Kembali dari halaman bayar Paymenku.
 if (new URLSearchParams(location.search).get('bayar') === 'selesai') {
+  tahap(4);
   kabar('Terima kasih. Begitu pembayaran terkonfirmasi, audit mendalam langsung berjalan dan rapornya muncul di halaman rapor agent kamu.');
 }

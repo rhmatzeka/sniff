@@ -1,0 +1,30 @@
+---
+// Kotak cek gaya berkas kasus detektif: kartu kertas berpenjepit, isian "link tersangka" bergaris,
+// tombol cap karet merah, dan contoh link sebagai label barang bukti. Dipakai di pembuka dan penutup beranda.
+import { contohLink } from '../data/contoh';
+interface Props { id: string; kelas?: string }
+const { id, kelas = '' } = Astro.props;
+const miring = ['-3deg', '2deg', '-1.5deg', '2.5deg', '-2deg'];
+---
+<div class={`kotak-cek berkas ${kelas}`}>
+  <svg class="berkas-jepit" viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M212.48,136.49l-82.06,82a60,60,0,0,1-84.85-84.88l98.16-97.89a40,40,0,0,1,56.56,56.59l-.17.16-95.8,92.22a12,12,0,1,1-16.64-17.3l95.71-92.12a16,16,0,0,0-22.7-22.56L62.53,150.57a36,36,0,0,0,50.93,50.91l82.06-82a12,12,0,0,1,17,17Z"/></svg>
+  <p class="berkas-kop"><span>Berkas kasus baru</span><span>Gratis, tanpa login</span></p>
+  <form class="cek-form" action="/api/check" method="post">
+    <label class="berkas-label" for={id}>Link tersangka</label>
+    <input id={id} name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link di sini" required />
+    <button class="tombol cap" type="submit"><span>Cek</span></button>
+  </form>
+  <slot />
+  <p class="status" role="status" aria-live="polite"></p>
+  <ol class="langkah"></ol>
+  <div class="bukti-contoh">
+    <p class="bukti-judul">Belum punya link? Ambil salah satu barang bukti:</p>
+    <ul>
+      {contohLink.map((c, i) => (
+        <li style={`--miring:${miring[i % miring.length]}`}>
+          <button type="button" data-contoh={c.link}><b>{c.label}</b><small>{c.asal}</small></button>
+        </li>
+      ))}
+    </ul>
+  </div>
+</div>
