@@ -92,6 +92,7 @@ mod tests {
             anchor_tx: None,
             chain_id: None,
             profil: None,
+            uji: None,
         }
     }
 

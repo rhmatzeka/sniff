@@ -72,6 +72,7 @@ pub fn build_report(target: &Target, outcome: &AuditOutcome, now: DateTime<Utc>)
         anchor_tx: None,
         chain_id: None,
         profil: outcome.profil.clone(),
+        uji: None,
     })
 }
 
