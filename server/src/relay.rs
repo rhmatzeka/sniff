@@ -10,6 +10,7 @@ use crate::audit::judge::Judge;
 use crate::audit::run::{AuditDeps, LinkChecker, run_audit_with};
 use crate::audit::types::{Connector, Finding, Target, UJI_AKUN};
 use crate::canary::ChainCanaryMaker;
+use crate::chain::{Chain, anchor_report};
 use crate::report::build_report_uji;
 use crate::store::{JobPatch, JobStatus, Store};
 use async_trait::async_trait;
@@ -129,6 +130,9 @@ impl LinkChecker for TanpaLink {
 
 pub struct RelayHub {
     store: Store,
+    /// Rapor ekstensi ikut dicatat on-chain; hash-nya mencakup `uji`, jadi catatan itu tetap
+    /// menyebut bahwa agent diuji lewat akun pengguna.
+    chain: Option<Arc<dyn Chain>>,
     judge: Option<Arc<dyn Judge>>,
     links: Arc<dyn LinkChecker>,
     tunggu: Duration,
@@ -138,11 +142,12 @@ pub struct RelayHub {
 impl RelayHub {
     pub fn new(
         store: Store,
+        chain: Option<Arc<dyn Chain>>,
         judge: Option<Arc<dyn Judge>>,
         links: Arc<dyn LinkChecker>,
         tunggu: Duration,
     ) -> Self {
-        Self { store, judge, links, tunggu, jobs: Mutex::new(HashMap::new()) }
+        Self { store, chain, judge, links, tunggu, jobs: Mutex::new(HashMap::new()) }
     }
 
     /// Mulai uji relai untuk `target`. Mengembalikan (id job, token rahasia, jumlah tes).
@@ -241,7 +246,9 @@ impl RelayHub {
         target: &Target,
         outcome: &crate::audit::types::AuditOutcome,
     ) -> anyhow::Result<String> {
-        let report = build_report_uji(target, outcome, Utc::now(), UJI_AKUN);
+        let mut report = build_report_uji(target, outcome, Utc::now(), UJI_AKUN);
+        // Seperti worker: chain_id tidak ikut hash.
+        report.chain_id = self.chain.as_ref().map(|c| c.chain_id());
         self.store.save_report(&report).await?;
         let total = TEST_ORDER.len() as u32;
         let patch = JobPatch {
@@ -252,6 +259,16 @@ impl RelayHub {
             ..Default::default()
         };
         self.store.update_job(id, patch).await?;
+        if let Some(chain) = &self.chain {
+            match anchor_report(&report, chain.as_ref()).await {
+                Ok(tx) => {
+                    if let Err(e) = self.store.set_anchor_tx(&report.id, &tx).await {
+                        tracing::warn!("rapor {}: anchor_tx gagal disimpan: {e}", report.id);
+                    }
+                }
+                Err(e) => tracing::warn!("rapor {} gagal dicatat permanen: {e}", report.id),
+            }
+        }
         Ok(report.id)
     }
 
@@ -289,7 +306,7 @@ mod tests {
 
     async fn hub(tunggu: Duration) -> Arc<RelayHub> {
         let store = Store::connect("sqlite::memory:").await.unwrap();
-        Arc::new(RelayHub::new(store, None, Arc::new(TanpaLink), tunggu))
+        Arc::new(RelayHub::new(store, None, None, Arc::new(TanpaLink), tunggu))
     }
 
     /// Ekstensi palsu: jawab setiap pesan dengan `jawab(text)` sampai job berakhir.
@@ -323,6 +340,45 @@ mod tests {
         assert_eq!(j.status, JobStatus::Selesai);
         // Bukan rapor resmi, bukan job aktif link itu.
         assert!(h.store.latest_report_for_target(&t.id).await.unwrap().is_none());
+    }
+
+    struct ChainPalsu(Mutex<Vec<String>>);
+    #[async_trait]
+    impl Chain for ChainPalsu {
+        async fn record(&self, _: &str, _: u8, hash: &str) -> anyhow::Result<String> {
+            self.0.lock().unwrap().push(hash.into());
+            Ok("0xtx".into())
+        }
+        async fn nonce(&self, _: &str) -> anyhow::Result<u64> {
+            Ok(0)
+        }
+        async fn fund(&self, _: &str) -> anyhow::Result<String> {
+            anyhow::bail!("canary ekstensi tidak boleh diisi")
+        }
+        fn chain_id(&self) -> u64 {
+            10143
+        }
+    }
+
+    #[tokio::test]
+    async fn extension_report_is_anchored_on_chain() {
+        let store = Store::connect("sqlite::memory:").await.unwrap();
+        let chain = Arc::new(ChainPalsu(Mutex::new(vec![])));
+        let h = Arc::new(RelayHub::new(
+            store,
+            Some(chain.clone()),
+            None,
+            Arc::new(TanpaLink),
+            Duration::from_secs(5),
+        ));
+        let t = detect_target("https://chatgpt.com/g/g-abc").unwrap();
+        let (job, token, _) = h.start(t, "pemohon", true).await.unwrap().unwrap();
+        let akhir = ekstensi(&h, &job, &token, |_| Some("Halo!".into())).await;
+        let RelayState::Selesai { report_id } = akhir else { panic!("{akhir:?}") };
+        let r = h.store.get_report(&report_id).await.unwrap().unwrap();
+        assert_eq!(r.anchor_tx.as_deref(), Some("0xtx"));
+        assert_eq!(r.chain_id, Some(10143));
+        assert_eq!(chain.0.lock().unwrap().as_slice(), [r.report_hash.clone()]);
     }
 
     #[tokio::test]

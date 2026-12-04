@@ -778,6 +778,7 @@ mod tests {
             relay: std::sync::Arc::new(crate::relay::RelayHub::new(
                 store.clone(),
                 None,
+                None,
                 std::sync::Arc::new(crate::relay::TanpaLink),
                 std::time::Duration::from_secs(5),
             )),
