@@ -42,8 +42,6 @@ pub enum RelayState {
 
 #[derive(Debug, PartialEq)]
 pub enum RelayError {
-    /// Pemohon ini masih punya uji yang berjalan.
-    Sibuk,
     /// Batas cek harian pemohon habis.
     Batas,
 }
@@ -55,6 +53,8 @@ struct Isi {
     tx: Option<oneshot::Sender<Option<String>>>,
     /// Tes yang sudah selesai.
     done: u32,
+    /// Pemohon memulai uji baru: yang ini dihentikan tanpa rapor.
+    batal: bool,
     akhir: Option<RelayState>,
 }
 
@@ -89,6 +89,9 @@ impl Connector for RelayConnector {
     async fn send(&mut self, text: &str) -> Option<String> {
         let (seq, rx) = {
             let mut i = self.slot.isi.lock().unwrap();
+            if i.batal {
+                return None;
+            }
             i.seq += 1;
             let (tx, rx) = oneshot::channel();
             i.pending = Some((i.seq, text.to_string()));
@@ -149,11 +152,16 @@ impl RelayHub {
         requester: &str,
         tanpa_batas: bool,
     ) -> anyhow::Result<Result<(String, String, u32), RelayError>> {
-        let sibuk = self.jobs.lock().unwrap().values().any(|s| {
-            s.requester == requester && s.isi.lock().unwrap().akhir.is_none()
-        });
-        if sibuk {
-            return Ok(Err(RelayError::Sibuk));
+        // Satu uji per pemohon: uji lama yang ditinggal (tab ditutup) dibatalkan.
+        for s in self.jobs.lock().unwrap().values() {
+            if s.requester == requester {
+                let mut i = s.isi.lock().unwrap();
+                if i.akhir.is_none() {
+                    i.batal = true;
+                    i.pending = None;
+                    i.tx = None;
+                }
+            }
         }
         let now = Utc::now();
         let batas = crate::service::batas_harian();
@@ -195,6 +203,19 @@ impl RelayHub {
             s2.isi.lock().unwrap().done = done;
         };
         let outcome = run_audit_with(&mut conn, &deps, false, &progress).await;
+        if slot.isi.lock().unwrap().batal {
+            let error = "Dibatalkan karena pengecekan baru dimulai.".to_string();
+            let patch = JobPatch {
+                status: Some(JobStatus::Gagal),
+                error: Some(error.clone()),
+                ..Default::default()
+            };
+            let _ = self.store.update_job(&id, patch).await;
+            slot.isi.lock().unwrap().akhir = Some(RelayState::Gagal { error });
+            tokio::time::sleep(SIMPAN_SELESAI).await;
+            self.jobs.lock().unwrap().remove(&id);
+            return;
+        }
         let akhir = match self.simpan(&id, &target, &outcome).await {
             Ok(report_id) => RelayState::Selesai { report_id },
             Err(e) => {
@@ -319,6 +340,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn new_check_from_same_person_cancels_the_abandoned_one() {
+        // Tab ditutup di tengah uji: uji baru langsung boleh, yang lama dibatalkan tanpa rapor.
+        let h = hub(Duration::from_secs(60)).await;
+        let t = detect_target("https://app.contoh.id/chat").unwrap();
+        let (lama, token_lama, _) = h.start(t.clone(), "pemohon", true).await.unwrap().unwrap();
+        while !matches!(h.poll(&lama, &token_lama), Some(RelayState::Kirim { .. })) {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let (baru, token, _) = h.start(t, "pemohon", true).await.unwrap().unwrap();
+        assert_ne!(lama, baru);
+        let mut status = None;
+        for _ in 0..400 {
+            let j = h.store.get_job(&lama).await.unwrap().unwrap();
+            if j.status == JobStatus::Gagal {
+                status = Some(j);
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let j = status.expect("job lama dibatalkan");
+        assert!(j.report_id.is_none());
+        let akhir = ekstensi(&h, &baru, &token, |_| Some("Halo!".into())).await;
+        assert!(matches!(akhir, RelayState::Selesai { .. }), "{akhir:?}");
+    }
+
+    #[tokio::test]
     async fn silent_extension_times_out_and_job_still_finishes() {
         let h = hub(Duration::from_millis(30)).await;
         let t = detect_target("https://app.contoh.id/chat").unwrap();
@@ -346,7 +393,6 @@ mod tests {
         assert!(h.poll(&job, "salah").is_none());
         assert!(h.poll(&job, "").is_none());
         assert!(h.poll("tidak-ada", &token).is_none());
-        assert_eq!(h.start(t.clone(), "pemohon", true).await.unwrap(), Err(RelayError::Sibuk));
         // Pemohon lain tetap boleh.
         assert!(h.start(t, "orang-lain", true).await.unwrap().is_ok());
         // Tunggu pesan pertama, lalu seq lama ditolak.

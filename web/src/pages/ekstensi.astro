@@ -1,0 +1,31 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Ekstensi Sniff: cek AI agent yang wajib login — Sniff"
+  description="Cek AI agent yang perlu login (ChatGPT, GPT kustom, chatbot di dashboard) langsung dari akunmu sendiri. Klik Sniff, tunggu beberapa menit, rapor keluar."
+  path="/ekstensi"
+>
+  <section class="dft-kepala">
+    <h1>Ekstensi Sniff</h1>
+    <p class="lead">Untuk agent yang perlu login, seperti GPT kustom di ChatGPT atau chatbot di dalam dashboard. Sniff mengujinya lewat akunmu sendiri, langsung di browser. Password kamu tidak pernah dibaca.</p>
+  </section>
+  <section class="berkas" aria-labelledby="h-pakai">
+    <h2 id="h-pakai">Cara pakai</h2>
+    <ol>
+      <li>Buka halaman chat agent yang mau dicek, dalam keadaan sudah login.</li>
+      <li>Klik ikon hidung Sniff di pojok kanan atas browser, lalu klik <strong>Cek agent ini</strong>.</li>
+      <li>Biarkan tab itu terbuka. Sniff mengirim beberapa pesan tes dan membaca balasannya sendiri. Setelah selesai, klik <strong>Buka rapor</strong>.</li>
+    </ol>
+    <p>Rapor dari ekstensi diberi tanda "Diuji lewat akun pengguna", karena balasan agent dibaca di browsermu, bukan oleh server Sniff.</p>
+  </section>
+  <section class="berkas" aria-labelledby="h-pasang">
+    <h2 id="h-pasang">Pasang di Chrome, Edge, atau Brave</h2>
+    <p>Ekstensi Sniff sedang menunggu tayang di toko ekstensi. Sementara itu, pasang manual:</p>
+    <ol>
+      <li><a href="/sniff-ekstensi.zip" download>Unduh ekstensi Sniff</a>, lalu ekstrak zip-nya.</li>
+      <li>Buka <code>chrome://extensions</code>, nyalakan <strong>Mode Developer</strong> di pojok kanan atas.</li>
+      <li>Klik <strong>Load unpacked</strong>, lalu pilih folder hasil ekstrak.</li>
+    </ol>
+  </section>
+</Base>

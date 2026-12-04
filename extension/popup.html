@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Sniff</title>
+<style>
+  body{margin:0;width:300px;font:15px/1.45 system-ui,sans-serif;background:#EFEDE8;color:#141414}
+  .isi{padding:16px 16px 14px;border:3px solid #141414;margin:6px;background:#FBFAF7;box-shadow:4px 4px 0 #141414}
+  .kepala{display:flex;align-items:center;gap:8px;margin:0 0 8px;font:700 20px Georgia,serif}
+  .kepala img{width:28px;height:28px}
+  p{margin:0 0 12px}
+  button{width:100%;padding:11px 12px;border:3px solid #141414;background:#9E1B1B;color:#FBFAF7;font:700 14px system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;box-shadow:3px 3px 0 #141414}
+  button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #141414}
+  .kecil{font-size:12.5px;color:#55524C;margin:10px 0 0}
+  .galat{color:#9E1B1B;font-weight:600;margin:10px 0 0}
+</style>
+</head>
+<body>
+<div class="isi">
+  <h1 class="kepala"><img src="ikon/48.png" alt="">Sniff</h1>
+  <p>Buka halaman chat agent yang mau dicek (sudah login), lalu klik tombol ini.</p>
+  <button id="cek" type="button">Cek agent ini</button>
+  <p id="galat" class="galat" hidden></p>
+  <p class="kecil">Sniff mengirim beberapa pesan tes ke agent dan membaca balasannya. Selesai dalam beberapa menit. Password kamu tidak pernah dibaca.</p>
+</div>
+<script src="popup.js"></script>
+</body>
+</html>

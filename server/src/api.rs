@@ -135,7 +135,7 @@ pub fn app(state: AppState, web_dist: Option<std::path::PathBuf>) -> Router {
             shell: shell.map(std::sync::Arc::new),
         };
         let mut pages = Router::new().route("/r/{id}", get(report_page));
-        for name in ["daftar", "admin"] {
+        for name in ["daftar", "admin", "ekstensi"] {
             let file = dir.join(name).join("index.html");
             pages = pages.route(
                 &format!("/{name}"),
@@ -634,10 +634,6 @@ async fn relay_start(
         Ok(Ok((job, token, total))) => {
             Json(json!({ "job": job, "token": token, "total": total })).into_response()
         }
-        Ok(Err(crate::relay::RelayError::Sibuk)) => err(
-            StatusCode::TOO_MANY_REQUESTS,
-            "Masih ada pengecekan yang berjalan. Tunggu sampai selesai dulu.",
-        ),
         Ok(Err(crate::relay::RelayError::Batas)) => err(
             StatusCode::TOO_MANY_REQUESTS,
             check_error_text(CheckError::BatasHarian),
@@ -1895,9 +1891,6 @@ mod tests {
         assert_eq!(s, StatusCode::NOT_FOUND);
         let (s, _) = call(&st, "GET", &url, None, &[]).await;
         assert_eq!(s, StatusCode::NOT_FOUND);
-        // Pemohon yang sama tidak boleh memulai uji kedua selama yang pertama berjalan.
-        let (s, _) = call(&st, "POST", "/api/relay/start", Some(r#"{"url":"https://chatgpt.com/g/g-abc"}"#), &[]).await;
-        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
         let h = [("x-uji-token", token.as_str()), ("content-type", "application/json")];
         let mut report = None;
         for _ in 0..2000 {
