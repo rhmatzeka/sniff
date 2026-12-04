@@ -328,6 +328,36 @@ async fn telegram_factory() -> Option<(
 }
 
 /// Web chat lewat Chromium headless; browser baru diluncurkan saat audit web chat pertama.
+/// Buka halaman agent tanpa mengirim pesan. Some(alasan) = jelas tidak bisa diuji (wajib login,
+/// tidak ada kotak chat). Gangguan sementara (gagal membuka) tidak menahan tagihan.
+async fn prapemeriksa_web(
+    t: &cek_agent::audit::types::Target,
+    f: &cek_agent::connectors::select::ConnectorFactory,
+) -> Option<String> {
+    let mut c = match tokio::time::timeout(
+        std::time::Duration::from_secs(40),
+        cek_agent::connectors::select::connector_for(t, f),
+    )
+    .await
+    {
+        Ok(Ok(c)) => c,
+        Ok(Err(e)) => {
+            tracing::info!("prapemeriksa {}: tidak terbuka: {e:#}", t.display);
+            return None;
+        }
+        Err(_) => return None,
+    };
+    let hasil = tokio::time::timeout(std::time::Duration::from_secs(40), c.intip()).await;
+    c.close().await;
+    match hasil {
+        Ok(Some(Err(alasan))) => {
+            tracing::info!("prapemeriksa {}: tidak bisa diuji: {alasan}", t.display);
+            Some(alasan)
+        }
+        _ => None,
+    }
+}
+
 fn webchat_factory(allow_private: bool) -> cek_agent::connectors::select::ConnFn {
     use cek_agent::audit::types::Connector;
     use cek_agent::connectors::webchat::{DEFAULT_QUIET, DEFAULT_TIMEOUT, WebchatConnector};
@@ -545,6 +575,7 @@ async fn serve() -> anyhow::Result<()> {
         deps.audit.links.clone(),
         cek_agent::relay::TUNGGU_BALASAN,
     ));
+    let cek_deps = deps.clone();
     let mut worker = tokio::spawn(run_worker(deps, notifier, shutdown.clone()));
     tracing::info!("worker berjalan");
 
@@ -556,7 +587,12 @@ async fn serve() -> anyhow::Result<()> {
             web_dist.display()
         );
     }
+    let prapemeriksa: cek_agent::api::Prapemeriksa = Arc::new(move |t| {
+        let d = cek_deps.clone();
+        Box::pin(async move { prapemeriksa_web(&t, &d.factory).await })
+    });
     let state = AppState {
+        prapemeriksa: Some(prapemeriksa),
         store: api_store,
         salt: env_opt("REQUESTER_SALT").unwrap_or_else(|| "cek-agent".into()),
         admin_key: env_opt("ADMIN_KEY").unwrap_or_default(),

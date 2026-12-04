@@ -35,7 +35,14 @@ pub struct AppState {
     pub owner: OwnerCfg,
     /// Uji lewat ekstensi Sniff (job relai di memori).
     pub relay: std::sync::Arc<crate::relay::RelayHub>,
+    /// Sebelum menagih audit: Some(alasan) kalau agent jelas tidak bisa diuji dari server
+    /// (mis. halaman chat wajib login). None di sini = lewati pemeriksaan.
+    pub prapemeriksa: Option<Prapemeriksa>,
 }
+
+pub type Prapemeriksa = std::sync::Arc<
+    dyn Fn(crate::audit::types::Target) -> futures::future::BoxFuture<'static, Option<String>> + Send + Sync,
+>;
 
 #[derive(Clone)]
 struct WebState {
@@ -574,6 +581,20 @@ async fn audit_order(
         Ok(None) => {}
         Err(e) => return internal(e),
     }
+    // Agent yang dari awal wajib login tidak bisa diuji server: jangan menagih, arahkan ke ekstensi.
+    if target.kind == TargetKind::Web
+        && let Some(cek) = &st.prapemeriksa
+        && let Some(alasan) = cek(target.clone()).await
+    {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(json!({
+                "error": format!("{alasan} Kamu tidak ditagih. Cek agent ini lewat akunmu sendiri dengan ekstensi Sniff."),
+                "needExtension": true,
+            })),
+        )
+            .into_response();
+    }
     let order_id = format!("cek-{}", uuid::Uuid::new_v4().simple());
     let pembeli = Pembeli { nama: "Pemesan audit", email: email.trim() };
     let return_url = format!("{}&order={order_id}", cfg.return_url);
@@ -693,6 +714,11 @@ async fn audit_order_status(State(st): State<AppState>, Path(id): Path<String>) 
             Ok(Some(job)) => {
                 v["job"] = job_json(&job);
                 v["jobId"] = json!(job_id);
+                if let Some(rid) = &job.report_id
+                    && let Ok(Some(r)) = st.store.get_report(rid).await
+                {
+                    v["verdict"] = json!(r.verdict);
+                }
             }
             Ok(None) => {}
             Err(e) => return internal(e),
@@ -775,6 +801,7 @@ mod tests {
     async fn state() -> AppState {
         let store = Store::connect("sqlite::memory:").await.unwrap();
         AppState {
+            prapemeriksa: None,
             relay: std::sync::Arc::new(crate::relay::RelayHub::new(
                 store.clone(),
                 None,
@@ -1658,6 +1685,27 @@ mod tests {
         assert_eq!(req.headers.get("authorization").unwrap(), "Bearer sk_test_kunci");
         let (code, _) = pesan_email(&st, "halo dunia", "a@b.id").await;
         assert_eq!(code, StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn login_walled_agent_is_not_billed() {
+        let (mut st, s, link) = order_setup(true).await;
+        st.prapemeriksa = Some(std::sync::Arc::new(|t: Target| {
+            Box::pin(async move {
+                (t.display == "chat.agent-orang-lain.com")
+                    .then(|| "Chatbot di halaman ini ada di balik login.".to_string())
+            })
+        }));
+        let (code, v) = pesan_email(&st, &link, "pemesan@contoh.id").await;
+        assert_eq!(code, StatusCode::UNPROCESSABLE_ENTITY, "{v}");
+        assert_eq!(v["needExtension"], true);
+        assert!(v["error"].as_str().unwrap().contains("tidak ditagih"));
+        let t = detect_target(&link).unwrap();
+        assert!(st.store.latest_order(&t.id).await.unwrap().is_none());
+        assert!(s.received_requests().await.unwrap().is_empty());
+        // Agent lain yang lolos pemeriksaan tetap bisa dipesan.
+        let (code, _) = pesan_email(&st, "https://chat.agent-lain.com/", "a@b.id").await;
+        assert_eq!(code, StatusCode::OK);
     }
 
     #[tokio::test]
