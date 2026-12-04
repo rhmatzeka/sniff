@@ -167,6 +167,7 @@ pub fn api_router(state: AppState) -> Router {
         .route("/api/reports/{id}/flag", post(flag))
         .route("/api/owner/price", get(owner_price))
         .route("/api/audit/order", post(audit_order))
+        .route("/api/audit/order/{id}", get(audit_order_status))
         .route("/api/owner/paymenku", post(owner_paymenku))
         .route("/api/admin/flags", get(admin_flags))
         .route("/api/admin/pemilik", get(admin_pemilik))
@@ -561,12 +562,16 @@ async fn audit_order(
         )
         .await
     {
-        Ok(Some(o)) => return Json(json!({ "redirectUrl": o.redirect_url })).into_response(),
+        Ok(Some(o)) => {
+            return Json(json!({ "redirectUrl": o.redirect_url, "orderId": o.order_id }))
+                .into_response();
+        }
         Ok(None) => {}
         Err(e) => return internal(e),
     }
     let order_id = format!("cek-{}", uuid::Uuid::new_v4().simple());
     let pembeli = Pembeli { nama: "Pemesan audit", email: email.trim() };
+    let return_url = format!("{}&order={order_id}", cfg.return_url);
     let url = match create_qris_transaction_at(
         &cfg.client,
         &cfg.paymenku_url,
@@ -574,7 +579,7 @@ async fn audit_order(
         cfg.price_idr,
         key,
         &pembeli,
-        &cfg.return_url,
+        &return_url,
     )
     .await
     {
@@ -594,7 +599,28 @@ async fn audit_order(
     {
         return internal(e);
     }
-    Json(json!({ "redirectUrl": url, "display": target.display })).into_response()
+    Json(json!({ "redirectUrl": url, "display": target.display, "orderId": order_id })).into_response()
+}
+
+/// Status pesanan audit mendalam: sudah lunas atau belum, lalu progres job dan rapornya.
+async fn audit_order_status(State(st): State<AppState>, Path(id): Path<String>) -> Response {
+    let (paid, display, job_id) = match st.store.order_status(&id).await {
+        Ok(Some(o)) => o,
+        Ok(None) => return err(StatusCode::NOT_FOUND, "Pesanan tidak ditemukan."),
+        Err(e) => return internal(e),
+    };
+    let mut v = json!({ "paid": paid, "display": display });
+    if let Some(job_id) = job_id {
+        match st.store.get_job(&job_id).await {
+            Ok(Some(job)) => {
+                v["job"] = job_json(&job);
+                v["jobId"] = json!(job_id);
+            }
+            Ok(None) => {}
+            Err(e) => return internal(e),
+        }
+    }
+    Json(v).into_response()
 }
 
 #[derive(Deserialize, Default)]
@@ -1756,6 +1782,61 @@ mod tests {
         assert_eq!(hitung().await, 1, "satu job deep per pembayaran, notifikasi ganda tidak menambah");
         bayar(&st, "cek-kedua").await;
         assert_eq!(hitung().await, 2);
+    }
+
+    #[tokio::test]
+    async fn order_returns_id_and_return_url_carries_it() {
+        let (st, s, link) = order_setup(true).await;
+        let (code, v) = pesan_email(&st, &link, "a@b.id").await;
+        assert_eq!(code, StatusCode::OK, "{v}");
+        let id = v["orderId"].as_str().expect("orderId").to_string();
+        assert!(id.starts_with("cek-"));
+        let req = s.received_requests().await.unwrap().into_iter().next().unwrap();
+        let body: serde_json::Value = serde_json::from_slice(&req.body).unwrap();
+        assert!(
+            body["return_url"].as_str().unwrap().ends_with(&format!("&order={id}")),
+            "{}",
+            body["return_url"]
+        );
+        // Tagihan yang dipakai ulang tetap menyebut pesanan yang sama.
+        let (_, v2) = pesan_email(&st, &link, "a@b.id").await;
+        assert_eq!(v2["orderId"], id);
+    }
+
+    #[tokio::test]
+    async fn order_status_follows_payment_and_job() {
+        let (st, _s, link) = order_setup(true).await;
+        let (s, _) = call(&st, "GET", "/api/audit/order/cek-tidak-ada", None, &[]).await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+        let id = pesan(&st, &link).await;
+        let url = format!("/api/audit/order/{id}");
+        let (s, b) = call(&st, "GET", &url, None, &[]).await;
+        assert_eq!(s, StatusCode::OK);
+        let v = json(&b);
+        assert_eq!(v["paid"], false, "{v}");
+        assert!(v.get("job").is_none());
+        assert_eq!(v["display"], "chat.agent-orang-lain.com");
+        assert_eq!(bayar(&st, &id).await, StatusCode::OK);
+        let (_, b) = call(&st, "GET", &url, None, &[]).await;
+        let v = json(&b);
+        assert_eq!(v["paid"], true, "{v}");
+        assert_eq!(v["job"]["status"], "antre", "{v}");
+        let job_id = v["jobId"].as_str().unwrap().to_string();
+        let job = st.store.get_job(&job_id).await.unwrap().unwrap();
+        assert!(job.deep);
+        st.store
+            .update_job(
+                &job_id,
+                JobPatch {
+                    status: Some(JobStatus::Selesai),
+                    report_id: Some("rapor-1".into()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let (_, b) = call(&st, "GET", &url, None, &[]).await;
+        assert_eq!(json(&b)["job"]["reportId"], "rapor-1");
     }
 
     #[tokio::test]

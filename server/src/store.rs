@@ -625,6 +625,24 @@ impl Store {
         row.map(OrderRow::into_order).transpose()
     }
 
+    /// Status pesanan untuk halaman /daftar: (lunas, nama agent, id job audit mendalamnya).
+    pub async fn order_status(&self, order_id: &str) -> Result<Option<(bool, String, Option<String>)>> {
+        let row: Option<(Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT paid_at, target, job_id FROM orders WHERE order_id = ?",
+        )
+        .bind(order_id)
+        .fetch_optional(&self.pool)
+        .await?;
+        let Some((paid_at, target, job_id)) = row else {
+            return Ok(None);
+        };
+        let display = target
+            .and_then(|t| serde_json::from_str::<Target>(&t).ok())
+            .map(|t| t.display)
+            .unwrap_or_default();
+        Ok(Some((paid_at.is_some(), display, job_id)))
+    }
+
     /// Tandai pesanan lunas dan buat tepat satu job `deep` (satu transaksi). Pesanan apa pun yang
     /// pernah diterbitkan untuk target boleh dilunasi; nominal yang dibayar minimal sebesar
     /// nominal pesanan itu sendiri (biaya QRIS bisa ditanggung pembeli, jadi boleh lebih).
@@ -677,6 +695,11 @@ impl Store {
         .bind(ts(now))
         .execute(&mut *tx)
         .await?;
+        sqlx::query("UPDATE orders SET job_id = ? WHERE order_id = ?")
+            .bind(&id)
+            .bind(order_id)
+            .execute(&mut *tx)
+            .await?;
         tx.commit().await?;
         Ok(Some(Job {
             id,
