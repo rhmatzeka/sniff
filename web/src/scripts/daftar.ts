@@ -1,33 +1,14 @@
-// Halaman /daftar: minta kode bukti kepemilikan, cek, lalu lanjut ke pembayaran QRIS.
-interface Klaim {
-  code: string;
-  kind: 'web';
-  fileUrl?: string | null;
-}
-interface Jawab {
-  error?: string;
-  redirectUrl?: string;
-  paid?: boolean;
-  needEmail?: boolean;
-}
+// Halaman /daftar: pesan audit mendalam untuk agent apa saja, lalu bayar QRIS di Paymenku.
+export {};
 
-const $ = <T extends HTMLElement>(id: string): T | null => document.getElementById(id) as T | null;
-const form = $<HTMLFormElement>('form-klaim');
-const input = $<HTMLInputElement>('tautan');
-const langkah = $('langkah-pasang');
-const petunjuk = $('petunjuk');
-const kode = $('kode');
-const alamat = $('alamat-berkas');
-const sudah = $<HTMLButtonElement>('sudah');
-const info = $('pemilik-status');
-const harga = $('harga');
-const email = $<HTMLInputElement>('email');
-const bayar = $('langkah-bayar');
+const form = document.getElementById('form-audit') as HTMLFormElement | null;
 const alur = document.querySelector<HTMLElement>('.dft-permohonan');
-const tahap = (n: number): void => {
-  if (alur) alur.dataset['tahap'] = String(n);
-};
+const link = document.getElementById('tautan') as HTMLInputElement | null;
+const email = document.getElementById('email') as HTMLInputElement | null;
+const tombol = document.getElementById('bayar') as HTMLButtonElement | null;
+const info = document.getElementById('dft-status');
 const ERR = 'Ada gangguan di server. Coba lagi sebentar lagi.';
+const KUNCI = 'sniff-audit-link';
 
 function kabar(teks: string, galat = false): void {
   if (!info) return;
@@ -35,74 +16,78 @@ function kabar(teks: string, galat = false): void {
   info.classList.toggle('galat', galat);
 }
 
-async function kirim(
-  url: string,
-  link: string,
-  tambahan: Record<string, string> = {},
-): Promise<{ ok: boolean; data: Jawab & Partial<Klaim> }> {
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ link, ...tambahan }),
-    });
-    const data = (await res.json().catch(() => ({}))) as Jawab & Partial<Klaim>;
-    return { ok: res.ok, data };
-  } catch {
-    return { ok: false, data: { error: ERR } };
-  }
+function tahap(n: number): void {
+  if (alur) alur.dataset['tahap'] = String(n);
 }
 
 fetch('/api/owner/price')
   .then((r) => (r.ok ? (r.json() as Promise<{ label: string }>) : null))
   .then((p) => {
     if (!p) return;
-    if (harga) harga.textContent = p.label;
-    for (const el of document.querySelectorAll('.dft-harga-teks')) el.textContent = p.label;
+    for (const el of document.querySelectorAll('#harga, .dft-harga-teks')) el.textContent = p.label;
   })
   .catch(() => {});
 
+link?.addEventListener('input', () => tahap(link.value.trim() ? 2 : 1));
+
 form?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  if (!input || !langkah || !petunjuk || !kode) return;
-  kabar('Membuat kode…');
-  const { ok, data } = await kirim('/api/owner/claim', input.value.trim());
-  if (!ok || !data.code) {
+  if (!link || !email || !tombol) return;
+  const l = link.value.trim();
+  if (!l) {
+    kabar('Tempel dulu link agent yang mau diaudit.', true);
+    link.focus();
+    return;
+  }
+  if (!email.value.trim()) {
+    kabar('Isi email untuk bukti pembayaran.', true);
+    email.focus();
+    return;
+  }
+  tombol.disabled = true;
+  kabar('Membuat tagihan QRIS…');
+  try {
+    const res = await fetch('/api/audit/order', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ link: l, email: email.value.trim() }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { redirectUrl?: string; error?: string; needEmail?: boolean };
+    if (res.ok && data.redirectUrl) {
+      try {
+        sessionStorage.setItem(KUNCI, l);
+      } catch {
+        /* mode privat: abaikan */
+      }
+      kabar('Membuka halaman pembayaran…');
+      location.href = data.redirectUrl;
+      return;
+    }
+    if (data.needEmail) email.focus();
+    else link.focus();
     kabar(data.error ?? ERR, true);
-    return;
+  } catch {
+    kabar(ERR, true);
   }
-  kode.textContent = data.code;
-  petunjuk.textContent = 'Langkah 2: buktikan kamu pemilik agent ini. Ini kode kamu:';
-  if (alamat) alamat.textContent = data.fileUrl ?? 'https://situskamu.id/.well-known/cek-agent.txt';
-  langkah.hidden = false;
-  if (bayar) bayar.hidden = false;
-  tahap(2);
-  kabar('');
-});
-
-sudah?.addEventListener('click', async () => {
-  if (!input) return;
-  sudah.disabled = true;
-  kabar('Memeriksa kode…');
-  const { ok, data } = await kirim('/api/owner/verify', input.value.trim(), { email: email?.value.trim() ?? '' });
-  sudah.disabled = false;
-  if (ok && data.redirectUrl) {
-    tahap(3);
-    kabar('Terverifikasi. Membuka halaman pembayaran…');
-    location.href = data.redirectUrl;
-    return;
-  }
-  if (ok && data.paid) {
-    tahap(4);
-    kabar('Pemilik sudah terverifikasi dan sudah membayar. Audit mendalam sedang atau sudah berjalan.');
-    return;
-  }
-  if (data.needEmail) email?.focus();
-  kabar(data.error ?? ERR, true);
+  tombol.disabled = false;
 });
 
 // Kembali dari halaman bayar Paymenku.
-if (new URLSearchParams(location.search).get('bayar') === 'selesai') {
-  tahap(4);
-  kabar('Terima kasih. Begitu pembayaran terkonfirmasi, audit mendalam langsung berjalan dan rapornya muncul di halaman rapor agent kamu.');
+if (new URLSearchParams(location.search).get('bayar') === 'selesai' && info) {
+  tahap(3);
+  let l = '';
+  try {
+    l = sessionStorage.getItem(KUNCI) ?? '';
+  } catch {
+    /* abaikan */
+  }
+  info.replaceChildren(
+    'Terima kasih. Begitu pembayaran terkonfirmasi, audit mendalam langsung berjalan. Dalam beberapa menit, tempel lagi link agent-nya di beranda untuk membuka rapornya.',
+  );
+  if (l) {
+    const p = document.createElement('p');
+    p.className = 'dft-link-dipesan';
+    p.textContent = l;
+    info.append(p);
+  }
 }
