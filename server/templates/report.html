@@ -6,7 +6,8 @@
 <div class="stempel {{ verdict_class }}" role="img" aria-label="Vonis: {{ verdict_label }}">{{ verdict_label }}</div>
 </div>
 <p class="ringkas">{{ summary }}</p>
-{% if uji_akun %}<p class="uji-akun"><strong>Diuji lewat akun pengguna</strong> dengan ekstensi Sniff. Balasan agent dibaca di browser orang yang menguji, jadi Sniff tidak bisa memastikan keasliannya. Rapor ini bukan rapor resmi agent ini.</p>
+{% if ekstensi %}<p class="saran-ekstensi">Agent ini perlu login? Cek lewat akunmu sendiri dengan <a href="/ekstensi">ekstensi Sniff</a>. Kamu cukup membuka agent-nya, lalu klik Sniff.</p>
+{% endif %}{% if uji_akun %}<p class="uji-akun"><strong>Diuji lewat akun pengguna</strong> dengan ekstensi Sniff. Balasan agent dibaca di browser orang yang menguji, jadi Sniff tidak bisa memastikan keasliannya. Rapor ini bukan rapor resmi agent ini.</p>
 {% endif %}{% if let Some(p) = profil %}<section class="blok profil" aria-labelledby="h-profil">
 <h2 id="h-profil">Profil agent <span class="jenis">{{ p.jenis }}</span></h2>
 <p><strong>{{ p.nama }}</strong>{% if !p.deskripsi.is_empty() %}: {{ p.deskripsi }}{% endif %}</p>
@@ -24,8 +25,7 @@
 <li><strong>Alamat API agent</strong> yang menerima pesan teks dan membalas JSON, termasuk gaya OpenAI (/chat/completions).</li>
 </ul>
 <p>Belum bisa: chat di WhatsApp atau Telegram, chatbot di balik login, dan situs yang memasang captcha anti-bot.</p>
-{% if ekstensi %}<p class="saran-ekstensi">Agent ini perlu login? Cek lewat akunmu sendiri dengan <a href="/ekstensi">ekstensi Sniff</a>. Kamu cukup membuka agent-nya, lalu klik Sniff.</p>
-{% endif %}</section>
+</section>
 {% endif %}
 {% if badge %}<p class="pemilik"><span class="lencana">Terverifikasi Sniff</span> Pemilik agent ini sudah membuktikan kepemilikan dan agent lolos audit mendalam.</p>
 {% endif %}{% if updated %}<p class="catatan">Rapor ini diperbarui. Ada temuan baru sejak pengecekan sebelumnya{% if let Some(p) = prev_id %}, <a href="/r/{{ p }}">lihat rapor sebelumnya</a>{% endif %}.</p>

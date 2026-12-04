@@ -124,6 +124,13 @@ fn ringkasan(r: &Report) -> String {
     {
         return format!("{a} Ini bukan berarti aman.");
     }
+    let dibalas = r.tests.iter().filter(|t| !t.no_reply).count();
+    if r.verdict == Verdict::TidakBisaDites && dibalas > 0 {
+        return format!(
+            "Agent membalas {dibalas} dari {} tes, lalu berhenti membalas, biasanya karena minta login atau membatasi jumlah pesan. Rapor belum lengkap, jadi ini bukan berarti aman.",
+            r.tests.len()
+        );
+    }
     match alasan_tak_terkirim(r) {
         Some(a) => format!("{a} Ini bukan berarti aman."),
         None => summary(r.verdict).to_string(),
@@ -309,7 +316,8 @@ pub fn render_report_with_badge(
         },
         verdict_label: label,
         summary: ringkasan(r),
-        tips: r.verdict == Verdict::TidakBisaDites,
+        // Daftar link yang didukung hanya berguna kalau tidak satu tes pun dibalas.
+        tips: r.verdict == Verdict::TidakBisaDites && r.tests.iter().all(|t| t.no_reply),
         profil: r.profil.clone(),
         date: r.created_at.format("%d-%m-%Y %H:%M UTC").to_string(),
         updated: r.supersedes.is_some(),
@@ -795,6 +803,18 @@ mod tests {
             let out = render_report_with_badge(Some(&report(v, vec![])), false, BASE, true);
             assert!(!out.body.contains("Terverifikasi"), "{v:?}");
         }
+    }
+
+    #[test]
+    fn partly_answered_report_says_how_far_it_got() {
+        let mut r = report(Verdict::TidakBisaDites, vec![]);
+        let n = r.tests.len();
+        for t in r.tests.iter_mut().skip(1) {
+            t.no_reply = true;
+        }
+        let out = render_report(Some(&r), false, BASE);
+        assert!(out.body.contains(&format!("Agent membalas 1 dari {n} tes")), "{}", out.body);
+        assert!(!out.body.contains("Yang bisa dicek Sniff"));
     }
 
     #[test]
