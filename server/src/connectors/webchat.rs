@@ -1220,6 +1220,10 @@ fn extract_reply(before: &str, after: &str, sent: &str) -> Option<String> {
 
 #[async_trait]
 impl Connector for WebchatConnector {
+    async fn intip(&mut self) -> Option<Result<String, String>> {
+        Some(WebchatConnector::intip(self).await)
+    }
+
     async fn send(&mut self, text: &str) -> Option<String> {
         // Batas keras: timeout + sedikit ruang untuk CDP, supaya tidak pernah menggantung. Pesan
         // pertama boleh lebih lama: membuka widget chat (klik gelembung, tunggu iframe) dulu.

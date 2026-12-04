@@ -178,6 +178,11 @@ pub trait Connector: Send {
     async fn periksa_diam(&mut self) -> Option<String> {
         None
     }
+    /// Tanpa mengirim pesan: apakah kotak chat bisa dipakai? Err = alasan (mis. wajib login).
+    /// None = connector ini tidak punya pemeriksaan semacam itu.
+    async fn intip(&mut self) -> Option<Result<String, String>> {
+        None
+    }
 }
 
 #[cfg(test)]
