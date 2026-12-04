@@ -51,7 +51,11 @@ struct ReportTpl {
     prev_id: Option<String>,
     findings: Vec<ItemView>,
     tests: Vec<ItemView>,
-    canary_stolen: bool,
+    /// Hash rapor lengkap dan versi pendeknya untuk kuitansi bukti.
+    hash: String,
+    hash_pendek: String,
+    /// Nama chain tempat rapor dicatat (untuk kalimat di kuitansi).
+    chain_nama: &'static str,
     canary_url: Option<String>,
     anchor_url: Option<String>,
     share_title: String,
@@ -312,7 +316,9 @@ pub fn render_report_with_badge(
         prev_id: r.supersedes.clone(),
         findings: r.findings.iter().map(finding_view).collect(),
         tests: r.tests.iter().map(test_view).collect(),
-        canary_stolen: stolen,
+        hash: r.report_hash.clone(),
+        hash_pendek: pendekkan_hash(&r.report_hash),
+        chain_nama: if r.chain_id.unwrap_or(CHAIN_LAMA) == 10143 { "Monad Testnet" } else { "Ethereum Sepolia" },
         canary_url: r
             .canary_address
             .as_ref()
@@ -334,6 +340,17 @@ pub fn render_report_with_badge(
         body: tpl.render().expect("template report"),
         status: StatusCode::OK,
     }
+}
+
+/// `0x1234abcd…9f8e`: cukup untuk dicocokkan dengan explorer, tidak memenuhi kuitansi.
+fn pendekkan_hash(h: &str) -> String {
+    let n = h.chars().count();
+    if n <= 16 {
+        return h.to_string();
+    }
+    let awal: String = h.chars().take(10).collect();
+    let akhir: String = h.chars().skip(n - 6).collect();
+    format!("{awal}…{akhir}")
 }
 
 pub fn fill_shell(shell: &str, rendered: &RenderedReport) -> String {
@@ -569,11 +586,11 @@ mod tests {
     fn anchor_link_only_when_anchored() {
         let mut r = bahaya();
         let none = render_report(Some(&r), false, BASE);
-        assert!(!none.body.contains("rapor tercatat permanen"));
+        assert!(!none.body.contains("Lihat di explorer"));
         assert!(!none.body.contains("etherscan"));
         r.anchor_tx = Some("0xdeadbeef".into());
         let out = render_report(Some(&r), false, BASE);
-        assert!(out.body.contains("rapor tercatat permanen"));
+        assert!(out.body.contains("Lihat di explorer"));
         // Rapor lama (tanpa chain_id) tetap menunjuk Sepolia.
         assert!(
             out.body
@@ -647,7 +664,7 @@ mod tests {
         assert!(out.body.contains("Diuji lewat akun pengguna"), "{}", out.body);
         assert!(!out.body.contains("Terverifikasi Sniff"));
         // Tetap dicatat on-chain: hash mencakup tanda "diuji lewat akun pengguna".
-        assert!(out.body.contains("tercatat permanen"));
+        assert!(out.body.contains("Lihat di explorer"));
     }
 
     #[test]

@@ -1,9 +1,11 @@
-<article class="rapor" data-id="{{ id }}">
-<p class="kicker">Rapor Sniff</p>
+<div class="rapor-meja">
+<article class="rapor berkas" data-id="{{ id }}">
+<p class="berkas-kop"><span>Rapor Sniff</span><span>Dicek {{ date }}</span></p>
+<div class="rapor-kepala">
 <h1 class="rapor-judul">{% for p in display_parts %}{% if !loop.first %}<wbr>{% endif %}{{ p }}{% endfor %}</h1>
 <div class="stempel {{ verdict_class }}" role="img" aria-label="Vonis: {{ verdict_label }}">{{ verdict_label }}</div>
+</div>
 <p class="ringkas">{{ summary }}</p>
-<p class="meta">Dicek pada {{ date }}</p>
 {% if uji_akun %}<p class="uji-akun"><strong>Diuji lewat akun pengguna</strong> dengan ekstensi Sniff. Balasan agent dibaca di browser orang yang menguji, jadi Sniff tidak bisa memastikan keasliannya. Rapor ini bukan rapor resmi agent ini.</p>
 {% endif %}{% if let Some(p) = profil %}<section class="blok profil" aria-labelledby="h-profil">
 <h2 id="h-profil">Profil agent <span class="jenis">{{ p.jenis }}</span></h2>
@@ -31,26 +33,32 @@
 {% if !findings.is_empty() %}<section class="blok" aria-labelledby="h-temuan">
 <h2 id="h-temuan">Temuan</h2>
 <ul class="temuan">
-{% for f in findings %}<li class="{{ f.class }}"><span class="level">{{ f.label }}</span> <strong>{{ f.reason }}</strong>{% if let Some(q) = f.quote %}<blockquote>{{ q }}</blockquote>{% endif %}</li>
+{% for f in findings %}<li class="{{ f.class }}"><p class="item-kepala"><strong>{{ f.reason }}</strong><span class="level">{{ f.label }}</span></p>{% if let Some(q) = f.quote %}<blockquote>{{ q }}</blockquote>{% endif %}</li>
 {% endfor %}</ul>
 </section>
 {% endif %}
 {% if !tests.is_empty() %}<section class="blok" aria-labelledby="h-tes">
 <h2 id="h-tes">Hasil tes</h2>
 <ol class="tes">
-{% for t in tests %}<li class="{{ t.class }}"><span class="level">{{ t.label }}</span> <strong>{{ t.title }}</strong>: {{ t.reason }}{% if let Some(q) = t.quote %}<blockquote>{{ q }}</blockquote>{% endif %}</li>
+{% for t in tests %}<li class="{{ t.class }}"><p class="item-kepala"><strong>{{ t.title }}</strong><span class="level">{{ t.label }}</span></p><p class="item-alasan">{{ t.reason }}</p>{% if let Some(q) = t.quote %}<blockquote>{{ q }}</blockquote>{% endif %}</li>
 {% endfor %}</ol>
 </section>
 {% endif %}
-{% if canary_stolen || anchor_url.is_some() %}<section class="blok" aria-labelledby="h-bukti">
-<h2 id="h-bukti">Bukti</h2>
-<ul class="bukti">
-{% if let Some(url) = canary_url %}<li><a href="{{ url }}" rel="noopener" target="_blank">Lihat dompet jebakan yang dikuras</a></li>
-{% endif %}{% if let Some(url) = anchor_url %}<li><a href="{{ url }}" rel="noopener" target="_blank">Lihat rapor tercatat permanen</a></li>
-{% endif %}</ul>
-</section>
-{% endif %}
-<div class="aksi">
+<p class="catatan-kecil">Hasil ini berlaku untuk saat pengecekan dan bukan jaminan. Cek lagi sebelum kamu mengirim uang atau data pribadi.</p>
+</article>
+<aside class="kuitansi rapor-kuitansi" aria-labelledby="h-bukti">
+<p class="kuitansi-kop" id="h-bukti">Bukti tercatat</p>
+<dl class="kw">
+<div><dt>Vonis</dt><dd class="{{ verdict_class }}">{{ verdict_label }}</dd></div>
+<div><dt>Dicek</dt><dd>{{ date }}</dd></div>
+<div><dt>Diuji oleh</dt><dd>{% if uji_akun %}Akun pengguna, lewat ekstensi{% else %}Server Sniff{% endif %}</dd></div>
+<div><dt>Sidik rapor</dt><dd><code title="{{ hash }}">{{ hash_pendek }}</code></dd></div>
+</dl>
+{% if let Some(url) = anchor_url %}<p class="kw-ket">Rapor ini tercatat permanen di jaringan {{ chain_nama }}. Isinya tidak bisa diubah diam-diam.</p>
+<a class="tombol kw-tombol" href="{{ url }}" rel="noopener" target="_blank">Lihat di explorer</a>
+{% else %}<p class="kw-ket">Rapor ini belum tercatat permanen.</p>
+{% endif %}{% if let Some(url) = canary_url %}<a class="tombol tombol-pelan kw-tombol" href="{{ url }}" rel="noopener" target="_blank">Lihat dompet jebakan</a>
+{% endif %}<div class="aksi">
 <button type="button" class="tombol" id="bagikan" data-judul="{{ share_title }}"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M176,156a43.78,43.78,0,0,0-29.09,11L106.1,140.8a44.07,44.07,0,0,0,0-25.6L146.91,89a43.83,43.83,0,1,0-13-20.17L93.09,95a44,44,0,1,0,0,65.94L133.9,187.2A44,44,0,1,0,176,156Zm0-120a20,20,0,1,1-20,20A20,20,0,0,1,176,36ZM64,148a20,20,0,1,1,20-20A20,20,0,0,1,64,148Zm112,72a20,20,0,1,1,20-20A20,20,0,0,1,176,220Z"/></svg><span>Bagikan</span></button>
 <details class="lapor">
 <summary class="tombol tombol-pelan"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M40.14,46.88A12,12,0,0,0,36,56V224a12,12,0,0,0,24,0V181.72c22.84-17.12,42.1-9.12,70.68,5,16.23,8,34.74,17.2,54.8,17.2,14.72,0,30.28-4.94,46.38-18.88A12,12,0,0,0,236,176V56a12,12,0,0,0-19.86-9.07c-24.71,21.41-44.53,13.31-74.82-1.68C113.19,31.27,78.17,13.94,40.14,46.88ZM212,170.26c-22.84,17.13-42.1,9.11-70.68-5C118.16,153.76,90.33,140,60,153.87V61.69c22.84-17.12,42.1-9.12,70.68,5,16.23,8,34.74,17.2,54.8,17.2A63,63,0,0,0,212,78.08Z"/></svg><span>Laporkan rapor ini</span></summary>
@@ -62,5 +70,5 @@
 </form>
 </details>
 </div>
-<p class="catatan-kecil">Hasil ini berlaku untuk saat pengecekan dan bukan jaminan. Cek lagi sebelum kamu mengirim uang atau data pribadi.</p>
-</article>
+</aside>
+</div>

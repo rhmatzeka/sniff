@@ -166,6 +166,50 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 .admin-form{display:flex;gap:.6rem;flex-wrap:wrap;margin:1rem 0}
 .admin-form input{flex:1 1 14rem;width:auto}
 .rapor-kosong{text-align:center}
+/* rapor: map berkas + kuitansi bukti (gaya yang sama dengan /daftar) */
+.rapor-meja{display:grid;grid-template-columns:minmax(0,1fr);gap:2.6rem;max-width:68rem;margin:2.2rem auto 1rem;align-items:start}
+.rapor-meja .rapor{max-width:none;margin:0;rotate:-.25deg;overflow-wrap:anywhere;box-sizing:border-box}
+.rapor-meja .rapor-judul{font-size:clamp(2.2rem,7vw,3.6rem);margin:.5rem 0 .2rem;line-height:1.02}
+.rapor-meja .stempel{margin:1rem 0 1.4rem .2rem;background:rgba(251,250,247,.6)}
+.rapor-meja .ringkas{font-size:1.12rem;font-weight:600;max-width:36rem;margin:0 0 1rem}
+.rapor-meja .uji-akun{background:var(--putih);rotate:.5deg;box-shadow:3px 3px 0 rgba(20,20,20,.18);font-size:.95rem}
+.rapor-meja .blok{margin-top:2rem}
+.rapor-meja .blok h2{font-family:"Imbue",var(--judul);font-weight:600;font-size:1.6rem;line-height:1.1;border-bottom:2px solid var(--tinta);padding-bottom:.25rem;margin-bottom:.2rem}
+.lv-aman{--c:var(--hijau)}.lv-hati{--c:#7a5a1c}.lv-bahaya{--c:var(--merah)}.lv-diam{--c:var(--abu)}
+.rapor-meja .tes{display:block;counter-reset:bukti}
+.rapor-meja .tes li,.rapor-meja .temuan li{position:relative;border:0;border-bottom:1.5px dashed rgba(20,20,20,.3);background:none;padding:.9rem 0 1rem 3.2rem}
+.rapor-meja .tes li:last-child,.rapor-meja .temuan li:last-child{border-bottom:0}
+.rapor-meja .tes li{counter-increment:bukti}
+.rapor-meja .tes li::before{content:counter(bukti);position:absolute;left:0;top:.8rem;width:2.2rem;height:2.2rem;display:grid;place-items:center;border:2.5px solid var(--c);border-radius:50%;font-family:var(--judul);font-size:1.1rem;line-height:1;color:var(--c);background:var(--kartu,var(--kertas))}
+.rapor-meja .tes li.lv-bahaya::before{background:var(--merah);color:var(--putih)}
+.rapor-meja .temuan{display:block}
+.rapor-meja .temuan li{padding-left:1rem;border-left:6px solid var(--c)}
+.item-kepala{display:flex;justify-content:space-between;align-items:baseline;gap:.8rem;margin:0}
+.item-kepala strong{font-family:"Imbue",var(--judul);font-weight:600;font-size:1.4rem;line-height:1.1}
+.temuan .item-kepala strong{font-family:var(--badan);font-weight:700;font-size:1.02rem;line-height:1.4}
+.item-kepala .level{flex:none;margin:0;color:var(--c)}
+.item-alasan{margin:.3rem 0 0;max-width:38rem}
+.rapor-meja blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:4px solid var(--c,var(--ochre));background:rgba(20,20,20,.045);font-size:.97rem}
+.rapor-meja .catatan-kecil{margin:1.4rem 0 0;padding-top:.8rem;border-top:2px solid var(--tinta)}
+.rapor-kuitansi{rotate:1deg}
+.kw{margin:0;font-size:.92rem}
+.kw>div{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;padding:.45rem 0;border-bottom:1.5px dashed rgba(20,20,20,.35)}
+.kw dt{color:var(--abu);white-space:nowrap}
+.kw dd{margin:0;font-weight:700;text-align:right}
+.kw dd.v-aman,.kw dd.v-hati,.kw dd.v-bahaya,.kw dd.v-diam{font-family:var(--judul);font-size:1.15rem;text-transform:uppercase;letter-spacing:.06em}
+.kw code{font-size:.82rem;font-weight:600;overflow-wrap:anywhere}
+.kw-ket{margin:1rem 0 .8rem;font-size:.92rem}
+.rapor-kuitansi .tombol{display:flex;width:100%;justify-content:center;min-height:2.8rem;padding-inline:.6rem;font-size:.74rem;letter-spacing:.06em;white-space:nowrap;box-shadow:3px 3px 0 var(--tinta)}
+.kw-tombol{margin-bottom:.7rem}
+.rapor-kuitansi .aksi{flex-direction:column;align-items:stretch;gap:.7rem;margin-top:.4rem}
+.rapor-kuitansi .lapor{flex:none}
+@media(min-width:620px){
+  .rapor-meja .rapor{padding:1.6rem 1.9rem 1.3rem}
+  .rapor-kepala{display:flex;justify-content:space-between;align-items:center;gap:1.2rem 2rem;margin-bottom:1rem}
+  .rapor-meja .rapor-kepala .rapor-judul{margin:0;min-width:0}
+  .rapor-meja .rapor-kepala .stempel{flex:none;margin:.6rem .4rem .6rem 0}
+}
+@media(min-width:900px){.rapor-meja{grid-template-columns:minmax(0,1fr) 19rem}.rapor-kuitansi{position:sticky;top:6.5rem}}
 @media(min-width:760px){
   body{font-size:1.125rem}
   .rapor{padding:2.2rem 2.4rem}
