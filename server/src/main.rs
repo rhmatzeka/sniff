@@ -507,6 +507,12 @@ async fn serve() -> anyhow::Result<()> {
         )),
         None => Arc::new(LogNotifier),
     };
+    let relay = Arc::new(cek_agent::relay::RelayHub::new(
+        deps.store.clone(),
+        deps.audit.judge.clone(),
+        deps.audit.links.clone(),
+        cek_agent::relay::TUNGGU_BALASAN,
+    ));
     let mut worker = tokio::spawn(run_worker(deps, notifier, shutdown.clone()));
     tracing::info!("worker berjalan");
 
@@ -525,6 +531,7 @@ async fn serve() -> anyhow::Result<()> {
         public_base_url: env_opt("PUBLIC_BASE_URL").unwrap_or_default(),
         shutdown: shutdown.clone(),
         owner,
+        relay,
     };
     let app = app(state, web_dist.is_dir().then_some(web_dist));
     let port: u16 = env_opt("PORT").and_then(|p| p.parse().ok()).unwrap_or(8080);

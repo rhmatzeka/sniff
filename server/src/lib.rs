@@ -10,6 +10,7 @@ pub mod notify;
 pub mod owner;
 pub mod penjaga;
 pub mod passive;
+pub mod relay;
 pub mod render;
 pub mod report;
 pub mod service;

@@ -265,6 +265,42 @@ impl Store {
         self.insert_job(target, requester, now, false).await
     }
 
+    /// Job dari ekstensi Sniff: langsung `jalan` (tidak diambil worker), dan tidak dianggap job
+    /// aktif link itu. Tetap dihitung di batas harian pemohon. Kalau server mati, job ini ikut
+    /// ditandai gagal oleh `fail_stale_running_jobs`.
+    pub async fn create_relay_job(
+        &self,
+        target: &Target,
+        requester: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Job> {
+        let now = parse_ts(&ts(now))?;
+        let id = uuid::Uuid::new_v4().to_string();
+        sqlx::query(
+            "INSERT INTO jobs (id, target_id, target, status, requester, created_at, deep, relai) \
+             VALUES (?, ?, ?, 'jalan', ?, ?, 0, 1)",
+        )
+        .bind(&id)
+        .bind(&target.id)
+        .bind(serde_json::to_string(target)?)
+        .bind(requester)
+        .bind(ts(now))
+        .execute(&self.pool)
+        .await?;
+        Ok(Job {
+            id,
+            target: target.clone(),
+            status: JobStatus::Jalan,
+            done: 0,
+            total: 0,
+            requester: requester.into(),
+            report_id: None,
+            error: None,
+            created_at: now,
+            deep: false,
+        })
+    }
+
     /// Job audit mendalam (pemilik sudah membayar).
     pub async fn create_deep_job(
         &self,
@@ -372,7 +408,7 @@ impl Store {
     pub async fn active_job_for_target(&self, target_id: &str) -> Result<Option<Job>> {
         let row: Option<JobRow> = sqlx::query_as(
             "SELECT id, target, status, done, total, requester, report_id, error, created_at, deep \
-             FROM jobs WHERE target_id = ? AND status IN ('antre', 'jalan') \
+             FROM jobs WHERE target_id = ? AND status IN ('antre', 'jalan') AND relai = 0 \
              ORDER BY created_at, rowid LIMIT 1",
         )
         .bind(target_id)
@@ -432,7 +468,7 @@ impl Store {
         let rows: Vec<String> = sqlx::query_scalar(
             "SELECT data FROM (SELECT data, created_at, rowid AS rid, \
                  ROW_NUMBER() OVER (PARTITION BY target_id ORDER BY created_at DESC, rowid DESC) AS n \
-                 FROM reports WHERE hidden = 0) \
+                 FROM reports WHERE hidden = 0 AND json_extract(data, '$.uji') IS NULL) \
              WHERE n = 1 ORDER BY created_at DESC, rid DESC LIMIT ?",
         )
         .bind(i64::from(limit))
@@ -446,6 +482,7 @@ impl Store {
     pub async fn latest_report_for_target(&self, target_id: &str) -> Result<Option<Report>> {
         let data: Option<String> = sqlx::query_scalar(
             "SELECT data FROM reports WHERE target_id = ? AND hidden = 0 \
+             AND json_extract(data, '$.uji') IS NULL \
              ORDER BY created_at DESC, rowid DESC LIMIT 1",
         )
         .bind(target_id)
@@ -853,6 +890,7 @@ mod tests {
             anchor_tx: None,
             chain_id: None,
             profil: None,
+            uji: None,
         }
     }
 
@@ -884,6 +922,22 @@ mod tests {
             .collect();
         assert_eq!(ids, vec!["a-new", "b-1"]);
         assert_eq!(s.latest_visible_reports(1).await.unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn user_account_reports_are_not_the_official_report() {
+        let s = store().await;
+        let a = target("a");
+        s.save_report(&report("resmi", &a, t0())).await.unwrap();
+        let mut u = report("akun", &a, t0() + Duration::seconds(10));
+        u.uji = Some(crate::audit::types::UJI_AKUN.into());
+        s.save_report(&u).await.unwrap();
+        assert_eq!(s.latest_report_for_target(&a.id).await.unwrap().unwrap().id, "resmi");
+        let ids: Vec<String> =
+            s.latest_visible_reports(10).await.unwrap().into_iter().map(|r| r.id).collect();
+        assert_eq!(ids, vec!["resmi"]);
+        // Tetap bisa dibuka lewat link-nya sendiri.
+        assert!(s.get_report("akun").await.unwrap().is_some());
     }
 
     #[tokio::test]

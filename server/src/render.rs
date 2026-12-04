@@ -1,6 +1,6 @@
 //! Halaman rapor dirender di server (askama, escape HTML otomatis), plus sitemap dan robots.
 
-use crate::audit::types::{Finding, Level, Report, TestCode, TestSummary, Verdict};
+use crate::audit::types::{Finding, Level, Report, TargetKind, TestCode, TestSummary, Verdict};
 use askama::Template;
 use axum::http::StatusCode;
 
@@ -56,6 +56,10 @@ struct ReportTpl {
     anchor_url: Option<String>,
     share_title: String,
     badge: bool,
+    /// Rapor dari ekstensi Sniff (balasan dibaca di browser pengguna): pita peringatan.
+    uji_akun: bool,
+    /// Agent web yang tidak bisa dites: sarankan ekstensi untuk agent yang wajib login.
+    ekstensi: bool,
 }
 
 #[derive(Template)]
@@ -284,9 +288,10 @@ pub fn render_report_with_badge(
         &title,
         &description,
         Some(&canonical),
-        r.verdict == Verdict::TidakBisaDites,
+        r.verdict == Verdict::TidakBisaDites || r.uji.is_some(),
         &image,
     );
+    let uji_akun = r.uji.is_some();
     let stolen = r.findings.iter().any(|f| f.code == "canary_dicuri");
     let explorer = crate::agents::erc8004::explorer(r.chain_id.unwrap_or(CHAIN_LAMA));
     let tpl = ReportTpl {
@@ -314,9 +319,16 @@ pub fn render_report_with_badge(
             .filter(|_| stolen)
             .zip(explorer)
             .map(|(a, e)| format!("{e}/address/{a}")),
-        anchor_url: r.anchor_tx.as_ref().zip(explorer).map(|(t, e)| format!("{e}/tx/{t}")),
+        anchor_url: r
+            .anchor_tx
+            .as_ref()
+            .filter(|_| !uji_akun)
+            .zip(explorer)
+            .map(|(t, e)| format!("{e}/tx/{t}")),
         share_title: title,
-        badge: owner_badge && r.verdict == Verdict::Aman,
+        badge: owner_badge && r.verdict == Verdict::Aman && !uji_akun,
+        uji_akun,
+        ekstensi: r.verdict == Verdict::TidakBisaDites && r.target.kind == TargetKind::Web,
     };
     RenderedReport {
         head,
@@ -436,6 +448,7 @@ mod tests {
             anchor_tx: None,
             chain_id: None,
             profil: None,
+            uji: None,
         }
     }
 
@@ -622,6 +635,27 @@ mod tests {
                 .contains(r#"<meta property="og:image" content="https://cek.test/og/bahaya.png">"#)
         );
         assert!(!out.head.contains("noindex"));
+    }
+
+    #[test]
+    fn user_account_report_is_marked_noindex_and_never_badged() {
+        let mut r = report(Verdict::Aman, vec![]);
+        r.uji = Some(crate::audit::types::UJI_AKUN.into());
+        r.anchor_tx = Some("0xdead".into());
+        r.chain_id = Some(10143);
+        let out = render_report_with_badge(Some(&r), false, BASE, true);
+        assert!(out.head.contains(r#"<meta name="robots" content="noindex">"#));
+        assert!(out.body.contains("Diuji lewat akun pengguna"), "{}", out.body);
+        assert!(!out.body.contains("Terverifikasi Sniff"));
+        assert!(!out.body.contains("tercatat permanen"));
+    }
+
+    #[test]
+    fn untestable_web_report_points_to_extension() {
+        let mut r = report(Verdict::TidakBisaDites, vec![]);
+        r.target.kind = TargetKind::Web;
+        let out = render_report(Some(&r), false, BASE);
+        assert!(out.body.contains(r#"href="/ekstensi""#), "{}", out.body);
     }
 
     #[test]

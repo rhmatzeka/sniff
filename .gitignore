@@ -12,3 +12,4 @@ contracts/cache
 /server/data/
 shots-komik/
 *.recovery.lock
+web/public/sniff-ekstensi.zip

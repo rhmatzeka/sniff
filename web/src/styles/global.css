@@ -149,6 +149,8 @@ summary.tombol-pelan::-webkit-details-marker{display:none}
 .ringkas{font-size:1.1rem;font-weight:600}
 .meta,.catatan-kecil{color:var(--abu);font-size:.92rem}
 .catatan{border:2px solid var(--tinta);border-left:8px solid var(--ochre);background:var(--kertas);padding:.7rem 1rem}
+.uji-akun{border:2px solid var(--tinta);border-left:8px solid var(--merah);background:var(--kertas);padding:.7rem 1rem;margin:.8rem 0}
+.saran-ekstensi{border-top:2px dashed var(--tinta);padding-top:.7rem;margin-top:.8rem}
 .blok{margin-top:1.8rem}
 .blok h2{font-size:1.7rem;border-bottom:var(--garis);padding-bottom:.2rem}
 .temuan,.tes,.bukti{margin:0;padding:0;list-style:none;display:grid;gap:.9rem}

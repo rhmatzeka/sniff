@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Sniff: Cek AI Agent",
+  "short_name": "Sniff",
+  "version": "1.0.0",
+  "description": "Cek apakah AI agent yang kamu pakai aman, langsung lewat akunmu sendiri. Hasilnya: Aman, Hati-hati, atau Bahaya.",
+  "action": {
+    "default_title": "Cek agent ini dengan Sniff",
+    "default_popup": "popup.html",
+    "default_icon": { "16": "ikon/16.png", "32": "ikon/32.png", "48": "ikon/48.png", "128": "ikon/128.png" }
+  },
+  "icons": { "16": "ikon/16.png", "32": "ikon/32.png", "48": "ikon/48.png", "128": "ikon/128.png" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["https://sniff.rahmateka.my.id/*"],
+  "background": { "service_worker": "background.js" }
+}

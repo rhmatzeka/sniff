@@ -154,7 +154,14 @@ pub struct Report {
     /// Tidak ikut diserialisasi kalau kosong: hash rapor lama tetap sama.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profil: Option<Profil>,
+    /// Cara agent diuji kalau bukan oleh Sniff sendiri, mis. `UJI_AKUN` (lewat ekstensi di browser
+    /// pengguna). Rapor seperti ini bukan rapor resmi link itu. Kosong = uji Sniff biasa.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uji: Option<String>,
 }
+
+/// Rapor dari ekstensi Sniff: balasan agent dibaca di browser orang yang menguji.
+pub const UJI_AKUN: &str = "akun-pengguna";
 
 #[async_trait]
 pub trait Connector: Send {
