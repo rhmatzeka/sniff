@@ -2,6 +2,7 @@
 // Pembuka gaya komik tinta: layar judul gelap (sapuan kuas) menyusut jadi panel berbingkai di atas kertas,
 // awan putih naik, detektif muncul dari bawah panel, panel kecil dan kotak cerita masuk. Gulir digerakkan
 // komik-tinta.ts (variabel --p..), parallax pointer lewat data-dalam.
+import Kaca from './Kaca.astro';
 import VideoAlfa from './VideoAlfa.astro';
 import { bayangan, lantai, anginJalan, awanDidih } from '../data/tinta';
 import type { Gerak } from '../scripts/gerak';
@@ -11,7 +12,7 @@ const hp: Gerak = { gambar: '/komik/inset-hp.webp', efek: [
   { tipe: 'ayun', kotak: [0, 0, 1, 1], kuat: 0.012, laju: 1.3, poros: [0.5, 1.4] },
 ] };
 
-import BerkasCek from './BerkasCek.astro';
+import { contohLink } from '../data/contoh';
 ---
 <section class="pmb" data-bab="1" aria-label="Pembuka">
   <div class="pmb-lekat">
@@ -19,8 +20,19 @@ import BerkasCek from './BerkasCek.astro';
       <div class="pmb-langit" data-dalam="0.7" aria-hidden="true"><canvas data-langit data-dasar="#232323" data-banyak="18"></canvas></div>
       <div class="pmb-judul" data-dalam="0.5">
         <h1><span>Sniff</span> Cek AI Agent</h1>
-        <p class="lead">Tempel link agent yang kamu curigai. Sniff menyamar jadi korban, lalu memberi vonis: aman, hati-hati, atau penipu.</p>
-        <BerkasCek id="link-1" kelas="berkas-gelap" />
+        <p class="lead">Tempel link-nya, langsung tahu aman atau penipu. Gratis.</p>
+        <div class="kotak-cek">
+          <form class="cek-form" action="/api/check" method="post">
+            <label class="sembunyi" for="link-1">Link yang mau dicek</label>
+            <input id="link-1" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link agent atau website" required />
+            <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
+          </form>
+          <p class="status" role="status" aria-live="polite"></p>
+          <ol class="langkah"></ol>
+        </div>
+        <div class="petunjuk contoh-link">
+          <p class="contoh"><span>Coba:</span>{contohLink.map((c) => <button type="button" data-contoh={c.link}>{c.label}</button>)}</p>
+        </div>
       </div>
       <div class="pmb-awan depan" data-dalam="0.7" data-atas={aw.atasGunung.toFixed(0)} aria-hidden="true">
         <canvas class="awan-gl" data-awan={JSON.stringify(aw.data)}></canvas>
@@ -64,6 +76,8 @@ import BerkasCek from './BerkasCek.astro';
 .pmb-judul h1{font-size:clamp(2.7rem,10.5vw,7rem);line-height:.92;text-transform:uppercase;letter-spacing:.01em;margin:0 0 1rem;text-wrap:initial}
 .pmb-judul h1 span{display:block;font-size:.4em;letter-spacing:.12em;margin-bottom:.1em}
 .pmb-judul .lead{font-size:clamp(.98rem,2.2vw,1.12rem);max-width:34rem;color:#dcd7cc;margin:0 auto .3rem}
+.pmb-judul .kotak-cek{max-width:40rem}
+.pmb-judul .petunjuk{color:#b9b4a9}
 .pmb-judul .status{min-height:1.4rem}
 .pmb-judul .masuk{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:center;margin-top:.8rem;font-size:.78rem;color:#cfc9bd}
 .pmb-judul .masuk[hidden]{display:none}
@@ -137,9 +151,13 @@ import BerkasCek from './BerkasCek.astro';
   .pmb-judul .atas{font-size:min(.62rem,2.6vw);letter-spacing:.16em;margin-bottom:.6rem}
   .pmb-judul h1{font-size:min(3.4rem,13.5vw,7.5svh);margin-bottom:.7rem}
   .pmb-judul .lead{font-size:min(.95rem,4vw);line-height:1.5}
+  .pmb-judul .cek-form input{font-size:min(1rem,4vw)}
   .pmb-judul .petunjuk{font-size:min(.8rem,3.4vw)}
   .pmb-judul .masuk{margin-top:.5rem;font-size:min(.72rem,3vw)}
   .pmb-judul .masuk .tombol{font-size:min(.62rem,2.8vw);min-height:auto;padding:min(.6rem,2.4vw) min(.7rem,2.8vw)}
+  .pmb-judul .cek-form{gap:min(.8rem,3vw);margin:min(1rem,3.5vw) 0 .3rem}
+  .pmb-judul .cek-form input{min-height:auto;padding:min(.8rem,3.2vw) min(1rem,3.6vw)}
+  .pmb-judul .cek-form .tombol{min-height:auto;font-size:min(.95rem,4vw);padding:min(.85rem,3.4vw) min(1.4rem,5.6vw)}
   .pmb-judul .status{min-height:0}
 }
 @media (max-width:700px) and (max-height:760px){.pmb-judul .masuk span{display:none}}
