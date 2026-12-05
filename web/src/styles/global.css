@@ -647,6 +647,9 @@ html.logo-balik-aktif .kop .logo svg{color:var(--merah)}
 .dft-panel{padding-top:.3rem}
 .dft-alur .dft-catatan{margin-top:.85rem;font-size:.88rem;color:var(--abu)}
 .dft-catatan a{color:var(--tinta);font-weight:700;text-underline-offset:.15em}
+.dft-tautan{padding:0;border:0;background:none;color:var(--merah);font:inherit;font-weight:700;text-decoration:underline;text-underline-offset:.15em;cursor:pointer}
+.dft-tautan:disabled{color:var(--abu);cursor:wait}
+.dft-catatan[hidden]{display:none}
 .kuitansi-agent{margin-top:1.1rem;padding-top:1rem;border-top:1.5px dashed rgba(20,20,20,.35);font-size:.88rem;line-height:1.5}
 .kuitansi-agent p{margin:0}
 .kuitansi-agent code{padding:0 .25em;background:var(--kertas-2);font-size:.82rem;overflow-wrap:anywhere}

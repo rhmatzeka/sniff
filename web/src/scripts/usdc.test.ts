@@ -26,6 +26,10 @@ describe('alasanBayar', () => {
   it('tidak ada dompet di browser', () => {
     expect(alasanBayar(new Error('tanpa-dompet'))).toContain('MetaMask');
   });
+  it('dompet kehabisan MON untuk gas', () => {
+    expect(alasanBayar(new Error('The total cost (gas * gas fee + value) of executing this transaction exceeds the balance of the account.'))).toContain('faucet Monad');
+    expect(alasanBayar({ shortMessage: 'insufficient funds for gas * price + value' })).toContain('faucet Monad');
+  });
   it('galat lain tetap punya pesan', () => {
     expect(alasanBayar(new Error('x')).length).toBeGreaterThan(10);
     expect(alasanBayar('aneh').length).toBeGreaterThan(10);

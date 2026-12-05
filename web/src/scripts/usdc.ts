@@ -11,6 +11,8 @@ export type InfoUsdc = {
   chainId: number;
   asset: string;
   payTo: string;
+  /** Masa uji: aset adalah token uji yang bisa di-mint siapa pun. */
+  mintTerbuka?: boolean;
 };
 
 type Eth = { request(a: { method: string; params?: unknown[] }): Promise<unknown> };
@@ -18,6 +20,9 @@ type Eth = { request(a: { method: string; params?: unknown[] }): Promise<unknown
 const RPC = 'https://testnet-rpc.monad.xyz';
 const EXPLORER = 'https://testnet.monadscan.com';
 export const FAUCET = 'https://faucet.circle.com';
+export const FAUCET_MON = 'https://faucet.monad.xyz';
+/** Jumlah token uji yang diambil sekali klik (unit atom, 6 desimal). */
+export const AMBIL_UJI = 100_000_000n;
 
 /** Saldo USDC di dompet kurang dari harga audit. */
 export class SaldoKurang extends Error {
@@ -64,6 +69,12 @@ export function alasanBayar(e: unknown): string {
     );
   if (kode(e) === 4001 || /user (rejected|denied)|rejected the request/i.test(pesan))
     return t('Kamu membatalkan di dompet. Tidak ada uang yang terpotong.', 'You cancelled in your wallet. Nothing was charged.');
+  const singkat = (e as { shortMessage?: unknown } | null)?.shortMessage;
+  if (/insufficient funds|exceeds the balance/i.test(`${pesan} ${typeof singkat === 'string' ? singkat : ''}`))
+    return t(
+      'Dompetmu butuh sedikit MON untuk biaya gas. Ambil MON gratis di faucet Monad (faucet.monad.xyz), lalu coba lagi.',
+      'Your wallet needs a little MON for gas. Get free MON from the Monad faucet (faucet.monad.xyz), then try again.',
+    );
   if (kode(e) === -32002)
     return t(
       'Dompetmu sudah membuka permintaan. Buka dompetnya dan selesaikan dulu.',
@@ -99,28 +110,55 @@ async function keMonad(eth: Eth, chainId: number): Promise<void> {
   }
 }
 
-/** Sambungkan dompet, pastikan saldo cukup, tanda tangani, dan pesan audit. */
-export async function bayarUsdc(
-  link: string,
-  info: InfoUsdc,
-  kabar: (teks: string) => void,
-): Promise<{ orderId: string; display: string }> {
+/** Minta akun dompet, pindah ke Monad Testnet, dan siapkan viem. */
+async function sambung(info: InfoUsdc, kabar: (teks: string) => void) {
   const eth = dompet();
   kabar(t('Membuka dompetmu…', 'Opening your wallet…'));
   const akun = ((await eth.request({ method: 'eth_requestAccounts' })) as string[])[0];
   if (!akun) throw new Error('tanpa-akun');
   kabar(t('Pindah ke jaringan Monad Testnet…', 'Switching to the Monad Testnet network…'));
   await keMonad(eth, info.chainId);
-
   const viem = await import('viem');
-  const alamat = viem.getAddress(akun);
   const chain = viem.defineChain({
     id: info.chainId,
     name: 'Monad Testnet',
     nativeCurrency: { name: 'Monad', symbol: 'MON', decimals: 18 },
     rpcUrls: { default: { http: [RPC] } },
   });
-  const transport = viem.custom(eth);
+  return { eth, viem, alamat: viem.getAddress(akun), chain, transport: viem.custom(eth) };
+}
+
+/** Masa uji: cetak 100 token uji ke dompet pengguna (dibayar gas MON-nya sendiri), lalu minta
+ * dompet menampilkan tokennya. */
+export async function ambilTokenUji(info: InfoUsdc, kabar: (teks: string) => void): Promise<void> {
+  const { eth, viem, alamat, chain, transport } = await sambung(info, kabar);
+  const wallet = viem.createWalletClient({ account: alamat, chain, transport });
+  kabar(t('Setujui transaksi ambil 100 tUSDC di dompetmu…', 'Approve the 100 tUSDC claim transaction in your wallet…'));
+  const hash = await wallet.writeContract({
+    address: viem.getAddress(info.asset),
+    abi: viem.parseAbi(['function mint(address to, uint256 value)']),
+    functionName: 'mint',
+    args: [alamat, AMBIL_UJI],
+  });
+  kabar(t('Menunggu transaksi masuk ke blok…', 'Waiting for the transaction to be included…'));
+  await viem.createPublicClient({ chain, transport }).waitForTransactionReceipt({ hash });
+  try {
+    await eth.request({
+      method: 'wallet_watchAsset',
+      params: { type: 'ERC20', options: { address: info.asset, symbol: 'tUSDC', decimals: 6 } } as never,
+    });
+  } catch {
+    /* pengguna menolak menampilkan token: tidak masalah */
+  }
+}
+
+/** Sambungkan dompet, pastikan saldo cukup, tanda tangani, dan pesan audit. */
+export async function bayarUsdc(
+  link: string,
+  info: InfoUsdc,
+  kabar: (teks: string) => void,
+): Promise<{ orderId: string; display: string }> {
+  const { viem, alamat, chain, transport } = await sambung(info, kabar);
   kabar(t('Mengecek saldo USDC…', 'Checking your USDC balance…'));
   const saldo = await viem.createPublicClient({ chain, transport }).readContract({
     address: viem.getAddress(info.asset),

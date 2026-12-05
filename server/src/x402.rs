@@ -25,6 +25,9 @@ pub struct X402Cfg {
     pub network: String,
     pub asset: String,
     pub facilitator: String,
+    /// Masa uji: aset adalah token uji yang bisa di-mint siapa pun (`X402_MINT_TERBUKA=1`), jadi
+    /// halaman /daftar menawarkan tombol ambil token alih-alih faucet USDC Circle.
+    pub mint_terbuka: bool,
     pub client: reqwest::Client,
 }
 
@@ -105,6 +108,7 @@ impl X402Cfg {
                 .unwrap_or_else(|| FACILITATOR_BAWAAN.into())
                 .trim_end_matches('/')
                 .to_string(),
+            mint_terbuka: isi("X402_MINT_TERBUKA").is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true")),
             client: reqwest::Client::new(),
         })
     }
@@ -316,6 +320,14 @@ mod tests {
             .unwrap();
         assert_eq!(c.amount, 1_250_000);
         assert_eq!(c.harga_label(), "1.25 USDC");
+    }
+
+    #[test]
+    fn mint_terbuka_hanya_kalau_diminta() {
+        let c = X402Cfg::from_env(env(&[("X402_PAY_TO", PAY_TO)])).unwrap();
+        assert!(!c.mint_terbuka);
+        let c = X402Cfg::from_env(env(&[("X402_PAY_TO", PAY_TO), ("X402_MINT_TERBUKA", "1")])).unwrap();
+        assert!(c.mint_terbuka);
     }
 
     #[test]

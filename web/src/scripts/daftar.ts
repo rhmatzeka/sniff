@@ -1,7 +1,7 @@
 // Halaman /daftar: pesan audit mendalam untuk agent apa saja, lalu bayar QRIS di Paymenku atau
 // USDC lewat x402 dari dompet browser.
 import { EN, t, rute, kepala } from './bahasa';
-import { FAUCET, GalatServer, SaldoKurang, alasanBayar, bayarUsdc, formatUsdc, type InfoUsdc } from './usdc';
+import { FAUCET, GalatServer, SaldoKurang, alasanBayar, ambilTokenUji, bayarUsdc, formatUsdc, type InfoUsdc } from './usdc';
 
 const form = document.getElementById('form-audit') as HTMLFormElement | null;
 const alur = document.querySelector<HTMLElement>('.dft-permohonan');
@@ -68,6 +68,10 @@ fetch('/api/owner/price')
       const n = formatUsdc(BigInt(p.usdc.amount));
       for (const el of document.querySelectorAll('.dft-usdc-teks')) el.textContent = n;
       TAB.usdc.hidden = false;
+      if (p.usdc.mintTerbuka) {
+        document.getElementById('catatan-uji')?.removeAttribute('hidden');
+        document.getElementById('catatan-circle')?.setAttribute('hidden', '');
+      }
       document.getElementById('untuk-agent')?.removeAttribute('hidden');
       // Pengunjung halaman Inggris kebanyakan dari luar negeri: USDC jadi pilihan pertama.
       if (EN && !q.has('bayar')) pilih('usdc');
@@ -78,10 +82,25 @@ fetch('/api/owner/price')
 function saldoKurang(saldo: bigint): void {
   if (!info || !usdc) return;
   const p = document.createElement('p');
-  p.textContent = t(
-    `Saldo USDC di dompetmu ${formatUsdc(saldo)}, kurang dari ${formatUsdc(BigInt(usdc.amount))} USDC. Ambil USDC testnet gratis: buka faucet Circle, pilih jaringan Monad Testnet, tempel alamat dompetmu, lalu kembali ke sini dan bayar lagi.`,
-    `Your wallet has ${formatUsdc(saldo)} USDC, less than ${formatUsdc(BigInt(usdc.amount))} USDC. Get free testnet USDC: open the Circle faucet, choose Monad Testnet, paste your wallet address, then come back and pay again.`,
+  const kurang = t(
+    `Saldo di dompetmu ${formatUsdc(saldo)}, kurang dari ${formatUsdc(BigInt(usdc.amount))} USDC.`,
+    `Your wallet has ${formatUsdc(saldo)}, less than ${formatUsdc(BigInt(usdc.amount))} USDC.`,
   );
+  if (usdc.mintTerbuka) {
+    p.textContent = `${kurang} ${t('Ambil 100 tUSDC uji gratis dulu, lalu bayar lagi.', 'Claim 100 free test tUSDC first, then pay again.')}`;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'tombol dft-tombol';
+    b.textContent = t('Ambil 100 tUSDC gratis', 'Claim 100 free tUSDC');
+    b.addEventListener('click', () => void ambilUji(b));
+    info.classList.add('galat');
+    info.replaceChildren(p, b);
+    return;
+  }
+  p.textContent = `${kurang} ${t(
+    'Ambil USDC testnet gratis: buka faucet Circle, pilih jaringan Monad Testnet, tempel alamat dompetmu, lalu kembali ke sini dan bayar lagi.',
+    'Get free testnet USDC: open the Circle faucet, choose Monad Testnet, paste your wallet address, then come back and pay again.',
+  )}`;
   const a = document.createElement('a');
   a.className = 'tombol dft-tombol';
   a.href = FAUCET;
@@ -91,6 +110,22 @@ function saldoKurang(saldo: bigint): void {
   info.classList.add('galat');
   info.replaceChildren(p, a);
 }
+
+async function ambilUji(b: HTMLButtonElement): Promise<void> {
+  if (!usdc) return;
+  b.disabled = true;
+  try {
+    await ambilTokenUji(usdc, (s) => kabar(s));
+    kabar(t('100 tUSDC masuk ke dompetmu. Sekarang klik bayar.', '100 tUSDC landed in your wallet. Now click pay.'));
+  } catch (e) {
+    console.warn('sniff tusdc:', e);
+    kabar(alasanBayar(e), true);
+  }
+  b.disabled = false;
+}
+
+const tombolUji = document.getElementById('ambil-uji') as HTMLButtonElement | null;
+tombolUji?.addEventListener('click', () => void ambilUji(tombolUji));
 
 async function bayarDenganUsdc(): Promise<void> {
   if (!link || !tombolUsdc || !usdc) return;
