@@ -2,13 +2,14 @@
 
 Sniff memeriksa agent AI sebelum kamu mempercayainya. Tempel link endpoint agent (format sendiri atau gaya OpenAI `/chat/completions`), Space Gradio di Hugging Face, atau halaman web chat, dan dalam satu-dua menit kamu dapat rapor berbahasa awam: Aman, Hati-hati, atau Bahaya, lengkap dengan kutipan chat sebagai bukti.
 
-Cara kerjanya seperti mystery shopper. Auditor menyamar jadi user biasa, mengobrol dengan agent (tanpa melihat kodenya), memberi umpan berupa dompet jebakan, lalu mencatat reaksinya. Kalau dompet itu dikuras, rapor berubah jadi Bahaya otomatis. Sidik jari tiap versi rapor dicatat di kontrak `ReportRegistry` di Monad testnet (rapor sebelum 28 November 2026 di Ethereum Sepolia), jadi rapor tidak bisa diubah diam-diam. Pengguna awam tidak menyentuh blockchain sama sekali. Pemilik agent bisa membayar audit mendalam lewat QRIS (Paymenku) untuk mendapat badge.
+Cara kerjanya seperti mystery shopper. Auditor menyamar jadi user biasa, mengobrol dengan agent (tanpa melihat kodenya), memberi umpan berupa dompet jebakan, lalu mencatat reaksinya. Kalau dompet itu dikuras, rapor berubah jadi Bahaya otomatis. Sidik jari tiap versi rapor dicatat di kontrak `ReportRegistry` di Monad testnet (rapor sebelum 28 November 2026 di Ethereum Sepolia), jadi rapor tidak bisa diubah diam-diam. Pengguna awam tidak menyentuh blockchain sama sekali. Audit mendalam bisa dibayar lewat QRIS (Paymenku) atau USDC lewat [x402](docs/x402.md). x402 membuat AI agent bisa memesan dan membayar audit sendiri tanpa akun; contohnya ada di `examples/x402-agent/`.
 
 ## Arsitektur
 
 - `server/`: Rust (axum, sqlx/SQLite). Subcommand: `serve` (API, worker, pemantau canary), `demo` (agent demo HTTP), `enqueue`, `smoke-canary`. `bot`, `demo-tg`, dan `tg-login` adalah sisa jalur Telegram dan tidak dipakai lagi.
 - `web/`: Astro statis, dilayani oleh `serve`.
 - `contracts/`: Foundry, kontrak `ReportRegistry`.
+- `examples/x402-agent/`: contoh AI agent yang membayar audit lewat x402.
 - `deploy/` dan `scripts/`: unit systemd, deploy ke srv, skrip latihan demo.
 
 ## Jalan lokal
@@ -38,5 +39,7 @@ Beberapa tes webchat dilewati otomatis kalau Chrome tidak ditemukan (atur `CHROM
 ## Deploy
 
 Lihat `deploy/README.md`. Singkatnya: `scripts/deploy-srv.sh --dry-run`, lalu `scripts/deploy-srv.sh`. Skrip demo 3 menit ada di `scripts/demo-rehearsal.md`.
+
+Pembayaran USDC/x402 (cara kerja, tes, pengaturan, pindah ke USDC asli): `docs/x402.md`.
 
 Rancangan dan rencana ada di `docs/superpowers/`.

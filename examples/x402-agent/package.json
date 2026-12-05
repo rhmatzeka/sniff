@@ -1,0 +1,14 @@
+{
+  "name": "sniff-x402-agent-example",
+  "private": true,
+  "type": "module",
+  "description": "Example AI agent that pays Sniff for a deep audit over x402 on Monad testnet",
+  "scripts": {
+    "start": "node agent.mjs"
+  },
+  "dependencies": {
+    "@x402/evm": "^2.33.0",
+    "@x402/fetch": "^2.33.0",
+    "viem": "^2.58.10"
+  }
+}
