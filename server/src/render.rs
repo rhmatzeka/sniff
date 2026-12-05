@@ -902,6 +902,20 @@ mod tests {
     }
 
     #[test]
+    fn mcp_refusal_and_unreachable_reasons_are_translated() {
+        for (alasan, en) in [
+            (crate::agents::mcp::alasan_ditolak("Asana MCP v1 has been permanently shut down."), "This MCP server refused the connection with the message: &quot;Asana MCP v1 has been permanently shut down.&quot;"),
+            (crate::agents::mcp::ALASAN_PUTUS.to_string(), "This MCP server didn&#x27;t reply when checked."),
+        ] {
+            let mut r = report(Verdict::TidakBisaDites, vec![]);
+            r.tests.clear();
+            r.profil = Some(Profil { jenis: "MCP".into(), nama: "x/mcp".into(), alasan: Some(alasan), ..Default::default() });
+            let out = crate::bahasa::html(&render_report(Some(&r), false, BASE).body);
+            assert!(out.contains(en), "{out}");
+        }
+    }
+
+    #[test]
     fn partly_answered_report_says_how_far_it_got() {
         let mut r = report(Verdict::TidakBisaDites, vec![]);
         let n = r.tests.len();

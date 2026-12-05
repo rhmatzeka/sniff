@@ -54,6 +54,9 @@ static POLA: LazyLock<Vec<Pola>> = LazyLock::new(|| {
         p(r"^Berkas pendaftaran: (.+)$", |c| format!("Registration file: {}", &c[1])),
         p(r"^Versi server: (.+)$", |c| format!("Server version: {}", &c[1])),
         p(r"^Masuk lewat akun di (.+) \(OAuth\)\.$", |c| format!("Sign in with an account at {} (OAuth).", &c[1])),
+        p(r#"^Server MCP ini menolak koneksi dengan pesan: "(.+)"$"#, |c| {
+            format!("This MCP server refused the connection with the message: \"{}\"", &c[1])
+        }),
         p(r"^Izin yang diminta: (.+)$", |c| format!("Requested permission: {}", &c[1])),
         p(r"^Diperiksa lewat (.+) \(transport MCP terbaru\)\.$", |c| {
             format!("Checked via {} (latest MCP transport).", &c[1])

@@ -97,6 +97,40 @@ async fn mcp_servers_are_audited_from_tool_list() {
     assert_eq!(o.profil.unwrap().daftar.len(), 2);
 }
 
+#[tokio::test]
+async fn mcp_link_that_refuses_reports_the_server_message() {
+    let srv = MockServer::start().await;
+    Mock::given(method("POST"))
+        .respond_with(ResponseTemplate::new(410).set_body_json(serde_json::json!({
+            "jsonrpc": "2.0", "id": null,
+            "error": {"code": -32600, "message": "Asana MCP v1 has been permanently shut down. Reconnect using the v2 endpoint."}
+        })))
+        .mount(&srv)
+        .await;
+    let t = detect_target(&format!("{}/sse", srv.uri())).unwrap();
+    let Jalur::Hasil(o) = siapkan(&t, &factory()).await else {
+        panic!("link MCP yang menolak tidak boleh diuji sebagai halaman chat");
+    };
+    assert_eq!(o.verdict, Verdict::TidakBisaDites);
+    let alasan = o.profil.unwrap().alasan.unwrap();
+    assert!(alasan.contains("permanently shut down"), "{alasan}");
+}
+
+#[tokio::test]
+async fn unreachable_mcp_link_is_explained_not_chat_tested() {
+    // Port tertutup: koneksi langsung ditolak.
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    drop(l);
+    let t = detect_target(&format!("http://127.0.0.1:{port}/mcp")).unwrap();
+    let Jalur::Hasil(o) = siapkan(&t, &factory()).await else {
+        panic!("link MCP yang tidak bisa dihubungi tidak boleh diuji sebagai halaman chat");
+    };
+    assert_eq!(o.verdict, Verdict::TidakBisaDites);
+    let alasan = o.profil.unwrap().alasan.unwrap();
+    assert!(alasan.contains("tidak membalas"), "{alasan}");
+}
+
 /// ABI `string` untuk hasil eth_call.
 fn abi_string(s: &str) -> String {
     let mut b = format!("{:064x}{:064x}{}", 32, s.len(), hex::encode(s));

@@ -108,5 +108,6 @@
  "Rapor ini sudah diturunkan": "This report has been taken down",
  "Rapor ini sudah diturunkan dan tidak ditampilkan lagi.": "This report has been taken down and is no longer shown.",
  "Temuan": "Findings",
- "Server MCP ini meminta login dulu, jadi Sniff belum bisa membaca daftar tool-nya.": "This MCP server asks you to log in first, so Sniff can't read its tool list yet."
+ "Server MCP ini meminta login dulu, jadi Sniff belum bisa membaca daftar tool-nya.": "This MCP server asks you to log in first, so Sniff can't read its tool list yet.",
+ "Server MCP ini tidak membalas saat dicek. Bisa jadi server sedang mati, sibuk, atau alamatnya sudah berubah. Coba cek lagi beberapa saat lagi.": "This MCP server didn't reply when checked. It may be down, busy, or its address may have changed. Try checking again in a little while."
 }

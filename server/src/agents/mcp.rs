@@ -20,8 +20,13 @@ const MAX_HALAMAN: usize = 5;
 pub enum Gagal {
     /// Server meminta login/token (401/403), beserta petunjuk login dari header `WWW-Authenticate`.
     Kunci(Login),
-    /// Bukan server MCP, atau tidak bisa dihubungi.
+    /// Bukan server MCP.
     Bukan,
+    /// Tidak ada balasan (koneksi gagal atau habis waktu). `coba_lagi`: koneksi ditolak/putus,
+    /// layak dicoba sekali lagi (bukan habis waktu, supaya cek tidak terlalu lama).
+    Putus { coba_lagi: bool },
+    /// Server membalas dengan galat JSON-RPC, mis. endpoint sudah ditutup atau pindah.
+    Ditolak(String),
 }
 
 /// Petunjuk login server MCP (spesifikasi otorisasi MCP: `WWW-Authenticate: Bearer resource_metadata=…, scope=…`).
@@ -88,6 +93,28 @@ pub struct Mcp {
 /// Batas waktu saat menebak link yang tidak jelas-jelas MCP (website biasa tidak boleh lama).
 pub const TIMEOUT_PENUH: Duration = TIMEOUT;
 pub const TEBAK: Duration = Duration::from_secs(6);
+pub const ALASAN_PUTUS: &str = "Server MCP ini tidak membalas saat dicek. Bisa jadi server sedang mati, sibuk, atau alamatnya sudah berubah. Coba cek lagi beberapa saat lagi.";
+
+/// Alasan rapor untuk server yang menolak dengan galat JSON-RPC.
+pub fn alasan_ditolak(pesan: &str) -> String {
+    format!("Server MCP ini menolak koneksi dengan pesan: \"{pesan}\"")
+}
+
+/// `error.message` dari badan galat JSON-RPC (dipotong supaya rapor tetap ringkas).
+fn pesan_galat(isi: &[u8]) -> Option<String> {
+    let v: Value = serde_json::from_slice(isi).ok()?;
+    v.get("jsonrpc")?;
+    let m = v.pointer("/error/message")?.as_str()?.trim();
+    if m.is_empty() {
+        return None;
+    }
+    let mut s: String = m.chars().take(280).collect();
+    if s.len() < m.len() {
+        s.push('…');
+    }
+    Some(s)
+}
+
 pub const ALASAN_LOGIN: &str = "Server MCP ini meminta login dulu, jadi Sniff belum bisa membaca daftar tool-nya.";
 
 /// Ambil JSON-RPC balasan untuk `id` dari isi respons: JSON biasa atau aliran SSE (`data:` baris).
@@ -143,7 +170,7 @@ impl Mcp {
         if let Some(s) = &self.sesi {
             req = req.header("mcp-session-id", s);
         }
-        let mut resp = req.send().await.map_err(|_| Gagal::Bukan)?;
+        let mut resp = req.send().await.map_err(|e| Gagal::Putus { coba_lagi: !e.is_timeout() })?;
         if matches!(resp.status().as_u16(), 401 | 403) {
             let h = resp
                 .headers()
@@ -156,7 +183,9 @@ impl Mcp {
             return Ok(Value::Null);
         }
         if !resp.status().is_success() {
-            return Err(Gagal::Bukan);
+            // Galat JSON-RPC dari server (mis. "endpoint v1 sudah ditutup, pakai v2"): sampaikan pesannya.
+            let isi = tokio::time::timeout(self.batas, resp.bytes()).await.ok().and_then(Result::ok).unwrap_or_default();
+            return Err(pesan_galat(&isi).map_or(Gagal::Bukan, Gagal::Ditolak));
         }
         if let Some(s) = resp.headers().get("mcp-session-id").and_then(|v| v.to_str().ok()) {
             self.sesi = Some(s.to_string());
@@ -184,7 +213,10 @@ impl Mcp {
             }
         }
         let v = urai_respons(&String::from_utf8_lossy(&buf), sse, id).ok_or(Gagal::Bukan)?;
-        v.get("result").cloned().ok_or(Gagal::Bukan)
+        match v.get("result") {
+            Some(r) => Ok(r.clone()),
+            None => Err(pesan_galat(v.to_string().as_bytes()).map_or(Gagal::Bukan, Gagal::Ditolak)),
+        }
     }
 
     /// `initialize`; Ok = server MCP yang sah (ada `serverInfo` atau `protocolVersion`).
