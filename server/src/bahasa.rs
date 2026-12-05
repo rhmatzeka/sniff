@@ -53,6 +53,8 @@ static POLA: LazyLock<Vec<Pola>> = LazyLock::new(|| {
         p(r"^Dompet agent: (.+)$", |c| format!("Agent wallet: {}", &c[1])),
         p(r"^Berkas pendaftaran: (.+)$", |c| format!("Registration file: {}", &c[1])),
         p(r"^Versi server: (.+)$", |c| format!("Server version: {}", &c[1])),
+        p(r"^Masuk lewat akun di (.+) \(OAuth\)\.$", |c| format!("Sign in with an account at {} (OAuth).", &c[1])),
+        p(r"^Izin yang diminta: (.+)$", |c| format!("Requested permission: {}", &c[1])),
         p(r"^Diperiksa lewat (.+) \(transport MCP terbaru\)\.$", |c| {
             format!("Checked via {} (latest MCP transport).", &c[1])
         }),
