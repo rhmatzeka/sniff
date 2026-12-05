@@ -49,6 +49,9 @@ Isi `.env` (mulai dari `server/.env.example`). Jangan tempel nilai rahasia di ch
 | `PAYMENKU_WEBHOOK_SECRET` | Rahasia webhook Paymenku. URL callback di dashboard: `https://sniff.rahmateka.my.id/api/owner/paymenku`. Tanpa kunci + rahasia ini pembayaran belum aktif. |
 | `CEK_PER_HARI` | Batas cek gratis per orang per 24 jam, bawaan 5. `0` = tanpa batas (masa uji coba). |
 | `AUDIT_PRICE_IDR` | Harga audit mendalam, bawaan 149000. |
+| `X402_PAY_TO` | Alamat dompet penerima pembayaran USDC x402. Kosong = USDC mati. Jangan pakai dompet penulis rapor. Kunci privatnya tidak perlu di server. |
+| `X402_PRICE_USDC`, `X402_ASSET`, `X402_NETWORK`, `X402_FACILITATOR_URL` | Opsional: harga (bawaan `0.50`), token (bawaan USDC Circle Monad testnet), jaringan (`eip155:10143`), facilitator (`https://x402-facilitator.molandak.org`). |
+| `X402_MINT_TERBUKA` | `1` selama masa uji token tUSDC: /daftar menawarkan tombol ambil token uji. Hapus bersama `X402_ASSET` saat pindah ke USDC Circle. Detail di `docs/x402.md`. |
 | `CHROME_PATH` | Opsional, path Chrome kalau bukan lokasi standar. |
 | `DEMO_RATE_MAX`, `DEMO_RATE_WINDOW_SECS` | Batas laju demo per IP, bawaan 120 permintaan per 600 detik. Semua auditor dari srv datang lewat satu IP tunnel, jadi jangan diturunkan terlalu kecil. |
 | `BIND_ADDR` | Alamat bind serve dan demo, bawaan `127.0.0.1`. Biarkan. |
@@ -109,6 +112,7 @@ Hal yang tidak bisa diuji otomatis dan harus dicek langsung dengan layanan sungg
 - [x] Kontrak `ReportRegistry` dideploy di Monad testnet, alamat ada di `.env`.
 - [ ] `./cek-agent smoke-canary` di srv: mencetak dua tx hash (isi dan kuras) dan nonce akhir; buka keduanya di testnet.monadscan.com.
 - [ ] `PUBLIC_BASE_URL` terisi dengan URL publik (tanpa ini link rapor dan sitemap salah), `REQUESTER_SALT` terisi nilai acak (bukan bawaan), dan `ADMIN_KEY` terisi (kosong = halaman admin mati). `serve` dan `bot` mencatat peringatan di log kalau salah satunya kosong.
+- [x] x402: `curl https://sniff.rahmateka.my.id/.well-known/x402` menampilkan `payTo` yang benar, dan `examples/x402-agent` berhasil membayar lalu mendapat rapor (diuji 5 Desember 2026, tx `0xe6c0ff1e…4616`).
 - [ ] Kunci Paymenku sandbox (`sk_test_`) + rahasia webhook terisi, QRIS audit mendalam bisa dibuat dan dibayar lewat `simulator_url` sandbox, lalu job audit mendalam muncul.
 - [ ] Tunnel Cloudflare aktif: kedua `curl` di atas berhasil.
 - [ ] Wallet penulis (`WRITER_PRIVATE_KEY`) masih punya cukup MON testnet untuk beberapa rapor dan canary.
@@ -123,6 +127,7 @@ Sejak 28 November 2026 semua bukti on-chain ada di Monad testnet (chain 10143). 
 | `ReportRegistry` (anchor rapor) | `0x752C869878f836a7Ec3005188C40440Ef2356596` |
 | `IdentityRegistry` ERC-8004 demo | `0x8Bc305D27413a5722612a94B84ee8907a3C5792C` (agent #1 penipu, #2 jujur) |
 | Wallet penulis + tujuan kuras demo | `0xb4399E7D7814C5009d1de19B17C07DC811C5DeB5` |
+| Token uji tUSDC (pembayaran x402 masa uji) | `0x941a03D5ce6Fa0C3d1CA1b09aB70eBfE07931dff` |
 
 Dua aturan Monad yang memengaruhi kode:
 
