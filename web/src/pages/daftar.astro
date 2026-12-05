@@ -41,7 +41,8 @@ import Base from '../layouts/Base.astro';
             <div id="panel-usdc" class="dft-panel" role="tabpanel" aria-labelledby="tab-usdc" hidden>
               <p>Bayar dengan USDC di jaringan Monad Testnet dari dompet browser seperti MetaMask atau Rabby. Tanpa biaya gas: cukup satu tanda tangan untuk jumlah yang pas. Sniff tidak pernah meminta frasa rahasia dompetmu.</p>
               <button id="bayar-usdc" class="tombol dft-tombol" type="button">Sambungkan dompet &amp; bayar<span class="dft-usdc-teks">0,50</span>USDC</button>
-              <p class="dft-catatan">Belum punya USDC testnet? <a href="https://faucet.circle.com" target="_blank" rel="noopener">Ambil gratis di faucet Circle</a>, pilih jaringan Monad Testnet, lalu tempel alamat dompetmu.</p>
+              <p id="catatan-uji" class="dft-catatan" hidden>Masa uji: Sniff memakai token uji <strong>tUSDC</strong> di Monad Testnet, gratis dan tidak bernilai. <button id="ambil-uji" class="dft-tautan" type="button">Ambil 100 tUSDC gratis</button> ke dompetmu. Butuh sedikit MON untuk gas, ambil di <a href="https://faucet.monad.xyz" target="_blank" rel="noopener">faucet Monad</a>.</p>
+              <p id="catatan-circle" class="dft-catatan">Belum punya USDC testnet? <a href="https://faucet.circle.com" target="_blank" rel="noopener">Ambil gratis di faucet Circle</a>, pilih jaringan Monad Testnet, lalu tempel alamat dompetmu.</p>
             </div>
           </li>
           <li data-n="3">

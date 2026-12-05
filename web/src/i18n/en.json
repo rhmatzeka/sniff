@@ -204,5 +204,11 @@
   "Agent bisa memesan dan membayar sendiri lewat x402: kirim": "Agents can order and pay on their own with x402: send",
   "berisi": "with",
   ", bayar tagihan 402-nya, lalu pantau": ", pay the 402 bill, then poll",
-  ". Daftar lengkapnya ada di": ". The full listing is at"
+  ". Daftar lengkapnya ada di": ". The full listing is at",
+  "Masa uji: Sniff memakai token uji": "Test period: Sniff uses the test token",
+  "tUSDC": "tUSDC",
+  "di Monad Testnet, gratis dan tidak bernilai.": "on Monad Testnet, free and worthless.",
+  "Ambil 100 tUSDC gratis": "Claim 100 free tUSDC",
+  "ke dompetmu. Butuh sedikit MON untuk gas, ambil di": "to your wallet. You need a little MON for gas, get it from the",
+  "faucet Monad": "Monad faucet"
 }

@@ -597,6 +597,7 @@ async fn owner_price(State(st): State<AppState>) -> Response {
             "chainId": x.chain_id(),
             "asset": x.asset,
             "payTo": x.pay_to,
+            "mintTerbuka": x.mint_terbuka,
         })),
     }))
     .into_response()
@@ -2814,6 +2815,11 @@ mod tests {
         assert_eq!(u["chainId"], 10143);
         assert_eq!(u["payTo"], X_PAY_TO);
         assert_eq!(u["asset"], "0x534b2f3A21130d7a60830c2Df862319e593943A3");
+        assert_eq!(u["mintTerbuka"], false);
+        let mut st = st;
+        st.x402.as_mut().unwrap().mint_terbuka = true;
+        let (_, b) = call(&st, "GET", "/api/owner/price", None, &[]).await;
+        assert_eq!(json(&b)["usdc"]["mintTerbuka"], true, "masa uji: token uji bisa diambil sendiri");
         let (s, b) = call(&st, "GET", "/.well-known/x402", None, &[]).await;
         assert_eq!(s, StatusCode::OK);
         let v = json(&b);
