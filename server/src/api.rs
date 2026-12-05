@@ -841,12 +841,25 @@ struct X402Body {
 /// Alasan facilitator (`invalidReason` / `errorReason`) dalam bahasa manusia.
 fn alasan_x402(kode: &str) -> String {
     match kode {
-        "insufficient_funds" => "Saldo USDC di dompetmu kurang.".into(),
+        // Kode dari @x402/evm (skema exact, EIP-3009) dan facilitator umum.
+        "insufficient_funds" | "invalid_exact_evm_insufficient_balance" => "Saldo USDC di dompetmu kurang.".into(),
         k if k.contains("valid_before") || k.contains("valid_after") => {
             "Tanda tangan pembayaran sudah kedaluwarsa. Coba bayar lagi.".into()
         }
         k if k.contains("nonce") => {
             "Tanda tangan pembayaran ini sudah pernah dipakai. Coba bayar lagi.".into()
+        }
+        k if k.contains("signature") => "Tanda tangan pembayaran tidak sah. Coba bayar lagi.".into(),
+        k if k.contains("mismatch")
+            || k.contains("missing_eip712_domain")
+            || k == "invalid_exact_evm_payload"
+            || k == "invalid_exact_evm_scheme" =>
+        {
+            "Pembayaran tidak cocok dengan tagihan Sniff.".into()
+        }
+        k if k.contains("pending") => "Pembayaran ini masih diproses jaringan. Cek lagi sebentar lagi.".into(),
+        k if k.contains("transaction") || k.contains("settle") => {
+            "Transaksi pembayaran gagal di jaringan, uangmu tidak terpotong. Coba lagi sebentar lagi.".into()
         }
         k => format!("Pembayaran ditolak ({k}). Coba lagi."),
     }
@@ -938,10 +951,16 @@ async fn x402_audit(
     }
     let who = requester(&headers, peer, &st.salt);
     let now = chrono::Utc::now();
+    let sig = headers
+        .get("payment-signature")
+        .and_then(|v| v.to_str().ok());
+    // Tanya harga (tanpa tanda tangan) dan bayar punya jatah sendiri-sendiri, supaya agent yang
+    // bertanya dulu lalu membayar tidak kehabisan jatah di tengah jalan.
+    let jatah = if sig.is_some() { "x402" } else { "x402-tanya" };
     match st
         .store
         .rate_hit(
-            &format!("x402:{who}"),
+            &format!("{jatah}:{who}"),
             X402_PER_HOUR,
             chrono::Duration::hours(1),
             now,
@@ -957,10 +976,7 @@ async fn x402_audit(
         }
         Err(e) => return internal(e),
     }
-    let Some(sig) = headers
-        .get("payment-signature")
-        .and_then(|v| v.to_str().ok())
-    else {
+    let Some(sig) = sig else {
         // Agent yang dari awal wajib login tidak bisa diuji server: jangan menagih.
         if target.kind == TargetKind::Web
             && let Some(cek) = &st.prapemeriksa
@@ -1059,7 +1075,13 @@ async fn x402_audit(
         let alasan = alasan_x402(l.alasan.as_deref().unwrap_or("settle_failed"));
         return x402_tagih(&st, &x, &alasan);
     }
-    let payer = l.payer.clone().or(v.payer).unwrap_or(dari);
+    // Yang dicatat selalu pemilik tanda tangan (sudah dicek bentuknya oleh `cocok`).
+    if let Some(p) = l.payer.as_deref().or(v.payer.as_deref())
+        && !p.eq_ignore_ascii_case(&dari)
+    {
+        tracing::warn!("x402: facilitator melaporkan payer {p}, tanda tangan dari {dari}; yang dicatat {dari}");
+    }
+    let payer = dari;
     for coba in 1..=3 {
         match st.store.catat_tx_usdc(&order_id, &payer, &l.tx).await {
             Ok(()) => break,
@@ -2747,6 +2769,61 @@ mod tests {
                 .unwrap()
                 .deep
         );
+    }
+
+    #[tokio::test]
+    async fn x402_pembayar_dicatat_dari_tanda_tangan() {
+        let (st, f) = x402_setup().await;
+        // Facilitator melaporkan payer lain: yang dicatat tetap pemilik tanda tangan.
+        x_facilitator(&f, json!({"isValid": true, "payer": "0xcc"}), x_lunas()).await;
+        let (s, _, b) = x_kirim(&st, &x_bayaran(&st, "0x0a"), "id").await;
+        assert_eq!(s, StatusCode::OK, "{b}");
+        let id = json(&b)["orderId"].as_str().unwrap().to_string();
+        assert_eq!(
+            st.store.order_payer(&id).await.unwrap().as_deref(),
+            Some("0x00000000000000000000000000000000000000bb")
+        );
+    }
+
+    #[test]
+    fn x402_alasan_facilitator_jelas() {
+        assert!(alasan_x402("invalid_exact_evm_insufficient_balance").contains("Saldo USDC"));
+        assert!(alasan_x402("invalid_exact_evm_nonce_already_used").contains("sudah pernah dipakai"));
+        for k in ["invalid_exact_evm_signature", "invalid_exact_evm_failed_to_verify_signature", "invalid_exact_evm_non_canonical_signature"] {
+            assert!(alasan_x402(k).contains("Tanda tangan pembayaran tidak sah"), "{k}");
+        }
+        for k in [
+            "invalid_exact_evm_payload_recipient_mismatch",
+            "invalid_exact_evm_token_name_mismatch",
+            "invalid_exact_evm_network_mismatch",
+            "invalid_exact_evm_missing_eip712_domain",
+        ] {
+            assert!(alasan_x402(k).contains("tidak cocok dengan tagihan"), "{k}");
+        }
+        for k in ["invalid_exact_evm_transaction_failed", "invalid_exact_evm_transaction_simulation_failed", "settle_failed", "invalid_transaction_state"] {
+            assert!(alasan_x402(k).contains("gagal di jaringan"), "{k}");
+        }
+        assert!(alasan_x402("kode_baru").contains("kode_baru"));
+        // Semua pesan punya terjemahan.
+        for k in ["invalid_exact_evm_signature", "invalid_exact_evm_network_mismatch", "settle_failed"] {
+            assert_ne!(crate::bahasa::teks(&alasan_x402(k)), alasan_x402(k), "{k}");
+        }
+    }
+
+    #[tokio::test]
+    async fn x402_tanya_harga_tidak_menghabiskan_jatah_bayar() {
+        let (st, f) = x402_setup().await;
+        x_facilitator(&f, json!({"isValid": true}), x_lunas()).await;
+        for _ in 0..X402_PER_HOUR {
+            let (s, _) = call(&st, "POST", "/api/x402/audit", Some(X_LINK), &[]).await;
+            assert_eq!(s, StatusCode::PAYMENT_REQUIRED);
+        }
+        // Jatah tanya habis...
+        let (s, _) = call(&st, "POST", "/api/x402/audit", Some(X_LINK), &[]).await;
+        assert_eq!(s, StatusCode::TOO_MANY_REQUESTS);
+        // ...tapi agent yang membayar tetap dilayani.
+        let (s, _, b) = x_kirim(&st, &x_bayaran(&st, "0x0b"), "id").await;
+        assert_eq!(s, StatusCode::OK, "{b}");
     }
 
     #[tokio::test]
