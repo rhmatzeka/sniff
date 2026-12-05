@@ -667,7 +667,8 @@ impl Store {
     pub async fn latest_order(&self, target_id: &str) -> Result<Option<Order>> {
         let row: Option<OrderRow> = sqlx::query_as(
             "SELECT order_id, target_id, amount_idr, redirect_url, created_at, paid_at FROM orders \
-             WHERE target_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 1",
+             WHERE target_id = ? AND (method = 'qris' OR paid_at IS NOT NULL) \
+             ORDER BY created_at DESC, rowid DESC LIMIT 1",
         )
         .bind(target_id)
         .fetch_optional(&self.pool)
@@ -733,7 +734,7 @@ impl Store {
     ) -> Result<()> {
         sqlx::query(
             "INSERT INTO orders (order_id, target_id, target, amount_idr, redirect_url, created_at, \
-             method, amount_usdc, nonce) VALUES (?, ?, ?, 0, '', ?, 'usdc', ?, ?)",
+             method, amount_usdc, nonce, settling_at) VALUES (?, ?, ?, 0, '', ?, 'usdc', ?, ?, ?)",
         )
         .bind(order_id)
         .bind(&target.id)
@@ -741,6 +742,7 @@ impl Store {
         .bind(ts(now))
         .bind(i64::try_from(amount_atomic)?)
         .bind(nonce.to_lowercase())
+        .bind(ts(now))
         .execute(&self.pool)
         .await?;
         Ok(())
@@ -776,14 +778,51 @@ impl Store {
         Ok(job)
     }
 
-    /// Pesanan USDC dengan kunci pembayaran `nonce`: (order_id, sudah lunas).
-    pub async fn order_by_nonce(&self, nonce: &str) -> Result<Option<(String, bool)>> {
-        let row: Option<(String, Option<String>)> =
-            sqlx::query_as("SELECT order_id, paid_at FROM orders WHERE nonce = ?")
+    /// Pesanan USDC dengan kunci pembayaran `nonce`: (order_id, sudah lunas, tx kalau sudah
+    /// ditarik facilitator).
+    pub async fn order_by_nonce(&self, nonce: &str) -> Result<Option<(String, bool, Option<String>)>> {
+        let row: Option<(String, Option<String>, Option<String>)> =
+            sqlx::query_as("SELECT order_id, paid_at, tx FROM orders WHERE nonce = ?")
                 .bind(nonce.to_lowercase())
                 .fetch_optional(&self.pool)
                 .await?;
-        Ok(row.map(|(id, paid)| (id, paid.is_some())))
+        Ok(row.map(|(id, paid, tx)| (id, paid.is_some(), tx)))
+    }
+
+    /// Catat tx segera setelah facilitator menarik pembayaran (sebelum pesanan dilunasi), supaya
+    /// pembayaran yang sudah masuk tidak hilang kalau pelunasan di DB gagal.
+    pub async fn catat_tx_usdc(&self, order_id: &str, payer: &str, tx_hash: &str) -> Result<()> {
+        sqlx::query("UPDATE orders SET payer = ?, tx = ? WHERE order_id = ? AND method = 'usdc'")
+            .bind(payer.to_lowercase())
+            .bind(tx_hash.to_lowercase())
+            .bind(order_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Ambil hak memanggil settle untuk pesanan USDC yang belum lunas. `false` kalau pesanan sudah
+    /// lunas atau permintaan lain mengklaimnya kurang dari semenit lalu.
+    pub async fn klaim_settle(&self, order_id: &str, now: DateTime<Utc>) -> Result<bool> {
+        let r = sqlx::query(
+            "UPDATE orders SET settling_at = ? WHERE order_id = ? AND method = 'usdc' AND paid_at IS NULL \
+             AND (settling_at IS NULL OR settling_at < ?)",
+        )
+        .bind(ts(now))
+        .bind(order_id)
+        .bind(ts(now - chrono::Duration::seconds(60)))
+        .execute(&self.pool)
+        .await?;
+        Ok(r.rows_affected() == 1)
+    }
+
+    /// Lepas klaim settle (settle ditolak facilitator): permintaan berikutnya boleh mencoba lagi.
+    pub async fn lepas_klaim(&self, order_id: &str) -> Result<()> {
+        sqlx::query("UPDATE orders SET settling_at = NULL WHERE order_id = ? AND paid_at IS NULL")
+            .bind(order_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
     }
 
     /// Pesanan yang dilunasi transaksi `tx_hash`.
@@ -1377,7 +1416,7 @@ mod tests {
             .unwrap();
         assert_eq!(
             s.order_by_nonce("0xp:n1").await.unwrap(),
-            Some(("x-1".to_string(), false))
+            Some(("x-1".to_string(), false, None))
         );
         assert!(
             s.save_order_usdc("x-2", &a, 500_000, "0xp:n1", t0())
@@ -1389,7 +1428,38 @@ mod tests {
             .unwrap();
         assert_eq!(
             s.order_by_nonce("0xp:n1").await.unwrap(),
-            Some(("x-1".to_string(), true))
+            Some(("x-1".to_string(), true, Some("0xt".to_string())))
         );
+    }
+
+    #[tokio::test]
+    async fn klaim_settle_sekali_dalam_semenit() {
+        let s = store().await;
+        s.save_order_usdc("x-1", &target("u"), 500_000, "0xp:n1", t0()).await.unwrap();
+        assert!(!s.klaim_settle("x-1", t0() + Duration::seconds(10)).await.unwrap(), "pembuat pesanan memegang klaim");
+        assert!(s.klaim_settle("x-1", t0() + Duration::seconds(61)).await.unwrap());
+        assert!(!s.klaim_settle("x-1", t0() + Duration::seconds(62)).await.unwrap());
+        s.settle_order_usdc("x-1", "0xp", "0xt", t0()).await.unwrap();
+        assert!(!s.klaim_settle("x-1", t0() + Duration::hours(1)).await.unwrap(), "pesanan lunas tidak bisa diklaim");
+    }
+
+    #[tokio::test]
+    async fn tx_tercatat_sebelum_lunas_terbaca_lewat_nonce() {
+        let s = store().await;
+        s.save_order_usdc("x-1", &target("u"), 500_000, "0xp:n1", t0()).await.unwrap();
+        s.catat_tx_usdc("x-1", "0xP", "0xT").await.unwrap();
+        assert_eq!(s.order_by_nonce("0xp:n1").await.unwrap(), Some(("x-1".to_string(), false, Some("0xt".to_string()))));
+        assert!(s.settle_order_usdc("x-1", "0xp", "0xT", t0()).await.unwrap().is_some());
+    }
+
+    #[tokio::test]
+    async fn latest_order_mengabaikan_usdc_belum_lunas() {
+        let s = store().await;
+        let a = target("u");
+        s.save_order("q-1", &a, 5000, "https://bayar", t0()).await.unwrap();
+        s.save_order_usdc("x-1", &a, 500_000, "0xp:n1", t0() + Duration::seconds(5)).await.unwrap();
+        assert_eq!(s.latest_order(&a.id).await.unwrap().unwrap().order_id, "q-1");
+        s.settle_order_usdc("x-1", "0xp", "0xt", t0()).await.unwrap();
+        assert_eq!(s.latest_order(&a.id).await.unwrap().unwrap().order_id, "x-1");
     }
 }

@@ -994,38 +994,52 @@ async fn x402_audit(
         (Some(f), Some(n)) => format!("{f}:{n}"),
         _ => return x402_tagih(&st, &x, "Pembayaran tidak cocok dengan tagihan Sniff."),
     };
-    // Tanda tangan yang sama dikirim ulang: pakai pesanan yang sama.
+    let dari = auth.and_then(|a| a.get("from")).and_then(Value::as_str).unwrap_or_default().to_string();
+    // Tanda tangan yang sama dikirim ulang: pakai pesanan yang sama, dan hanya satu permintaan
+    // yang boleh menarik pembayarannya.
     let lama = match st.store.order_by_nonce(&kunci).await {
         Ok(v) => v,
         Err(e) => return internal(e),
     };
-    if let Some((id, true)) = &lama {
-        return x402_hasil(&st, id, None).await;
+    match &lama {
+        Some((id, true, _)) => return x402_hasil(&st, id, None).await,
+        // Facilitator sudah menarik pembayarannya tapi pelunasan di DB belum tercatat: pulihkan.
+        Some((id, false, Some(tx))) => return x402_lunasi(&st, id, &dari, tx, None).await,
+        Some((id, false, None)) => match st.store.klaim_settle(id, now).await {
+            Ok(true) => {}
+            Ok(false) => return x402_diproses(id),
+            Err(e) => return internal(e),
+        },
+        None => {}
     }
     let v = match x.verify(&bayaran).await {
         Ok(v) => v,
         Err(e) => {
             tracing::error!("x402 verify: {e:#}");
-            return err(
-                StatusCode::BAD_GATEWAY,
-                "Pembayaran belum bisa diperiksa. Coba lagi sebentar lagi.",
-            );
+            if let Some((id, ..)) = &lama {
+                let _ = st.store.lepas_klaim(id).await;
+            }
+            return err(StatusCode::BAD_GATEWAY, "Pembayaran belum bisa diperiksa. Coba lagi sebentar lagi.");
         }
     };
     if !v.valid {
+        if let Some((id, ..)) = &lama {
+            let _ = st.store.lepas_klaim(id).await;
+        }
         let alasan = alasan_x402(v.alasan.as_deref().unwrap_or("invalid"));
         return x402_tagih(&st, &x, &alasan);
     }
     let order_id = match lama {
-        Some((id, _)) => id,
+        Some((id, ..)) => id,
         None => {
             let id = format!("usdc-{}", uuid::Uuid::new_v4().simple());
-            if let Err(e) = st
-                .store
-                .save_order_usdc(&id, &target, x.amount, &kunci, now)
-                .await
-            {
-                return internal(e);
+            if let Err(e) = st.store.save_order_usdc(&id, &target, x.amount, &kunci, now).await {
+                // Permintaan lain dengan tanda tangan yang sama lebih dulu membuat pesanannya.
+                return match st.store.order_by_nonce(&kunci).await {
+                    Ok(Some((id, true, _))) => x402_hasil(&st, &id, None).await,
+                    Ok(Some((id, false, _))) => x402_diproses(&id),
+                    _ => internal(e),
+                };
             }
             id
         }
@@ -1033,29 +1047,66 @@ async fn x402_audit(
     let l = match x.settle(&bayaran).await {
         Ok(l) => l,
         Err(e) => {
+            // Jawaban settle tidak terbaca: pembayaran mungkin sudah masuk. Klaim dibiarkan habis
+            // sendiri (semenit) supaya tidak ada settle ganda.
             tracing::error!("x402 settle {order_id}: {e:#}");
-            return err(
-                StatusCode::BAD_GATEWAY,
-                "Pembayaran belum bisa ditarik. Coba lagi sebentar lagi.",
-            );
+            return err(StatusCode::BAD_GATEWAY, "Pembayaran belum bisa ditarik. Coba lagi sebentar lagi.");
         }
     };
     if !l.sukses || l.tx.is_empty() {
+        let _ = st.store.lepas_klaim(&order_id).await;
         let alasan = alasan_x402(l.alasan.as_deref().unwrap_or("settle_failed"));
         return x402_tagih(&st, &x, &alasan);
     }
-    let payer = l.payer.clone().or(v.payer).unwrap_or_default();
-    match st
-        .store
-        .settle_order_usdc(&order_id, &payer, &l.tx, chrono::Utc::now())
-        .await
-    {
-        Ok(_) => {
-            tracing::info!("x402: pesanan {order_id} lunas, tx {}", l.tx);
-            x402_hasil(&st, &order_id, Some(&l.mentah)).await
+    let payer = l.payer.clone().or(v.payer).unwrap_or(dari);
+    for coba in 1..=3 {
+        match st.store.catat_tx_usdc(&order_id, &payer, &l.tx).await {
+            Ok(()) => break,
+            Err(e) => {
+                tracing::error!("x402: pesanan {order_id} SUDAH DIBAYAR (tx {}), tx gagal dicatat (percobaan {coba}): {e:#}", l.tx);
+                tokio::time::sleep(std::time::Duration::from_millis(200 * coba)).await;
+            }
         }
-        Err(e) => internal(e),
     }
+    x402_lunasi(&st, &order_id, &payer, &l.tx, Some(&l.mentah)).await
+}
+
+/// Pembayaran pesanan ini sudah ditarik facilitator: lunasi pesanan dan buat job audit mendalam.
+async fn x402_lunasi(st: &AppState, order_id: &str, payer: &str, tx: &str, mentah: Option<&Value>) -> Response {
+    for coba in 1..=3u64 {
+        match st.store.settle_order_usdc(order_id, payer, tx, chrono::Utc::now()).await {
+            Ok(_) => {
+                tracing::info!("x402: pesanan {order_id} lunas, tx {tx}");
+                return x402_hasil(st, order_id, mentah).await;
+            }
+            Err(e) => {
+                tracing::error!("x402: pesanan {order_id} SUDAH DIBAYAR (tx {tx}) tapi gagal dilunasi (percobaan {coba}): {e:#}");
+                tokio::time::sleep(std::time::Duration::from_millis(200 * coba)).await;
+            }
+        }
+    }
+    (
+        StatusCode::INTERNAL_SERVER_ERROR,
+        Json(json!({
+            "error": "Pembayaranmu sudah masuk, tapi auditnya belum tercatat. Kirim ulang permintaan yang sama untuk melanjutkan, atau hubungi kami dengan hash transaksinya.",
+            "orderId": order_id,
+            "transaction": tx,
+        })),
+    )
+        .into_response()
+}
+
+/// 409: permintaan lain sedang menarik pembayaran pesanan ini.
+fn x402_diproses(order_id: &str) -> Response {
+    (
+        StatusCode::CONFLICT,
+        Json(json!({
+            "error": "Pembayaran ini sedang diproses. Cek statusnya sebentar lagi.",
+            "orderId": order_id,
+            "statusUrl": format!("/api/audit/order/{order_id}"),
+        })),
+    )
+        .into_response()
 }
 
 /// `GET /.well-known/x402`: daftar resource berbayar untuk agent.
@@ -2508,8 +2559,22 @@ mod tests {
             "accepted": st.x402.as_ref().unwrap().persyaratan(),
             "payload": {"signature": "0xsig", "authorization": {
                 "from": "0x00000000000000000000000000000000000000bb", "to": X_PAY_TO, "value": "500000",
-                "validAfter": "0", "validBefore": "9999999999", "nonce": nonce}}
+                "validAfter": (x_kini() - 60).to_string(), "validBefore": (x_kini() + 300).to_string(),
+                "nonce": x_nonce(nonce)}}
         })
+    }
+
+    fn x_kini() -> u64 {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
+    }
+
+    /// Nonce 32 byte dari penanda pendek ("0x05" -> 0x0000…05).
+    fn x_nonce(n: &str) -> String {
+        format!("0x{:0>64}", n.trim_start_matches("0x"))
+    }
+
+    fn x_kunci(n: &str) -> String {
+        format!("0x00000000000000000000000000000000000000bb:{}", x_nonce(n))
     }
 
     async fn x_kirim(
@@ -2649,7 +2714,7 @@ mod tests {
         );
         assert!(
             st.store
-                .order_by_nonce("0x00000000000000000000000000000000000000bb:0x02")
+                .order_by_nonce(&x_kunci("0x02"))
                 .await
                 .unwrap()
                 .is_none()
@@ -2694,15 +2759,16 @@ mod tests {
         .await;
         let (s, _, b) = x_kirim(&st, &x_bayaran(&st, "0x04"), "id").await;
         assert_eq!(s, StatusCode::PAYMENT_REQUIRED, "{b}");
-        let (id, paid) = st
+        let (id, paid, _) = st
             .store
-            .order_by_nonce("0x00000000000000000000000000000000000000bb:0x04")
+            .order_by_nonce(&x_kunci("0x04"))
             .await
             .unwrap()
             .unwrap();
         assert!(!paid);
         let (_, b) = call(&st, "GET", &format!("/api/audit/order/{id}"), None, &[]).await;
         assert_eq!(json(&b)["paid"], false);
+        assert!(st.store.klaim_settle(&id, chrono::Utc::now()).await.unwrap(), "settle gagal melepas klaim: bayar ulang langsung bisa");
     }
 
     #[tokio::test]
@@ -2755,5 +2821,44 @@ mod tests {
         assert_eq!(v["resources"][0]["url"], "https://x.test/api/x402/audit");
         assert_eq!(v["resources"][0]["method"], "POST");
         assert_eq!(v["resources"][0]["accepts"][0]["payTo"], X_PAY_TO);
+    }
+
+    #[tokio::test]
+    async fn x402_tx_tercatat_dipulihkan_tanpa_facilitator() {
+        // Settle sudah berhasil (tx tercatat) tapi pelunasan di DB gagal: kirim ulang memulihkan audit.
+        let (st, f) = x402_setup().await;
+        Mock::given(wm_method("POST")).respond_with(ResponseTemplate::new(500)).expect(0).mount(&f).await;
+        let t = detect_target("https://chat.agent-orang-lain.com").unwrap();
+        st.store.save_order_usdc("usdc-lama", &t, 500_000, &x_kunci("0x06"), chrono::Utc::now()).await.unwrap();
+        st.store.catat_tx_usdc("usdc-lama", "0xbb", "0xT6").await.unwrap();
+        let (s, _, b) = x_kirim(&st, &x_bayaran(&st, "0x06"), "id").await;
+        assert_eq!(s, StatusCode::OK, "{b}");
+        assert_eq!(json(&b)["orderId"], "usdc-lama");
+        let (_, b) = call(&st, "GET", "/api/audit/order/usdc-lama", None, &[]).await;
+        assert_eq!(json(&b)["paid"], true);
+    }
+
+    #[tokio::test]
+    async fn x402_sedang_diproses_balas_409() {
+        let (st, f) = x402_setup().await;
+        Mock::given(wm_method("POST")).respond_with(ResponseTemplate::new(500)).expect(0).mount(&f).await;
+        let t = detect_target("https://chat.agent-orang-lain.com").unwrap();
+        st.store.save_order_usdc("usdc-jalan", &t, 500_000, &x_kunci("0x07"), chrono::Utc::now()).await.unwrap();
+        let (s, _, b) = x_kirim(&st, &x_bayaran(&st, "0x07"), "en").await;
+        assert_eq!(s, StatusCode::CONFLICT, "{b}");
+        let v = json(&b);
+        assert_eq!(v["orderId"], "usdc-jalan");
+        assert_eq!(v["statusUrl"], "/api/audit/order/usdc-jalan");
+        assert!(v["error"].as_str().unwrap().contains("being processed"), "{v}");
+    }
+
+    #[tokio::test]
+    async fn x402_otorisasi_kedaluwarsa_ditolak_tanpa_facilitator() {
+        let (st, f) = x402_setup().await;
+        Mock::given(wm_method("POST")).respond_with(ResponseTemplate::new(500)).expect(0).mount(&f).await;
+        let mut p = x_bayaran(&st, "0x08");
+        p["payload"]["authorization"]["validBefore"] = json!((x_kini() + 86_400 * 365).to_string());
+        let (s, _, _) = x_kirim(&st, &p, "id").await;
+        assert_eq!(s, StatusCode::PAYMENT_REQUIRED);
     }
 }

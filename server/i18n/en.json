@@ -119,5 +119,7 @@
   "Pembayaran tidak cocok dengan tagihan Sniff.": "The payment doesn't match Sniff's payment requirements.",
   "Pembayaran belum bisa diperiksa. Coba lagi sebentar lagi.": "The payment couldn't be verified right now. Please try again shortly.",
   "Pembayaran belum bisa ditarik. Coba lagi sebentar lagi.": "The payment couldn't be settled right now. Please try again shortly.",
-  "Terlalu banyak permintaan dalam sejam. Coba lagi nanti.": "Too many requests in the last hour. Please try again later."
+  "Terlalu banyak permintaan dalam sejam. Coba lagi nanti.": "Too many requests in the last hour. Please try again later.",
+  "Pembayaran ini sedang diproses. Cek statusnya sebentar lagi.": "This payment is being processed. Check its status shortly.",
+  "Pembayaranmu sudah masuk, tapi auditnya belum tercatat. Kirim ulang permintaan yang sama untuk melanjutkan, atau hubungi kami dengan hash transaksinya.": "Your payment went through, but the audit wasn't recorded yet. Send the same request again to continue, or contact us with the transaction hash."
 }

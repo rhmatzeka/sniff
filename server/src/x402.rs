@@ -66,6 +66,17 @@ fn alamat_evm(s: &str) -> bool {
     s.len() == 42 && s.starts_with("0x") && s[2..].bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+fn hex_32(s: &str) -> bool {
+    s.len() == 66 && s.starts_with("0x") && s[2..].bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+fn sekarang() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
 pub fn b64_json(v: &Value) -> String {
     STANDARD.encode(v.to_string())
 }
@@ -165,6 +176,21 @@ impl X402Cfg {
         {
             return Err("otorisasi pembayaran tidak cocok");
         }
+        let teks = |k: &str| auth.get(k).and_then(Value::as_str).unwrap_or_default();
+        let angka = |k: &str| teks(k).parse::<u64>().ok();
+        if !alamat_evm(teks("from")) || !hex_32(teks("nonce")) {
+            return Err("otorisasi pembayaran rusak");
+        }
+        if p.pointer("/payload/signature").and_then(Value::as_str).is_none_or(str::is_empty) {
+            return Err("tanda tangan pembayaran tidak ada");
+        }
+        // Izin transfer harus sudah berlaku dan berumur pendek: jangan simpan izin berlaku lama.
+        let kini = sekarang();
+        match (angka("validAfter"), angka("validBefore")) {
+            (Some(mulai), Some(akhir))
+                if mulai <= kini + 60 && akhir > kini + 10 && akhir <= kini + BATAS_DETIK + 120 => {}
+            _ => return Err("masa berlaku pembayaran tidak sah"),
+        }
         Ok(())
     }
 
@@ -255,9 +281,9 @@ mod tests {
                     "from": "0x00000000000000000000000000000000000000bb",
                     "to": PAY_TO.to_lowercase(),
                     "value": "500000",
-                    "validAfter": "0",
-                    "validBefore": "9999999999",
-                    "nonce": "0x01"
+                    "validAfter": (sekarang() - 60).to_string(),
+                    "validBefore": (sekarang() + 300).to_string(),
+                    "nonce": format!("0x{}", "ab".repeat(32))
                 }
             }
         })
@@ -403,5 +429,29 @@ mod tests {
         let v = c.verify(&payload(&c)).await.unwrap();
         assert!(!v.valid);
         assert_eq!(v.alasan.as_deref(), Some("insufficient_funds"));
+    }
+
+    fn sekarang() -> u64 {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
+    }
+
+    #[test]
+    fn cocok_menolak_otorisasi_kedaluwarsa_atau_rusak() {
+        let c = cfg("https://f.test");
+        let n = sekarang();
+        let ubah = |k: &str, v: serde_json::Value| {
+            let mut p = payload(&c);
+            p["payload"]["authorization"][k] = v;
+            p
+        };
+        assert!(c.cocok(&ubah("validBefore", json!((n + 3).to_string()))).is_err(), "hampir kedaluwarsa");
+        assert!(c.cocok(&ubah("validBefore", json!((n + 86_400 * 365).to_string()))).is_err(), "berlaku setahun");
+        assert!(c.cocok(&ubah("validAfter", json!((n + 3600).to_string()))).is_err(), "belum berlaku");
+        assert!(c.cocok(&ubah("validBefore", json!("bukan angka"))).is_err());
+        assert!(c.cocok(&ubah("nonce", json!("0x01"))).is_err(), "nonce harus 32 byte");
+        assert!(c.cocok(&ubah("from", json!("0xbb"))).is_err(), "from harus alamat");
+        let mut p = payload(&c);
+        p["payload"]["signature"] = json!("");
+        assert!(c.cocok(&p).is_err(), "tanda tangan wajib ada");
     }
 }

@@ -10,3 +10,5 @@ CREATE UNIQUE INDEX orders_tx ON orders (tx) WHERE tx IS NOT NULL;
 -- pesanan yang sama, tidak membuat pesanan baru.
 ALTER TABLE orders ADD COLUMN nonce TEXT;
 CREATE UNIQUE INDEX orders_nonce ON orders (nonce) WHERE nonce IS NOT NULL;
+-- Klaim pelunasan: hanya satu permintaan yang memanggil settle untuk satu pesanan dalam semenit.
+ALTER TABLE orders ADD COLUMN settling_at TEXT;
