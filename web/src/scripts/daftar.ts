@@ -1,6 +1,7 @@
 // Halaman /daftar: pesan audit mendalam untuk agent apa saja, lalu bayar QRIS di Paymenku atau
 // USDC lewat x402 dari dompet browser.
 import { EN, t, rute, kepala } from './bahasa';
+import { ENDUSAN, durasi, keadaanAudit, type JobAudit } from './progres';
 import { FAUCET, GalatServer, SaldoKurang, alasanBayar, ambilTokenUji, bayarUsdc, formatUsdc, type InfoUsdc } from './usdc';
 
 const form = document.getElementById('form-audit') as HTMLFormElement | null;
@@ -272,13 +273,82 @@ function tampil(judul: string, nama: string, ...tambahan: HTMLElement[]): void {
   info.append(...tambahan);
 }
 
-function bilah(done: number, total: number): HTMLElement {
-  const b = document.createElement('progress');
-  b.className = 'dft-bilah';
-  b.max = Math.max(total, 1);
-  b.value = done;
-  b.textContent = `${done} dari ${total}`;
-  return b;
+// Kotak progres dibuat sekali lalu diperbarui di tempat, supaya animasinya tidak mulai ulang tiap polling.
+type KotakProgres = { akar: HTMLElement; judul: HTMLElement; jalur: HTMLElement; isi: HTMLElement; endus: HTMLElement; waktu: HTMLElement };
+let kotak: KotakProgres | null = null;
+const GERAK_PELAN = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function buatKotak(): KotakProgres {
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, kelas: string) => {
+    const e = document.createElement(tag);
+    e.className = kelas;
+    return e;
+  };
+  const akar = el('div', 'dft-progres');
+  const kepalaP = el('p', 'dft-kabar');
+  const judul = el('span', '');
+  const titik = el('span', 'dft-titik');
+  titik.setAttribute('aria-hidden', 'true');
+  titik.textContent = '...';
+  kepalaP.append(judul, titik);
+  const jalur = el('div', 'dft-jalur');
+  jalur.setAttribute('role', 'progressbar');
+  jalur.setAttribute('aria-valuemin', '0');
+  jalur.setAttribute('aria-valuemax', '100');
+  const isi = el('div', 'dft-isi');
+  jalur.append(isi);
+  const kaki = el('div', 'dft-progres-kaki');
+  const endus = el('span', 'dft-endus');
+  endus.setAttribute('aria-live', 'off');
+  const waktu = el('span', 'dft-waktu');
+  kaki.append(endus, waktu);
+  akar.append(kepalaP, jalur, kaki);
+  return { akar, judul, jalur, isi, endus, waktu };
+}
+
+function progres(nama: string, job: JobAudit | undefined): void {
+  if (!info) return;
+  if (!kotak || !info.contains(kotak.akar)) {
+    const k = buatKotak();
+    kotak = k;
+    info.classList.remove('galat');
+    const p = document.createElement('p');
+    p.className = 'dft-link-dipesan';
+    info.replaceChildren(k.akar, p);
+    const mulai = Date.now();
+    let giliran = 0;
+    k.endus.textContent = ENDUSAN[0] ?? '';
+    k.waktu.textContent = `${t('Berjalan', 'Elapsed')} 0:00`;
+    const jam = window.setInterval(() => {
+      if (!info?.contains(k.akar)) {
+        window.clearInterval(jam);
+        return;
+      }
+      const lewat = Date.now() - mulai;
+      k.waktu.textContent = `${t('Berjalan', 'Elapsed')} ${durasi(lewat)}`;
+      const g = Math.floor(lewat / 4500) % ENDUSAN.length;
+      if (g !== giliran) {
+        giliran = g;
+        k.endus.textContent = ENDUSAN[g] ?? '';
+        if (!GERAK_PELAN)
+          k.endus.animate([{ opacity: 0, transform: 'translateY(.35em)' }, { opacity: 1, transform: 'none' }], { duration: 380, easing: 'ease-out' });
+      }
+    }, 1000);
+  }
+  const k = kotak;
+  const { judul, persen } = keadaanAudit(job);
+  k.judul.textContent = judul;
+  const nm = info.querySelector('.dft-link-dipesan');
+  if (nm) nm.textContent = nama ? `Agent: ${nama}` : '';
+  k.jalur.classList.toggle('tak-tentu', persen === null);
+  if (persen === null) {
+    k.jalur.removeAttribute('aria-valuenow');
+    k.isi.style.removeProperty('width');
+  } else {
+    k.jalur.setAttribute('aria-valuenow', String(Math.round(persen)));
+    // Minimal sedikit terisi supaya terlihat sudah mulai.
+    k.isi.style.width = `${Math.max(persen, 4)}%`;
+  }
 }
 
 const VONIS: Record<string, string> = {
@@ -340,7 +410,7 @@ async function pantau(pesanan: string, nama: string): Promise<void> {
         }
         tampil(t('Menunggu konfirmasi pembayaran dari Paymenku…', 'Waiting for payment confirmation from Paymenku…'), nama);
       } else if (!job) {
-        tampil(t('Pembayaran diterima. Audit mendalam sedang disiapkan…', 'Payment received. Preparing the deep audit…'), nama);
+        progres(nama, undefined);
       } else if (job.status === 'selesai' && job.reportId) {
         const a = document.createElement('a');
         a.className = 'tombol dft-tombol';
@@ -371,17 +441,8 @@ async function pantau(pesanan: string, nama: string): Promise<void> {
       } else if (job.status === 'gagal') {
         kabar(job.error ?? t('Audit gagal dijalankan. Hubungi kami dengan bukti pembayarannya.', "The audit couldn't run. Contact us with your payment receipt."), true);
         return;
-      } else if (job.total > 0) {
-        tampil(
-          t(
-            `Audit mendalam berjalan: langkah ${job.done} dari ${job.total}. Biarkan halaman ini terbuka, rapornya muncul di sini.`,
-            `Deep audit running: step ${job.done} of ${job.total}. Keep this page open, the report will appear here.`,
-          ),
-          nama,
-          bilah(job.done, job.total),
-        );
       } else {
-        tampil(t('Pembayaran diterima. Audit mendalam masuk antrean…', 'Payment received. The deep audit is queued…'), nama);
+        progres(nama, job);
       }
     }
     await new Promise((r) => setTimeout(r, JEDA));
