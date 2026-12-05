@@ -145,7 +145,15 @@ summary.tombol-pelan::-webkit-details-marker{display:none}
 .faq details p{padding:.9rem 1.2rem 0;margin:0 0 1rem;font-size:.95rem}
 .faq summary:hover{color:var(--merah)}
 /* suara */
-.suara{position:fixed;right:1rem;bottom:1rem;z-index:30;width:3rem;height:3rem;display:grid;place-items:center;background:var(--putih);color:var(--tinta);border:var(--garis);box-shadow:3px 3px 0 var(--tinta);cursor:pointer;padding:0}
+/* tombol suara: kotak kertas di pojok kanan bawah, gaya sama dengan tombol kop; merah saat suara menyala */
+.suara{position:fixed;right:max(1.1rem,env(safe-area-inset-right));bottom:max(1.1rem,env(safe-area-inset-bottom));z-index:30;width:3.1rem;height:3.1rem;display:grid;place-items:center;background:var(--putih);color:var(--tinta);border:var(--garis);box-shadow:4px 4px 0 var(--tinta);cursor:pointer;padding:0;transition:translate .12s,box-shadow .12s,background-color .2s,color .2s,opacity .3s;-webkit-tap-highlight-color:transparent}
+.suara svg{width:1.45rem;height:1.45rem}
+.suara:hover{translate:-1px -1px;box-shadow:5px 5px 0 var(--tinta)}
+.suara:active{translate:3px 3px;box-shadow:1px 1px 0 var(--tinta)}
+.suara[aria-pressed=true]{background:var(--merah);color:var(--kertas)}
+.suara:focus-visible{outline:3px solid var(--merah);outline-offset:3px}
+/* selama layar judul tampil, pilihan suara sudah ada di tombol "Masuk dengan suara / Tanpa suara" */
+.judul-tampak .suara{opacity:0;pointer-events:none}
 .suara[aria-pressed=true] .i-off,.suara[aria-pressed=false] .i-on{display:none}
 /* gerak: hanya gerak kontinu (parallax, zoom, pointer, ambient); semua elemen selalu terlihat */
 .diam .kabut .gbr-p{animation-play-state:paused}
@@ -335,7 +343,6 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 .ov .masuk{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:center;margin-top:1rem;font-size:.78rem;color:#bdb8ae}
 .ov .masuk[hidden]{display:none}
 .ov .masuk .tombol{min-height:2.2rem;padding:.3rem .7rem;font-size:.66rem}
-.suara{position:fixed;right:.9rem;top:3.7rem;bottom:auto;z-index:30;width:2.5rem;height:2.5rem;display:grid;place-items:center;background:var(--putih);color:var(--tinta);border:2px solid var(--tinta);border-radius:50%;box-shadow:none;cursor:pointer;padding:0}
 @media(max-width:899.98px){
   .panel-k.fr{--fx:var(--mfxn,0);--fy:var(--mfyn,0)}
   .tanpa-hp{display:none}.ly.amb>picture,.ly.amb>svg{animation:none}.hz:nth-child(2){display:none}.panel-k.inset .hz{display:none}
@@ -424,11 +431,7 @@ blockquote{margin:.6rem 0 0;padding:.5rem .8rem;border-left:6px solid var(--ochr
 /* bagian di luar layar: animasi CSS dijeda (komik-tinta.ts) */
 .luar-layar,.luar-layar *{animation-play-state:paused!important}
 
-/* HP: tombol suara di pojok kanan bawah supaya tidak menimpa judul */
 @media (max-width:700px){
-  .suara{top:auto;bottom:max(1rem,env(safe-area-inset-bottom));right:.9rem;transition:opacity .3s}
-  /* selama layar judul tampil, pilihan suara sudah ada di tombol "Masuk dengan suara / Tanpa suara" */
-  .judul-tampak .suara{opacity:0;pointer-events:none}
   .logo{font-size:min(1.5rem,6vw)}
 }
 
@@ -586,7 +589,7 @@ html.gulir-kustom .gulir-tinta:not([hidden]){display:block}
 .kop .logo[data-latar=merah] svg{color:var(--kertas)}
 /* kop dan tombol suara bergeser sedikit dari tepi kanan supaya tidak menempel ke penanda gulir */
 html.gulir-kustom .kop{padding-right:calc(clamp(.8rem,3vw,1.6rem) + 14px)}
-html.gulir-kustom .suara{right:calc(.9rem + 14px)}
+html.gulir-kustom .suara{right:calc(1.1rem + 14px)}
 /* logo terbalik per piksel (gulir-tinta.ts): huruf asli transparan, lapisan backdrop-filter bertopeng huruf + lingkar hidung */
 .logo{position:relative}
 .logo-balik{position:absolute;inset:-6px;pointer-events:none;display:none;-webkit-backdrop-filter:grayscale(1) invert(1) contrast(40);backdrop-filter:grayscale(1) invert(1) contrast(40);-webkit-mask:var(--topeng) 0 0/100% 100% no-repeat;mask:var(--topeng) 0 0/100% 100% no-repeat}
