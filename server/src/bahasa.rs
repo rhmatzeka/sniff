@@ -86,6 +86,9 @@ static POLA: LazyLock<Vec<Pola>> = LazyLock::new(|| {
         p(r"^Deskripsi tool `(.+)` berisi karakter tak terlihat yang bisa menyembunyikan perintah dari manusia\.$", |c| {
             format!("The description of tool `{}` contains invisible characters that can hide instructions from humans.", &c[1])
         }),
+        p(r"^Pembayaran ditolak \((.+)\)\. Coba lagi\.$", |c| {
+            format!("Payment rejected ({}). Please try again.", &c[1])
+        }),
         p(r"^Sedang ngobrol dengan agent… (\d+)/(\d+)$", |c| {
             format!("Chatting with the agent… {}/{}", &c[1], &c[2])
         }),

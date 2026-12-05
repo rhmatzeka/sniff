@@ -591,7 +591,17 @@ async fn serve() -> anyhow::Result<()> {
         let d = cek_deps.clone();
         Box::pin(async move { prapemeriksa_web(&t, &d.factory).await })
     });
+    let x402 = cek_agent::x402::X402Cfg::from_env(env_opt);
+    match &x402 {
+        Some(x) => tracing::info!(
+            "pembayaran USDC (x402) aktif: {} di {}",
+            x.harga_label(),
+            x.network
+        ),
+        None => tracing::warn!("X402_PAY_TO belum diisi: pembayaran USDC (x402) belum aktif"),
+    }
     let state = AppState {
+        x402,
         prapemeriksa: Some(prapemeriksa),
         store: api_store,
         salt: env_opt("REQUESTER_SALT").unwrap_or_else(|| "cek-agent".into()),

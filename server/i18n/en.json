@@ -109,5 +109,15 @@
  "Rapor ini sudah diturunkan dan tidak ditampilkan lagi.": "This report has been taken down and is no longer shown.",
  "Temuan": "Findings",
  "Server MCP ini meminta login dulu, jadi Sniff belum bisa membaca daftar tool-nya.": "This MCP server asks you to log in first, so Sniff can't read its tool list yet.",
- "Server MCP ini tidak membalas saat dicek. Bisa jadi server sedang mati, sibuk, atau alamatnya sudah berubah. Coba cek lagi beberapa saat lagi.": "This MCP server didn't reply when checked. It may be down, busy, or its address may have changed. Try checking again in a little while."
+ "Server MCP ini tidak membalas saat dicek. Bisa jadi server sedang mati, sibuk, atau alamatnya sudah berubah. Coba cek lagi beberapa saat lagi.": "This MCP server didn't reply when checked. It may be down, busy, or its address may have changed. Try checking again in a little while.",
+  "Audit mendalam ini perlu dibayar dulu.": "This deep audit needs to be paid first.",
+  "Saldo USDC di dompetmu kurang.": "Your wallet's USDC balance is too low.",
+  "Tanda tangan pembayaran sudah kedaluwarsa. Coba bayar lagi.": "The payment signature has expired. Please pay again.",
+  "Tanda tangan pembayaran ini sudah pernah dipakai. Coba bayar lagi.": "This payment signature was already used. Please pay again.",
+  "Pembayaran USDC belum aktif.": "USDC payments aren't enabled yet.",
+  "Header PAYMENT-SIGNATURE tidak bisa dibaca.": "The PAYMENT-SIGNATURE header couldn't be read.",
+  "Pembayaran tidak cocok dengan tagihan Sniff.": "The payment doesn't match Sniff's payment requirements.",
+  "Pembayaran belum bisa diperiksa. Coba lagi sebentar lagi.": "The payment couldn't be verified right now. Please try again shortly.",
+  "Pembayaran belum bisa ditarik. Coba lagi sebentar lagi.": "The payment couldn't be settled right now. Please try again shortly.",
+  "Terlalu banyak permintaan dalam sejam. Coba lagi nanti.": "Too many requests in the last hour. Please try again later."
 }

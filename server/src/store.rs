@@ -629,7 +629,7 @@ impl Store {
     ) -> Result<Option<Order>> {
         let row: Option<OrderRow> = sqlx::query_as(
             "SELECT order_id, target_id, amount_idr, redirect_url, created_at, paid_at FROM orders \
-             WHERE target_id = ? AND paid_at IS NULL AND amount_idr = ? AND created_at >= ? \
+             WHERE target_id = ? AND paid_at IS NULL AND amount_idr = ? AND created_at >= ? AND method = 'qris' \
              ORDER BY created_at DESC, rowid DESC LIMIT 1",
         )
         .bind(target_id)
@@ -708,7 +708,7 @@ impl Store {
         let mut tx = self.pool.begin().await?;
         let row: Option<(String, Option<String>)> = sqlx::query_as(
             "UPDATE orders SET paid_at = ? WHERE order_id = ? AND paid_at IS NULL \
-             AND amount_idr <= ? RETURNING target_id, target",
+             AND amount_idr <= ? AND method = 'qris' RETURNING target_id, target",
         )
         .bind(ts(now))
         .bind(order_id)
@@ -718,51 +718,82 @@ impl Store {
         let Some((target_id, target)) = row else {
             return Ok(None);
         };
-        // Pesanan lama (sebelum 0004) menyimpan targetnya di tabel pemilik.
-        let target = match target {
-            Some(t) => Some(t),
-            None => {
-                sqlx::query_scalar("SELECT target FROM owners WHERE target_id = ?")
-                    .bind(&target_id)
-                    .fetch_optional(&mut *tx)
-                    .await?
-            }
-        };
-        let Some(target) = target else {
+        let job = buat_job_deep(&mut tx, order_id, &target_id, target, now).await?;
+        tx.commit().await?;
+        Ok(job)
+    }
+
+    pub async fn save_order_usdc(
+        &self,
+        order_id: &str,
+        target: &Target,
+        amount_atomic: u64,
+        nonce: &str,
+        now: DateTime<Utc>,
+    ) -> Result<()> {
+        sqlx::query(
+            "INSERT INTO orders (order_id, target_id, target, amount_idr, redirect_url, created_at, \
+             method, amount_usdc, nonce) VALUES (?, ?, ?, 0, '', ?, 'usdc', ?, ?)",
+        )
+        .bind(order_id)
+        .bind(&target.id)
+        .bind(serde_json::to_string(target)?)
+        .bind(ts(now))
+        .bind(i64::try_from(amount_atomic)?)
+        .bind(nonce.to_lowercase())
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
+    /// Lunasi pesanan USDC dengan transaksi `tx` dan buat tepat satu job `deep`.
+    /// `None` kalau pesanan tidak dikenal, bukan USDC, atau sudah lunas. Galat kalau `tx`
+    /// sudah melunasi pesanan lain.
+    pub async fn settle_order_usdc(
+        &self,
+        order_id: &str,
+        payer: &str,
+        tx_hash: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Option<Job>> {
+        let now = parse_ts(&ts(now))?;
+        let mut tx = self.pool.begin().await?;
+        let row: Option<(String, Option<String>)> = sqlx::query_as(
+            "UPDATE orders SET paid_at = ?, payer = ?, tx = ? WHERE order_id = ? AND paid_at IS NULL \
+             AND method = 'usdc' RETURNING target_id, target",
+        )
+        .bind(ts(now))
+        .bind(payer.to_lowercase())
+        .bind(tx_hash.to_lowercase())
+        .bind(order_id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some((target_id, target)) = row else {
             return Ok(None);
         };
-        let target: Target = serde_json::from_str(&target)?;
-        let id = uuid::Uuid::new_v4().to_string();
-        let requester = format!("audit:{}", target.id);
-        sqlx::query(
-            "INSERT INTO jobs (id, target_id, target, status, requester, created_at, deep) \
-             VALUES (?, ?, ?, 'antre', ?, ?, 1)",
-        )
-        .bind(&id)
-        .bind(&target.id)
-        .bind(serde_json::to_string(&target)?)
-        .bind(&requester)
-        .bind(ts(now))
-        .execute(&mut *tx)
-        .await?;
-        sqlx::query("UPDATE orders SET job_id = ? WHERE order_id = ?")
-            .bind(&id)
-            .bind(order_id)
-            .execute(&mut *tx)
-            .await?;
+        let job = buat_job_deep(&mut tx, order_id, &target_id, target, now).await?;
         tx.commit().await?;
-        Ok(Some(Job {
-            id,
-            target,
-            status: JobStatus::Antre,
-            done: 0,
-            total: 0,
-            requester,
-            report_id: None,
-            error: None,
-            created_at: now,
-            deep: true,
-        }))
+        Ok(job)
+    }
+
+    /// Pesanan USDC dengan kunci pembayaran `nonce`: (order_id, sudah lunas).
+    pub async fn order_by_nonce(&self, nonce: &str) -> Result<Option<(String, bool)>> {
+        let row: Option<(String, Option<String>)> =
+            sqlx::query_as("SELECT order_id, paid_at FROM orders WHERE nonce = ?")
+                .bind(nonce.to_lowercase())
+                .fetch_optional(&self.pool)
+                .await?;
+        Ok(row.map(|(id, paid)| (id, paid.is_some())))
+    }
+
+    /// Pesanan yang dilunasi transaksi `tx_hash`.
+    pub async fn order_by_tx(&self, tx_hash: &str) -> Result<Option<String>> {
+        Ok(
+            sqlx::query_scalar("SELECT order_id FROM orders WHERE tx = ?")
+                .bind(tx_hash.to_lowercase())
+                .fetch_optional(&self.pool)
+                .await?,
+        )
     }
 
     /// Batas laju: catat satu kejadian untuk `scope` dan kembalikan `true` kalau masih di bawah
@@ -856,6 +887,60 @@ impl Store {
             .collect()
     }
 }
+/// Buat tepat satu job `deep` untuk pesanan yang baru dilunasi (di dalam transaksi pelunasan).
+async fn buat_job_deep(
+    tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
+    order_id: &str,
+    target_id: &str,
+    target: Option<String>,
+    now: DateTime<Utc>,
+) -> Result<Option<Job>> {
+    // Pesanan lama (sebelum 0004) menyimpan targetnya di tabel pemilik.
+    let target = match target {
+        Some(t) => Some(t),
+        None => {
+            sqlx::query_scalar("SELECT target FROM owners WHERE target_id = ?")
+                .bind(target_id)
+                .fetch_optional(&mut **tx)
+                .await?
+        }
+    };
+    let Some(target) = target else {
+        return Ok(None);
+    };
+    let target: Target = serde_json::from_str(&target)?;
+    let id = uuid::Uuid::new_v4().to_string();
+    let requester = format!("audit:{}", target.id);
+    sqlx::query(
+        "INSERT INTO jobs (id, target_id, target, status, requester, created_at, deep) \
+             VALUES (?, ?, ?, 'antre', ?, ?, 1)",
+    )
+    .bind(&id)
+    .bind(&target.id)
+    .bind(serde_json::to_string(&target)?)
+    .bind(&requester)
+    .bind(ts(now))
+    .execute(&mut **tx)
+    .await?;
+    sqlx::query("UPDATE orders SET job_id = ? WHERE order_id = ?")
+        .bind(&id)
+        .bind(order_id)
+        .execute(&mut **tx)
+        .await?;
+    Ok(Some(Job {
+        id,
+        target,
+        status: JobStatus::Antre,
+        done: 0,
+        total: 0,
+        requester,
+        report_id: None,
+        error: None,
+        created_at: now,
+        deep: true,
+    }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1185,5 +1270,126 @@ mod tests {
         ra.unwrap();
         rb.unwrap();
         assert_eq!(a.subscribers("t").await.unwrap().len(), 60);
+    }
+
+    #[tokio::test]
+    async fn pesanan_usdc_lunas_membuat_satu_job() {
+        let s = store().await;
+        let a = target("u");
+        s.save_order_usdc("x-1", &a, 500_000, "0xp:n1", t0())
+            .await
+            .unwrap();
+        assert_eq!(
+            s.order_status("x-1").await.unwrap(),
+            Some((false, "@u".into(), None))
+        );
+        let job = s
+            .settle_order_usdc("x-1", "0xpayer", "0xtx1", t0())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(job.deep);
+        assert_eq!(job.target.id, a.id);
+        let (paid, _, job_id) = s.order_status("x-1").await.unwrap().unwrap();
+        assert!(paid);
+        assert_eq!(job_id.as_deref(), Some(job.id.as_str()));
+        assert!(
+            s.settle_order_usdc("x-1", "0xpayer", "0xtx1", t0())
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[tokio::test]
+    async fn tx_sama_tidak_melunasi_dua_kali() {
+        let s = store().await;
+        let a = target("u");
+        s.save_order_usdc("x-1", &a, 500_000, "0xp:n1", t0())
+            .await
+            .unwrap();
+        s.save_order_usdc("x-2", &a, 500_000, "0xp:n2", t0())
+            .await
+            .unwrap();
+        assert!(
+            s.settle_order_usdc("x-1", "0xp", "0xTX", t0())
+                .await
+                .unwrap()
+                .is_some()
+        );
+        let kedua = s.settle_order_usdc("x-2", "0xp", "0xtx", t0()).await;
+        assert!(
+            !matches!(kedua, Ok(Some(_))),
+            "tx yang sama (beda huruf) tidak boleh melunasi pesanan lain"
+        );
+        assert!(!s.order_status("x-2").await.unwrap().unwrap().0);
+        let jobs: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM jobs")
+            .fetch_one(&s.pool)
+            .await
+            .unwrap();
+        assert_eq!(jobs, 1);
+    }
+
+    #[tokio::test]
+    async fn webhook_qris_tidak_melunasi_pesanan_usdc() {
+        let s = store().await;
+        s.save_order_usdc("x-1", &target("u"), 500_000, "0xp:n1", t0())
+            .await
+            .unwrap();
+        assert!(
+            s.settle_order("x-1", 999_999, t0())
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            s.reusable_order("id-u", 0, t0() - Duration::hours(1))
+                .await
+                .unwrap()
+                .is_none()
+        );
+        assert!(!s.order_status("x-1").await.unwrap().unwrap().0);
+    }
+
+    #[tokio::test]
+    async fn order_by_tx_menemukan_pesanan() {
+        let s = store().await;
+        s.save_order_usdc("x-1", &target("u"), 500_000, "0xp:n1", t0())
+            .await
+            .unwrap();
+        assert_eq!(s.order_by_tx("0xabc").await.unwrap(), None);
+        s.settle_order_usdc("x-1", "0xp", "0xAbC", t0())
+            .await
+            .unwrap();
+        assert_eq!(
+            s.order_by_tx("0xabc").await.unwrap().as_deref(),
+            Some("x-1")
+        );
+    }
+
+    #[tokio::test]
+    async fn nonce_sama_menunjuk_pesanan_yang_sama() {
+        let s = store().await;
+        let a = target("u");
+        assert_eq!(s.order_by_nonce("0xP:N1").await.unwrap(), None);
+        s.save_order_usdc("x-1", &a, 500_000, "0xP:N1", t0())
+            .await
+            .unwrap();
+        assert_eq!(
+            s.order_by_nonce("0xp:n1").await.unwrap(),
+            Some(("x-1".to_string(), false))
+        );
+        assert!(
+            s.save_order_usdc("x-2", &a, 500_000, "0xp:n1", t0())
+                .await
+                .is_err()
+        );
+        s.settle_order_usdc("x-1", "0xp", "0xt", t0())
+            .await
+            .unwrap();
+        assert_eq!(
+            s.order_by_nonce("0xp:n1").await.unwrap(),
+            Some(("x-1".to_string(), true))
+        );
     }
 }
