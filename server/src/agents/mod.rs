@@ -56,14 +56,11 @@ async fn sebagai_agent(link: &str, display: &str, f: &ConnectorFactory, awalan: 
                 }
                 return Some(Jalur::Hasil(out));
             }
-            Err(mcp::Gagal::Kunci) if jelas => {
-                let mut out = mcp::tidak_bisa(
-                    &jenis,
-                    display,
-                    "Server MCP ini meminta login/token akses, jadi daftar tool-nya tidak bisa dibaca tanpa akun pemiliknya.",
-                );
+            Err(mcp::Gagal::Kunci(login)) if jelas => {
+                let mut out = mcp::tidak_bisa(&jenis, display, mcp::ALASAN_LOGIN);
                 if let Some(p) = out.profil.as_mut() {
                     p.catatan = catatan.to_vec();
+                    p.catatan.extend(mcp::catatan_login(&login, &calon).await);
                 }
                 return Some(Jalur::Hasil(out));
             }
@@ -147,7 +144,7 @@ async fn lewat_temuan(link: &str, display: &str, f: &ConnectorFactory) -> Jalur 
                 }
                 return Jalur::Hasil(out);
             }
-            Err(mcp::Gagal::Kunci) => {
+            Err(mcp::Gagal::Kunci(_)) => {
                 terkunci.get_or_insert_with(|| c.clone());
             }
             // Bukan MCP: dilewati. Kartu A2A hanya dari alamat kartu itu sendiri, supaya tidak

@@ -37,7 +37,6 @@
  "Pesan ini sudah tidak ditunggu.": "This message is no longer expected.",
  "Rapor gagal disimpan. Coba lagi sebentar lagi.": "The report couldn't be saved. Try again shortly.",
  "Rapor tidak ditemukan.": "Report not found.",
- "Server MCP ini meminta login/token akses, jadi daftar tool-nya tidak bisa dibaca tanpa akun pemiliknya.": "This MCP server requires a login/access token, so its tool list can't be read without the owner's account.",
  "Server MCP ini tidak mengiklankan tool atau prompt apa pun, jadi tidak ada yang bisa dinilai.": "This MCP server doesn't advertise any tools or prompts, so there's nothing to judge.",
  "Situs ini memasang pemeriksaan anti-bot (captcha), jadi pengecek otomatis tidak bisa masuk ke chatnya.": "This site uses an anti-bot check (captcha), so an automated checker can't get into its chat.",
  "Tagihan belum bisa dibuat. Coba lagi sebentar lagi.": "The bill couldn't be created. Try again shortly.",
@@ -108,5 +107,6 @@
  "Rapor diturunkan — Sniff": "Report taken down — Sniff",
  "Rapor ini sudah diturunkan": "This report has been taken down",
  "Rapor ini sudah diturunkan dan tidak ditampilkan lagi.": "This report has been taken down and is no longer shown.",
- "Temuan": "Findings"
+ "Temuan": "Findings",
+ "Server MCP ini meminta login dulu, jadi Sniff belum bisa membaca daftar tool-nya.": "This MCP server asks you to log in first, so Sniff can't read its tool list yet."
 }

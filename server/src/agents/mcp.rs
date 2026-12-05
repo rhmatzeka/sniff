@@ -18,10 +18,62 @@ const MAX_HALAMAN: usize = 5;
 
 #[derive(Debug)]
 pub enum Gagal {
-    /// Server meminta login/token (401/403).
-    Kunci,
+    /// Server meminta login/token (401/403), beserta petunjuk login dari header `WWW-Authenticate`.
+    Kunci(Login),
     /// Bukan server MCP, atau tidak bisa dihubungi.
     Bukan,
+}
+
+/// Petunjuk login server MCP (spesifikasi otorisasi MCP: `WWW-Authenticate: Bearer resource_metadata=…, scope=…`).
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Login {
+    pub izin: Vec<String>,
+    pub metadata: Option<String>,
+}
+
+pub fn urai_login(h: &str) -> Login {
+    let re = regex::Regex::new(r#"([A-Za-z_]+)\s*=\s*"([^"]*)""#).expect("regex");
+    let mut l = Login::default();
+    for c in re.captures_iter(h) {
+        match &c[1] {
+            "scope" => l.izin = c[2].split_whitespace().map(String::from).collect(),
+            "resource_metadata" => l.metadata = Some(c[2].to_string()),
+            _ => {}
+        }
+    }
+    l
+}
+
+/// Catatan rapor tentang cara login: siapa yang menangani login dan izin apa yang diminta.
+/// Metadata hanya diambil dari host server MCP itu sendiri.
+pub async fn catatan_login(l: &Login, mcp_url: &str) -> Vec<String> {
+    let host = |u: &str| reqwest::Url::parse(u).ok().and_then(|u| u.host_str().map(String::from));
+    let mut izin = l.izin.clone();
+    let mut pintu = None;
+    if let Some(m) = &l.metadata
+        && host(m).is_some()
+        && host(m) == host(mcp_url)
+        && let Ok(r) = crate::connectors::select::default_client().get(m).timeout(TEBAK).send().await
+        && r.status().is_success()
+        && let Ok(v) = r.json::<Value>().await
+    {
+        pintu = v.pointer("/authorization_servers/0").and_then(Value::as_str).and_then(host);
+        if izin.is_empty() {
+            izin = v
+                .get("scopes_supported")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_str).map(String::from).collect())
+                .unwrap_or_default();
+        }
+    }
+    let mut out = Vec::new();
+    if let Some(p) = pintu {
+        out.push(format!("Masuk lewat akun di {p} (OAuth)."));
+    }
+    if !izin.is_empty() {
+        out.push(format!("Izin yang diminta: {}", izin.join(", ")));
+    }
+    out
 }
 
 pub struct Mcp {
@@ -36,6 +88,7 @@ pub struct Mcp {
 /// Batas waktu saat menebak link yang tidak jelas-jelas MCP (website biasa tidak boleh lama).
 pub const TIMEOUT_PENUH: Duration = TIMEOUT;
 pub const TEBAK: Duration = Duration::from_secs(6);
+pub const ALASAN_LOGIN: &str = "Server MCP ini meminta login dulu, jadi Sniff belum bisa membaca daftar tool-nya.";
 
 /// Ambil JSON-RPC balasan untuk `id` dari isi respons: JSON biasa atau aliran SSE (`data:` baris).
 fn urai_respons(isi: &str, sse: bool, id: u64) -> Option<Value> {
@@ -92,7 +145,12 @@ impl Mcp {
         }
         let mut resp = req.send().await.map_err(|_| Gagal::Bukan)?;
         if matches!(resp.status().as_u16(), 401 | 403) {
-            return Err(Gagal::Kunci);
+            let h = resp
+                .headers()
+                .get(reqwest::header::WWW_AUTHENTICATE)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("");
+            return Err(Gagal::Kunci(urai_login(h)));
         }
         if notif {
             return Ok(Value::Null);
@@ -510,6 +568,14 @@ pub fn mirip_mcp(link: &url::Url) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_login_hint_from_www_authenticate() {
+        let l = urai_login(r#"Bearer error="invalid_token", resource_metadata="https://x.test/.well-known/oauth-protected-resource/mcp", scope="mcp:full""#);
+        assert_eq!(l.izin, vec!["mcp:full".to_string()]);
+        assert_eq!(l.metadata.as_deref(), Some("https://x.test/.well-known/oauth-protected-resource/mcp"));
+        assert_eq!(urai_login(""), Login::default());
+    }
 
     #[test]
     fn poisoned_tool_is_bahaya() {

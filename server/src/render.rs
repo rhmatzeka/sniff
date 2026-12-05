@@ -317,7 +317,8 @@ pub fn render_report_with_badge(
         verdict_label: label,
         summary: ringkasan(r),
         // Daftar link yang didukung hanya berguna kalau tidak satu tes pun dibalas.
-        tips: r.verdict == Verdict::TidakBisaDites && r.tests.iter().all(|t| t.no_reply),
+        // Saran untuk halaman chat; tidak relevan kalau protokolnya (MCP/A2A/...) sudah dikenali.
+        tips: r.verdict == Verdict::TidakBisaDites && r.profil.is_none() && r.tests.iter().all(|t| t.no_reply),
         profil: r.profil.clone(),
         date: r.created_at.format("%d-%m-%Y %H:%M UTC").to_string(),
         updated: r.supersedes.is_some(),
@@ -341,7 +342,7 @@ pub fn render_report_with_badge(
         share_title: title,
         badge: owner_badge && r.verdict == Verdict::Aman && !uji_akun,
         uji_akun,
-        ekstensi: r.verdict == Verdict::TidakBisaDites && r.target.kind == TargetKind::Web,
+        ekstensi: r.verdict == Verdict::TidakBisaDites && r.target.kind == TargetKind::Web && r.profil.is_none(),
     };
     RenderedReport {
         head,
@@ -877,6 +878,27 @@ mod tests {
             cek(&out.body, &mut sisa);
         }
         assert!(sisa.is_empty(), "belum diterjemahkan:\n{}", sisa.into_iter().collect::<Vec<_>>().join("\n"));
+    }
+
+    #[test]
+    fn recognized_protocol_report_skips_chat_advice() {
+        let mut r = report(Verdict::TidakBisaDites, vec![]);
+        r.tests.clear();
+        r.profil = Some(Profil {
+            jenis: "MCP".into(),
+            nama: "creator.mcp.lottiefiles.com/mcp".into(),
+            catatan: vec!["Masuk lewat akun di creator.mcp.lottiefiles.com (OAuth).".into(), "Izin yang diminta: mcp:full".into()],
+            alasan: Some("Server MCP ini meminta login dulu, jadi Sniff belum bisa membaca daftar tool-nya.".into()),
+            ..Default::default()
+        });
+        let out = render_report(Some(&r), false, BASE);
+        assert!(!out.body.contains(r#"href="/ekstensi""#), "{}", out.body);
+        assert!(!out.body.contains("Yang bisa dicek Sniff"));
+        assert!(out.body.contains("Izin yang diminta: mcp:full"));
+        let en = crate::bahasa::html(&out.body);
+        assert!(en.contains("Requested permission: mcp:full"), "{en}");
+        assert!(en.contains("Sign in with an account at creator.mcp.lottiefiles.com (OAuth)."), "{en}");
+        assert!(en.contains("This MCP server asks you to log in first"), "{en}");
     }
 
     #[test]
