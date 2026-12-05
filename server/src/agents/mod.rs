@@ -43,9 +43,17 @@ async fn sebagai_agent(link: &str, display: &str, f: &ConnectorFactory, awalan: 
     // tidak dianggap "MCP minta login".
     let jelas = mcp::mirip_mcp(&u);
     let jenis = format!("{awalan}MCP");
+    // Link yang jelas MCP tidak boleh jatuh ke tes chat: kalau ditolak atau tidak membalas,
+    // rapor menjelaskannya (penolakan dengan pesan lebih berguna daripada "tidak membalas").
+    let mut gagal: Option<String> = None;
     for calon in mcp::calon_alamat(&u) {
         let batas = if jelas { mcp::TIMEOUT_PENUH } else { mcp::TEBAK };
-        match mcp::Mcp::hubungkan_dengan(&calon, batas).await {
+        let mut hasil = mcp::Mcp::hubungkan_dengan(&calon, batas).await;
+        if jelas && matches!(hasil, Err(mcp::Gagal::Putus { coba_lagi: true })) {
+            tokio::time::sleep(std::time::Duration::from_millis(800)).await;
+            hasil = mcp::Mcp::hubungkan_dengan(&calon, batas).await;
+        }
+        match hasil {
             Ok((m, init)) => {
                 let mut out = mcp::audit(m, &init, &jenis).await;
                 if let Some(p) = out.profil.as_mut() {
@@ -64,8 +72,19 @@ async fn sebagai_agent(link: &str, display: &str, f: &ConnectorFactory, awalan: 
                 }
                 return Some(Jalur::Hasil(out));
             }
+            Err(mcp::Gagal::Ditolak(pesan)) if jelas => gagal = Some(mcp::alasan_ditolak(&pesan)),
+            Err(mcp::Gagal::Putus { .. }) if jelas => {
+                gagal.get_or_insert_with(|| mcp::ALASAN_PUTUS.to_string());
+            }
             Err(_) => {}
         }
+    }
+    if let Some(alasan) = gagal {
+        let mut out = mcp::tidak_bisa(&jenis, display, &alasan);
+        if let Some(p) = out.profil.as_mut() {
+            p.catatan = catatan.to_vec();
+        }
+        return Some(Jalur::Hasil(out));
     }
     if let Some((kartu, alamat)) = a2a::cari_kartu(&f.client, link, f.allow_private).await
         && boleh(&kartu.url, f).await

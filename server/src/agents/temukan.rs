@@ -224,7 +224,7 @@ pub fn katalog_mcp(link: &Url) -> bool {
     let h = link.host_str().unwrap_or("").trim_start_matches("www.").to_ascii_lowercase();
     ["smithery.ai", "mcp.so", "glama.ai", "pulsemcp.com", "mcpservers.org", "mcp.directory", "mcpmarket.com", "lobehub.com", "mcp-get.com", "cursor.directory"]
         .iter()
-        .any(|k| h == *k || h.ends_with(&format!(".{k}")))
+        .any(|k| h == *k)
 }
 
 /// Calon endpoint agent yang sudah online dari README repo GitHub, plus apakah README
@@ -296,6 +296,9 @@ mod tests {
         assert!(katalog_mcp(&Url::parse("https://smithery.ai/server/@upstash/context7-mcp").unwrap()));
         assert!(katalog_mcp(&Url::parse("https://mcp.so/server/context7").unwrap()));
         assert!(!katalog_mcp(&Url::parse("https://mcp.context7.com/mcp").unwrap()));
+        // Server MCP yang di-host di subdomain katalog bukan halaman katalog.
+        assert!(!katalog_mcp(&Url::parse("https://remote.mcpservers.org/fetch/mcp").unwrap()));
+        assert!(!katalog_mcp(&Url::parse("https://server.smithery.ai/@upstash/context7-mcp/mcp").unwrap()));
         assert!(JALAN_SENDIRI.is_match("Jalankan `npx @playwright/mcp@latest`"));
     }
 
