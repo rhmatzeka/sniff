@@ -835,6 +835,17 @@ impl Store {
         )
     }
 
+    /// Alamat pembayar pesanan USDC (huruf kecil), kalau sudah tercatat.
+    pub async fn order_payer(&self, order_id: &str) -> Result<Option<String>> {
+        Ok(
+            sqlx::query_scalar("SELECT payer FROM orders WHERE order_id = ?")
+                .bind(order_id)
+                .fetch_optional(&self.pool)
+                .await?
+                .flatten(),
+        )
+    }
+
     /// Batas laju: catat satu kejadian untuk `scope` dan kembalikan `true` kalau masih di bawah
     /// `limit` dalam `window` terakhir; kejadian yang ditolak tidak dicatat.
     pub async fn rate_hit(

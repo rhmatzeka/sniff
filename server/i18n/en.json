@@ -121,5 +121,8 @@
   "Pembayaran belum bisa ditarik. Coba lagi sebentar lagi.": "The payment couldn't be settled right now. Please try again shortly.",
   "Terlalu banyak permintaan dalam sejam. Coba lagi nanti.": "Too many requests in the last hour. Please try again later.",
   "Pembayaran ini sedang diproses. Cek statusnya sebentar lagi.": "This payment is being processed. Check its status shortly.",
-  "Pembayaranmu sudah masuk, tapi auditnya belum tercatat. Kirim ulang permintaan yang sama untuk melanjutkan, atau hubungi kami dengan hash transaksinya.": "Your payment went through, but the audit wasn't recorded yet. Send the same request again to continue, or contact us with the transaction hash."
+  "Pembayaranmu sudah masuk, tapi auditnya belum tercatat. Kirim ulang permintaan yang sama untuk melanjutkan, atau hubungi kami dengan hash transaksinya.": "Your payment went through, but the audit wasn't recorded yet. Send the same request again to continue, or contact us with the transaction hash.",
+  "Tanda tangan pembayaran tidak sah. Coba bayar lagi.": "The payment signature is not valid. Please pay again.",
+  "Pembayaran ini masih diproses jaringan. Cek lagi sebentar lagi.": "This payment is still being processed by the network. Check again shortly.",
+  "Transaksi pembayaran gagal di jaringan, uangmu tidak terpotong. Coba lagi sebentar lagi.": "The payment transaction failed on the network, you were not charged. Please try again shortly."
 }
