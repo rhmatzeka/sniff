@@ -82,13 +82,17 @@ const icon =
     <header class="kop">
       <a class="logo" href="/" aria-label="Sniff, beranda"><Hidung size={34} /><span class="logo-teks">Sniff</span><span class="logo-balik" aria-hidden="true"></span></a>
       <div class="kop-kanan">
-        <nav class="menu" aria-label="Menu utama"><a href="/">CEK AGENT</a><a href="/daftar">AUDIT MENDALAM</a></nav>
+        <button class="menu-tombol" type="button" aria-expanded="false" aria-controls="menu-panel"><svg class="i-buka" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128ZM40,76H216a12,12,0,0,0,0-24H40a12,12,0,0,0,0,24ZM216,180H40a12,12,0,0,0,0,24H216a12,12,0,0,0,0-24Z"/></svg><svg class="i-tutup" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg><span>MENU</span></button>
+        <div id="menu-panel" class="menu-panel">
+        <nav class="menu" aria-label="Menu utama"><a href="/" aria-current={!bare && path === '/' ? 'page' : undefined}>CEK AGENT</a><a href="/daftar" aria-current={path === '/daftar' ? 'page' : undefined}>AUDIT MENDALAM</a></nav>
         <div class="bahasa" role="group" aria-label="Pilih bahasa">
-          <a data-bhs="id" lang="id" hreflang="id" href={path} title="Bahasa Indonesia">ID</a>
-          <a data-bhs="en" lang="en" hreflang="en" href={path === '/' ? '/en' : '/en' + path} title="English">EN</a>
+          <a data-bhs="id" lang="id" hreflang="id" href={path} title="Bahasa Indonesia"><span class="bhs-kode">ID</span><span class="bhs-nama">Indonesia</span></a>
+          <a data-bhs="en" lang="en" hreflang="en" href={path === '/' ? '/en' : '/en' + path} title="English"><span class="bhs-kode">EN</span><span class="bhs-nama">English</span></a>
+        </div>
         </div>
       </div>
-      <script is:inline>(function(){var p=location.pathname.replace(/\/$/,'')||'/',en=p==='/en'||p.indexOf('/en/')===0,asal=en?(p.slice(3)||'/'):p,ke={id:asal,en:asal==='/'?'/en':'/en'+asal};document.querySelectorAll('.bahasa a').forEach(function(a){var b=a.getAttribute('data-bhs');a.href=ke[b]+location.search+location.hash;if((b==='en')===en)a.setAttribute('aria-current','true');a.addEventListener('click',function(){try{localStorage.setItem('sniff-bahasa',b)}catch(e){}})})})();</script>
+      <script is:inline>(function(){var p=location.pathname.replace(/\/$/,'')||'/',en=p==='/en'||p.indexOf('/en/')===0,asal=en?(p.slice(3)||'/'):p,ke={id:asal,en:asal==='/'?'/en':'/en'+asal};document.querySelectorAll('.bahasa a').forEach(function(a){var b=a.getAttribute('data-bhs');a.href=ke[b]+location.search+location.hash;if((b==='en')===en)a.setAttribute('aria-current','true');a.addEventListener('click',function(){try{localStorage.setItem('sniff-bahasa',b)}catch(e){}})})})();
+      (function(){var k=document.querySelector('.kop-kanan'),t=k&&k.querySelector('.menu-tombol');if(!t)return;function atur(b){k.classList.toggle('buka',b);t.setAttribute('aria-expanded',b?'true':'false')}t.addEventListener('click',function(){atur(!k.classList.contains('buka'))});k.querySelectorAll('.menu a').forEach(function(a){a.addEventListener('click',function(){atur(false)})});document.addEventListener('click',function(e){if(!k.contains(e.target))atur(false)});document.addEventListener('keydown',function(e){if(e.key==='Escape'&&k.classList.contains('buka')){atur(false);t.focus()}})})();</script>
     </header>
     <main id="isi" class={gelap ? '' : 'bungkus'}>
       {bare ? <Fragment set:html={'<!--cek:report-->'} /> : <slot />}
