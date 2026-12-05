@@ -189,5 +189,20 @@
  "Bahasa Indonesia": "Bahasa Indonesia",
  "English": "English",
  "MENU": "MENU",
- "Indonesia": "Indonesia"
+ "Indonesia": "Indonesia",
+  "Pilih cara bayar": "Choose how to pay",
+  "Cara bayar": "Payment method",
+  "QRIS": "QRIS",
+  "USDC": "USDC",
+  "Bayar dari aplikasi bank atau e-wallet mana pun. Bukti pembayaran dikirim ke email ini. Email tidak kami simpan.": "Pay from any Indonesian bank or e-wallet app. The receipt is sent to this email. We don't store your email.",
+  "Bayar dengan USDC di jaringan Monad Testnet dari dompet browser seperti MetaMask atau Rabby. Tanpa biaya gas: cukup satu tanda tangan untuk jumlah yang pas. Sniff tidak pernah meminta frasa rahasia dompetmu.": "Pay with USDC on the Monad Testnet network from a browser wallet such as MetaMask or Rabby. No gas fees: just one signature for the exact amount. Sniff never asks for your wallet's secret phrase.",
+  "Sambungkan dompet & bayar": "Connect wallet & pay",
+  "Belum punya USDC testnet?": "No testnet USDC yet?",
+  "Ambil gratis di faucet Circle": "Get it free from the Circle faucet",
+  ", pilih jaringan Monad Testnet, lalu tempel alamat dompetmu.": ", choose Monad Testnet, then paste your wallet address.",
+  "Untuk AI agent": "For AI agents",
+  "Agent bisa memesan dan membayar sendiri lewat x402: kirim": "Agents can order and pay on their own with x402: send",
+  "berisi": "with",
+  ", bayar tagihan 402-nya, lalu pantau": ", pay the 402 bill, then poll",
+  ". Daftar lengkapnya ada di": ". The full listing is at"
 }

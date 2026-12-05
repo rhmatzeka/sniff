@@ -25,13 +25,24 @@ import Base from '../layouts/Base.astro';
             </div>
           </li>
           <li data-n="2">
-            <h2>Bayar <span class="dft-harga-teks">Rp5.000</span> lewat QRIS</h2>
-            <p>Bukti pembayaran dikirim ke email ini. Email tidak kami simpan.</p>
-            <div class="dft-isian">
-              <label class="berkas-label" for="email">Email</label>
-              <input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="kamu@contoh.id" required />
+            <h2>Pilih cara bayar</h2>
+            <div class="dft-cara" role="tablist" aria-label="Cara bayar">
+              <button id="tab-qris" class="dft-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-qris">QRIS <span class="dft-harga-teks">Rp5.000</span></button>
+              <button id="tab-usdc" class="dft-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-usdc" tabindex="-1" hidden>USDC <span class="dft-usdc-teks">0,50</span></button>
             </div>
-            <button id="bayar" class="tombol dft-tombol" type="submit">Bayar<span class="dft-harga-teks">Rp5.000</span>lewat QRIS</button>
+            <div id="panel-qris" class="dft-panel" role="tabpanel" aria-labelledby="tab-qris">
+              <p>Bayar dari aplikasi bank atau e-wallet mana pun. Bukti pembayaran dikirim ke email ini. Email tidak kami simpan.</p>
+              <div class="dft-isian">
+                <label class="berkas-label" for="email">Email</label>
+                <input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="kamu@contoh.id" required />
+              </div>
+              <button id="bayar" class="tombol dft-tombol" type="submit">Bayar<span class="dft-harga-teks">Rp5.000</span>lewat QRIS</button>
+            </div>
+            <div id="panel-usdc" class="dft-panel" role="tabpanel" aria-labelledby="tab-usdc" hidden>
+              <p>Bayar dengan USDC di jaringan Monad Testnet dari dompet browser seperti MetaMask atau Rabby. Tanpa biaya gas: cukup satu tanda tangan untuk jumlah yang pas. Sniff tidak pernah meminta frasa rahasia dompetmu.</p>
+              <button id="bayar-usdc" class="tombol dft-tombol" type="button">Sambungkan dompet &amp; bayar<span class="dft-usdc-teks">0,50</span>USDC</button>
+              <p class="dft-catatan">Belum punya USDC testnet? <a href="https://faucet.circle.com" target="_blank" rel="noopener">Ambil gratis di faucet Circle</a>, pilih jaringan Monad Testnet, lalu tempel alamat dompetmu.</p>
+            </div>
           </li>
           <li data-n="3">
             <h2>Audit jalan otomatis</h2>
@@ -54,6 +65,10 @@ import Base from '../layouts/Base.astro';
         <li>Lencana di halaman rapor kalau hasilnya Aman:</li>
       </ul>
       <p class="kuitansi-cap"><span class="lencana">Terverifikasi Sniff</span></p>
+      <div id="untuk-agent" class="kuitansi-agent" hidden>
+        <h2>Untuk AI agent</h2>
+        <p>Agent bisa memesan dan membayar sendiri lewat x402: kirim <code>POST /api/x402/audit</code> berisi <code>{'{"link": "…"}'}</code>, bayar tagihan 402-nya, lalu pantau <code>statusUrl</code>. Daftar lengkapnya ada di <a href="/.well-known/x402"><code>/.well-known/x402</code></a>.</p>
+      </div>
     </aside>
   </div>
   <script>import '../scripts/daftar.ts';</script>

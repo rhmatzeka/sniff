@@ -1,5 +1,7 @@
-// Halaman /daftar: pesan audit mendalam untuk agent apa saja, lalu bayar QRIS di Paymenku.
-import { t, rute, kepala } from './bahasa';
+// Halaman /daftar: pesan audit mendalam untuk agent apa saja, lalu bayar QRIS di Paymenku atau
+// USDC lewat x402 dari dompet browser.
+import { EN, t, rute, kepala } from './bahasa';
+import { FAUCET, GalatServer, SaldoKurang, alasanBayar, bayarUsdc, formatUsdc, type InfoUsdc } from './usdc';
 
 const form = document.getElementById('form-audit') as HTMLFormElement | null;
 const alur = document.querySelector<HTMLElement>('.dft-permohonan');
@@ -10,6 +12,15 @@ const info = document.getElementById('dft-status');
 const ERR = t('Ada gangguan di server. Coba lagi sebentar lagi.', 'Something went wrong on our server. Please try again shortly.');
 const KUNCI = 'sniff-audit-link';
 const KUNCI_PESANAN = 'sniff-audit-pesanan';
+const tombolUsdc = document.getElementById('bayar-usdc') as HTMLButtonElement | null;
+const harga = document.getElementById('harga');
+const TAB = { qris: document.getElementById('tab-qris'), usdc: document.getElementById('tab-usdc') };
+const PANEL = { qris: document.getElementById('panel-qris'), usdc: document.getElementById('panel-usdc') };
+type Cara = keyof typeof TAB;
+let cara: Cara = 'qris';
+let usdc: InfoUsdc | null = null;
+let hargaIdr = harga?.textContent ?? '';
+const q = new URLSearchParams(location.search);
 
 function kabar(teks: string, galat = false): void {
   if (!info) return;
@@ -21,19 +32,117 @@ function tahap(n: number): void {
   if (alur) alur.dataset['tahap'] = String(n);
 }
 
+function pilih(c: Cara, fokus = false): void {
+  cara = c;
+  for (const k of Object.keys(TAB) as Cara[]) {
+    const aktif = k === c;
+    TAB[k]?.setAttribute('aria-selected', String(aktif));
+    TAB[k]?.setAttribute('tabindex', aktif ? '0' : '-1');
+    PANEL[k]?.toggleAttribute('hidden', !aktif);
+  }
+  if (email) email.required = c === 'qris';
+  if (harga) harga.textContent = c === 'usdc' && usdc ? `${formatUsdc(BigInt(usdc.amount))} USDC` : hargaIdr;
+  if (fokus) TAB[c]?.focus();
+  kabar('');
+}
+
+for (const k of Object.keys(TAB) as Cara[]) {
+  TAB[k]?.addEventListener('click', () => pilih(k));
+  TAB[k]?.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (TAB.usdc?.hidden) return;
+    e.preventDefault();
+    pilih(cara === 'qris' ? 'usdc' : 'qris', true);
+  });
+}
+
 fetch('/api/owner/price')
-  .then((r) => (r.ok ? (r.json() as Promise<{ label: string }>) : null))
+  .then((r) => (r.ok ? (r.json() as Promise<{ label: string; usdc?: InfoUsdc | null }>) : null))
   .then((p) => {
     if (!p) return;
-    for (const el of document.querySelectorAll('#harga, .dft-harga-teks'))
-      el.textContent = t(p.label, p.label.replace(/\./g, ','));
+    hargaIdr = t(p.label, p.label.replace(/\./g, ','));
+    for (const el of document.querySelectorAll('.dft-harga-teks')) el.textContent = hargaIdr;
+    if (harga && cara === 'qris') harga.textContent = hargaIdr;
+    if (p.usdc?.enabled && TAB.usdc) {
+      usdc = p.usdc;
+      const n = formatUsdc(BigInt(p.usdc.amount));
+      for (const el of document.querySelectorAll('.dft-usdc-teks')) el.textContent = n;
+      TAB.usdc.hidden = false;
+      document.getElementById('untuk-agent')?.removeAttribute('hidden');
+      // Pengunjung halaman Inggris kebanyakan dari luar negeri: USDC jadi pilihan pertama.
+      if (EN && !q.has('bayar')) pilih('usdc');
+    }
   })
   .catch(() => {});
+
+function saldoKurang(saldo: bigint): void {
+  if (!info || !usdc) return;
+  const p = document.createElement('p');
+  p.textContent = t(
+    `Saldo USDC di dompetmu ${formatUsdc(saldo)}, kurang dari ${formatUsdc(BigInt(usdc.amount))} USDC. Ambil USDC testnet gratis: buka faucet Circle, pilih jaringan Monad Testnet, tempel alamat dompetmu, lalu kembali ke sini dan bayar lagi.`,
+    `Your wallet has ${formatUsdc(saldo)} USDC, less than ${formatUsdc(BigInt(usdc.amount))} USDC. Get free testnet USDC: open the Circle faucet, choose Monad Testnet, paste your wallet address, then come back and pay again.`,
+  );
+  const a = document.createElement('a');
+  a.className = 'tombol dft-tombol';
+  a.href = FAUCET;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.textContent = t('Buka faucet Circle', 'Open the Circle faucet');
+  info.classList.add('galat');
+  info.replaceChildren(p, a);
+}
+
+async function bayarDenganUsdc(): Promise<void> {
+  if (!link || !tombolUsdc || !usdc) return;
+  const l = link.value.trim();
+  if (!l) {
+    kabar(t('Tempel dulu link agent yang mau diaudit.', 'Paste the link of the agent to audit first.'), true);
+    link.focus();
+    return;
+  }
+  tombolUsdc.disabled = true;
+  try {
+    const hasil = await bayarUsdc(l, usdc, (s) => kabar(s));
+    try {
+      sessionStorage.setItem(KUNCI, l);
+      sessionStorage.setItem(KUNCI_PESANAN, hasil.orderId);
+    } catch {
+      /* mode privat: abaikan */
+    }
+    history.replaceState(null, '', `${location.pathname}?bayar=selesai&order=${encodeURIComponent(hasil.orderId)}`);
+    tahap(3);
+    sesudahBayar(hasil.orderId);
+    void pantau(hasil.orderId, hasil.display || l);
+    return;
+  } catch (e) {
+    if (e instanceof SaldoKurang) saldoKurang(e.saldo);
+    else if (e instanceof GalatServer && e.needExtension && info) {
+      const a = document.createElement('a');
+      a.className = 'tombol dft-tombol';
+      a.href = rute('/ekstensi');
+      a.textContent = t('Pasang ekstensi Sniff', 'Install the Sniff extension');
+      const p = document.createElement('p');
+      p.textContent = e.message;
+      info.classList.add('galat');
+      info.replaceChildren(p, a);
+    } else {
+      if (!(e instanceof GalatServer)) console.warn('sniff usdc:', e);
+      kabar(alasanBayar(e), true);
+    }
+  }
+  tombolUsdc.disabled = false;
+}
+
+tombolUsdc?.addEventListener('click', () => void bayarDenganUsdc());
 
 link?.addEventListener('input', () => tahap(link.value.trim() ? 2 : 1));
 
 form?.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (cara === 'usdc') {
+    void bayarDenganUsdc();
+    return;
+  }
   if (!link || !email || !tombol) return;
   const l = link.value.trim();
   if (!l) {
@@ -147,14 +256,20 @@ const VONIS: Record<string, string> = {
   ),
 };
 
-function sesudahBayar(): void {
+function sesudahBayar(pesanan: string | null): void {
   // Isian tetap terlihat (link yang dipesan), tapi tidak bisa memicu tagihan baru.
   const l = baca(KUNCI);
   if (link && l) link.value = l;
   link?.setAttribute('readonly', '');
-  for (const el of [email?.closest<HTMLElement>('.dft-isian'), tombol]) if (el) el.style.display = 'none';
-  const p2 = alur?.querySelector('li[data-n="2"] p');
-  if (p2) p2.textContent = t('Pembayaran diterima. Bukti pembayaran dikirim ke emailmu.', 'Payment received. The receipt was sent to your email.');
+  const lewatUsdc = pesanan?.startsWith('usdc-') ?? false;
+  for (const el of [email?.closest<HTMLElement>('.dft-isian'), tombol, document.querySelector<HTMLElement>('.dft-cara'), PANEL.usdc])
+    if (el) el.style.display = 'none';
+  PANEL.qris?.removeAttribute('hidden');
+  const p2 = PANEL.qris?.querySelector('p');
+  if (p2)
+    p2.textContent = lewatUsdc
+      ? t('Pembayaran USDC diterima.', 'USDC payment received.')
+      : t('Pembayaran diterima. Bukti pembayaran dikirim ke emailmu.', 'Payment received. The receipt was sent to your email.');
   const langkah3 = alur?.querySelector('li[data-n="3"]');
   if (langkah3 && info) {
     langkah3.append(info);
@@ -238,11 +353,10 @@ async function pantau(pesanan: string, nama: string): Promise<void> {
   }
 }
 
-const q = new URLSearchParams(location.search);
 if (q.get('bayar') === 'selesai' && info) {
   tahap(3);
-  sesudahBayar();
   const pesanan = q.get('order') ?? baca(KUNCI_PESANAN);
+  sesudahBayar(pesanan);
   const nama = baca(KUNCI);
   if (pesanan) {
     void pantau(pesanan, nama);
