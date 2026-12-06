@@ -10,79 +10,110 @@ use std::time::Duration;
 const TIMEOUT: Duration = Duration::from_secs(12);
 const MAX_BERKAS: usize = 256 * 1024;
 
-/// Nama jaringan untuk ditampilkan.
-pub fn nama_chain(id: u64) -> String {
-    match id {
-        1 => "Ethereum".into(),
-        11155111 => "Ethereum Sepolia".into(),
-        10143 => "Monad Testnet".into(),
-        143 => "Monad".into(),
-        8453 => "Base".into(),
-        84532 => "Base Sepolia".into(),
-        10 => "Optimism".into(),
-        137 => "Polygon".into(),
-        _ => format!("chain {id}"),
-    }
+/// Satu jaringan EVM yang dikenal Sniff: nama, RPC publik (dicoba berurutan), explorer bergaya
+/// Etherscan (punya halaman `/nft/{registry}/{id}`), dan host explorer lain yang menunjuk chain ini.
+struct Chain {
+    id: u64,
+    nama: &'static str,
+    rpc: &'static [&'static str],
+    explorer: &'static str,
+    host_lain: &'static [&'static str],
 }
 
-/// RPC per chain: `RPC_URL_{chainId}` kalau diisi, chain utama Sniff (`CHAIN_ID`, bawaan Monad
-/// testnet) boleh lewat `CHAIN_RPC_URL`, selain itu RPC publik.
-fn rpc_untuk(id: u64) -> Option<String> {
+const fn c(
+    id: u64,
+    nama: &'static str,
+    rpc: &'static [&'static str],
+    explorer: &'static str,
+    host_lain: &'static [&'static str],
+) -> Chain {
+    Chain { id, nama, rpc, explorer, host_lain }
+}
+
+/// Registry ERC-8004 resmi dipasang di alamat yang sama di banyak chain, jadi agent dari chain
+/// mana pun di daftar ini bisa dicek. Chain lain tetap bisa lewat `RPC_URL_{chainId}`.
+const CHAINS: &[Chain] = &[
+    // Mainnet
+    c(1, "Ethereum", &["https://ethereum-rpc.publicnode.com", "https://eth.drpc.org"], "https://etherscan.io", &["eth.blockscout.com"]),
+    c(8453, "Base", &["https://base-rpc.publicnode.com", "https://mainnet.base.org"], "https://basescan.org", &["base.blockscout.com"]),
+    c(10, "Optimism", &["https://optimism-rpc.publicnode.com", "https://mainnet.optimism.io"], "https://optimistic.etherscan.io", &["optimism.blockscout.com"]),
+    c(42161, "Arbitrum", &["https://arbitrum-one-rpc.publicnode.com", "https://arb1.arbitrum.io/rpc"], "https://arbiscan.io", &["arbitrum.blockscout.com"]),
+    c(137, "Polygon", &["https://polygon-bor-rpc.publicnode.com", "https://polygon.drpc.org"], "https://polygonscan.com", &["polygon.blockscout.com"]),
+    c(56, "BNB Chain", &["https://bsc-rpc.publicnode.com", "https://bsc-dataseed.bnbchain.org"], "https://bscscan.com", &[]),
+    c(43114, "Avalanche", &["https://avalanche-c-chain-rpc.publicnode.com", "https://api.avax.network/ext/bc/C/rpc"], "https://snowtrace.io", &["snowscan.xyz"]),
+    c(143, "Monad", &["https://rpc.monad.xyz"], "https://monadscan.com", &["monadvision.com", "monadexplorer.com"]),
+    c(59144, "Linea", &["https://linea-rpc.publicnode.com", "https://rpc.linea.build"], "https://lineascan.build", &[]),
+    c(534352, "Scroll", &["https://scroll-rpc.publicnode.com", "https://rpc.scroll.io"], "https://scrollscan.com", &[]),
+    c(42220, "Celo", &["https://celo-rpc.publicnode.com", "https://forno.celo.org"], "https://celoscan.io", &["celo.blockscout.com"]),
+    c(100, "Gnosis", &["https://gnosis-rpc.publicnode.com", "https://rpc.gnosischain.com"], "https://gnosisscan.io", &["gnosis.blockscout.com"]),
+    c(5000, "Mantle", &["https://mantle-rpc.publicnode.com", "https://rpc.mantle.xyz"], "https://mantlescan.xyz", &[]),
+    c(130, "Unichain", &["https://unichain-rpc.publicnode.com", "https://mainnet.unichain.org"], "https://uniscan.xyz", &[]),
+    c(146, "Sonic", &["https://sonic-rpc.publicnode.com", "https://rpc.soniclabs.com"], "https://sonicscan.org", &[]),
+    c(480, "World Chain", &["https://worldchain-mainnet.g.alchemy.com/public"], "https://worldscan.org", &[]),
+    c(2741, "Abstract", &["https://api.mainnet.abs.xyz"], "https://abscan.org", &[]),
+    c(167000, "Taiko", &["https://rpc.mainnet.taiko.xyz"], "https://taikoscan.io", &[]),
+    // Testnet
+    c(11155111, "Ethereum Sepolia", &["https://ethereum-sepolia-rpc.publicnode.com", "https://sepolia.drpc.org"], "https://sepolia.etherscan.io", &["eth-sepolia.blockscout.com"]),
+    c(84532, "Base Sepolia", &["https://base-sepolia-rpc.publicnode.com", "https://sepolia.base.org"], "https://sepolia.basescan.org", &["base-sepolia.blockscout.com"]),
+    c(11155420, "Optimism Sepolia", &["https://optimism-sepolia-rpc.publicnode.com", "https://sepolia.optimism.io"], "https://sepolia-optimism.etherscan.io", &[]),
+    c(421614, "Arbitrum Sepolia", &["https://arbitrum-sepolia-rpc.publicnode.com", "https://sepolia-rollup.arbitrum.io/rpc"], "https://sepolia.arbiscan.io", &[]),
+    c(80002, "Polygon Amoy", &["https://polygon-amoy-bor-rpc.publicnode.com"], "https://amoy.polygonscan.com", &[]),
+    c(97, "BNB Testnet", &["https://bsc-testnet-rpc.publicnode.com"], "https://testnet.bscscan.com", &[]),
+    c(43113, "Avalanche Fuji", &["https://avalanche-fuji-c-chain-rpc.publicnode.com"], "https://testnet.snowtrace.io", &["testnet.snowscan.xyz"]),
+    c(10143, "Monad Testnet", &["https://testnet-rpc.monad.xyz"], "https://testnet.monadscan.com", &["testnet.monadvision.com", "testnet.monadexplorer.com"]),
+    c(59141, "Linea Sepolia", &["https://linea-sepolia-rpc.publicnode.com"], "https://sepolia.lineascan.build", &[]),
+    c(1301, "Unichain Sepolia", &["https://unichain-sepolia-rpc.publicnode.com"], "https://sepolia.uniscan.xyz", &[]),
+    c(5003, "Mantle Sepolia", &["https://rpc.sepolia.mantle.xyz"], "https://sepolia.mantlescan.xyz", &[]),
+];
+
+fn chain(id: u64) -> Option<&'static Chain> {
+    CHAINS.iter().find(|c| c.id == id)
+}
+
+/// Nama jaringan untuk ditampilkan.
+pub fn nama_chain(id: u64) -> String {
+    chain(id).map_or_else(|| format!("chain {id}"), |c| c.nama.to_string())
+}
+
+/// Banyaknya jaringan yang dikenal (untuk teks dan tes).
+pub fn banyak_chain() -> usize {
+    CHAINS.len()
+}
+
+/// RPC per chain, dicoba berurutan: `RPC_URL_{chainId}` kalau diisi, chain utama Sniff
+/// (`CHAIN_ID`, bawaan Monad testnet) boleh lewat `CHAIN_RPC_URL`, lalu RPC publik di tabel.
+fn rpc_untuk(id: u64) -> Vec<String> {
+    let mut out = Vec::new();
     if let Ok(u) = std::env::var(format!("RPC_URL_{id}"))
         && !u.trim().is_empty()
     {
-        return Some(u);
+        out.push(u);
     }
     if id == crate::chain::chain_id_env()
         && let Ok(u) = std::env::var("CHAIN_RPC_URL")
         && !u.trim().is_empty()
     {
-        return Some(u);
+        out.push(u);
     }
-    Some(
-        match id {
-            1 => "https://ethereum-rpc.publicnode.com",
-            11155111 => "https://ethereum-sepolia-rpc.publicnode.com",
-            10143 => "https://testnet-rpc.monad.xyz",
-            143 => "https://rpc.monad.xyz",
-            8453 => "https://base-rpc.publicnode.com",
-            84532 => "https://base-sepolia-rpc.publicnode.com",
-            10 => "https://optimism-rpc.publicnode.com",
-            137 => "https://polygon-bor-rpc.publicnode.com",
-            _ => return None,
-        }
-        .to_string(),
-    )
+    if let Some(c) = chain(id) {
+        out.extend(c.rpc.iter().map(|u| u.to_string()));
+    }
+    out.dedup();
+    out
 }
 
-/// Explorer per chain (untuk link di rapor) dan sebaliknya: host explorer -> chain.
+/// Explorer per chain (untuk link di rapor).
 pub fn explorer(id: u64) -> Option<&'static str> {
-    Some(match id {
-        1 => "https://etherscan.io",
-        11155111 => "https://sepolia.etherscan.io",
-        10143 => "https://testnet.monadscan.com",
-        143 => "https://monadscan.com",
-        8453 => "https://basescan.org",
-        84532 => "https://sepolia.basescan.org",
-        10 => "https://optimistic.etherscan.io",
-        137 => "https://polygonscan.com",
-        _ => return None,
-    })
+    chain(id).map(|c| c.explorer)
 }
 
+/// Host explorer -> chain (Etherscan dan kerabatnya, plus Blockscout dan sejenisnya).
 pub fn chain_dari_host(host: &str) -> Option<u64> {
     let h = host.strip_prefix("www.").unwrap_or(host);
-    Some(match h {
-        "etherscan.io" => 1,
-        "sepolia.etherscan.io" => 11155111,
-        "testnet.monadscan.com" | "testnet.monadvision.com" | "testnet.monadexplorer.com" => 10143,
-        "monadscan.com" | "monadvision.com" | "monadexplorer.com" => 143,
-        "basescan.org" => 8453,
-        "sepolia.basescan.org" => 84532,
-        "optimistic.etherscan.io" => 10,
-        "polygonscan.com" => 137,
-        _ => return None,
-    })
+    CHAINS
+        .iter()
+        .find(|c| c.explorer.strip_prefix("https://") == Some(h) || c.host_lain.contains(&h))
+        .map(|c| c.id)
 }
 
 /// `agentId` desimal (sampai uint256) -> 32 byte hex.
@@ -91,7 +122,20 @@ fn uint256_hex(id: &str) -> Option<String> {
     Some(format!("{n:064x}"))
 }
 
-async fn eth_call(rpc: &str, to: &str, data: &str) -> Result<Vec<u8>, String> {
+/// `eth_call` ke RPC pertama yang menjawab. Revert dari kontrak tidak dicoba ulang di RPC lain.
+async fn eth_call(rpc: &[String], to: &str, data: &str) -> Result<Vec<u8>, String> {
+    let mut galat = String::from("tanpa RPC");
+    for u in rpc {
+        match eth_call_satu(u, to, data).await {
+            Ok(b) => return Ok(b),
+            Err(e) if e == "revert" => return Err(e),
+            Err(e) => galat = e,
+        }
+    }
+    Err(galat)
+}
+
+async fn eth_call_satu(rpc: &str, to: &str, data: &str) -> Result<Vec<u8>, String> {
     let body = json!({"jsonrpc": "2.0", "id": 1, "method": "eth_call", "params": [{"to": to, "data": data}, "latest"]});
     let v: Value = reqwest::Client::new()
         .post(rpc)
@@ -249,7 +293,10 @@ pub fn urai_berkas(v: &Value) -> Daftar {
 
 /// Baca agent `agent_id` di registry `registry` pada chain `chain`.
 pub async fn baca(chain: u64, registry: &str, agent_id: &str, allow_private: bool) -> Result<Daftar, String> {
-    let rpc = rpc_untuk(chain).ok_or_else(|| format!("Jaringan {} belum didukung.", nama_chain(chain)))?;
+    let rpc = rpc_untuk(chain);
+    if rpc.is_empty() {
+        return Err(format!("Jaringan {} belum didukung.", nama_chain(chain)));
+    }
     let id = uint256_hex(agent_id).ok_or("nomor agent tidak valid")?;
     // tokenURI(uint256) = 0xc87b56dd, ownerOf(uint256) = 0x6352211e
     let uri = eth_call(&rpc, registry, &format!("0xc87b56dd{id}"))
@@ -292,6 +339,28 @@ mod tests {
         assert_eq!(d.dompet.as_deref(), Some("eip155:11155111:0xabc"));
         let lama = urai_berkas(&json!({"name": "y", "services": [{"type": "web", "url": "https://a.test/chat"}]}));
         assert_eq!(lama.web.as_deref(), Some("https://a.test/chat"));
+    }
+
+    #[test]
+    fn tabel_chain_rapi() {
+        assert!(banyak_chain() >= 25);
+        let mut ids: Vec<u64> = CHAINS.iter().map(|c| c.id).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), CHAINS.len(), "chain id dobel");
+        for c in CHAINS {
+            assert!(!c.rpc.is_empty(), "{} tanpa RPC", c.nama);
+            let host = c.explorer.strip_prefix("https://").expect("explorer https");
+            assert_eq!(chain_dari_host(host), Some(c.id), "host {host}");
+            for h in c.host_lain {
+                assert_eq!(chain_dari_host(h), Some(c.id), "host {h}");
+            }
+        }
+        assert_eq!(nama_chain(42161), "Arbitrum");
+        assert_eq!(nama_chain(999_999), "chain 999999");
+        assert_eq!(chain_dari_host("www.basescan.org"), Some(8453));
+        assert_eq!(chain_dari_host("contoh.com"), None);
+        assert!(rpc_untuk(999_999).is_empty());
     }
 
     #[test]
