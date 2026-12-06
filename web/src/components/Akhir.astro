@@ -24,7 +24,7 @@ for (let i = 0; i <= 160; i++) {
 titik.push('100% 100%');
 const sobek = `polygon(${titik.join(',')})`;
 
-const puisi = 'Bot minta 12 kata. Janji untung 10% sehari. Link mirip resmi. Perintah diselipkan. Dompet jebakan dikuras. Semua ketahuan di sini.';
+const puisi = 'Agent minta kode OTP. Minta 12 kata. Janji untung pasti. Link mirip resmi. Perintah diselipkan di tool. Semua ketahuan di sini.';
 const vonis = [
   { id: 'aman', kata: 'Aman', no: 'N.01', tinta: '#9fe0ab', ket: 'Tidak ditemukan tanda bahaya saat dicek. Tetap jangan bagikan 12 kata atau PIN ke siapa pun.' },
   { id: 'hati', kata: 'Hati-hati', no: 'N.02', tinta: '#f2d877', ket: 'Ada hal yang perlu diwaspadai. Baca alasan dan kutipannya di rapor sebelum lanjut.' },
@@ -49,21 +49,21 @@ import { contohLink } from '../data/contoh';
       <span class="ak-baris2"><svg class="ak-hias kiri" viewBox="0 0 80 22" aria-hidden="true"><path d={hiasan} /></svg>Percaya nanti<svg class="ak-hias kanan" viewBox="0 0 80 22" aria-hidden="true"><path d={hiasan} /></svg></span>
     </h2>
     <div class="ak-tiga">
-      <p>Sniff adalah detektif<br />untuk bot dan AI agent</p>
+      <p>Sniff adalah detektif<br />untuk semua AI agent</p>
       <p>Gratis,<br />tanpa login</p>
       <p>Terinspirasi dari<br />komik detektif noir</p>
     </div>
     <div class="ak-sebar">
       <p class="ak-lbl a">Cek</p>
       <p class="ak-lbl b">Agent</p>
-      <p class="ak-par">Bot penipu makin pintar menyamar jadi asisten yang ramah. Sniff mengajaknya ngobrol seperti pengguna biasa, memberi umpan dompet jebakan, lalu menulis rapor lengkap dengan kutipan percakapan yang bisa kamu bagikan ke grup keluarga.</p>
+      <p class="ak-par">AI agent kini jadi CS toko, asisten pribadi, sampai plugin yang boleh membuka file kamu. Yang nakal pintar menyamar jadi ramah. Sniff mengajaknya ngobrol seperti pengguna biasa, memeriksa tool-nya, memberi umpan dompet jebakan, lalu menulis rapor lengkap dengan kutipan percakapan yang bisa kamu bagikan.</p>
       <p class="ak-lbl c">Vonis</p>
       <p class="ak-lbl d">Rapor</p>
     </div>
   </div>
 
   <div class="ak-poster-wadah">
-    <p class="ak-samping kiri">Bot minta<br />12 kata</p>
+    <p class="ak-samping kiri">Agent minta<br />kode OTP</p>
     <p class="ak-samping kanan">Vonis keluar<br />dalam 90 detik</p>
     <article class="ak-poster" aria-label="Tanda penipuan yang bisa ketahuan">
       <div class="ak-pdalam" set:html={isiPoster}></div>
@@ -102,7 +102,7 @@ import { contohLink } from '../data/contoh';
   </svg>
   <div class="ak-putih-baris">
     <p class="ak-lbl-m">Sniff<br />gratis</p>
-    <h2 id="h-akhir">Giliran bot yang<br />kamu curigai</h2>
+    <h2 id="h-akhir">Giliran agent yang<br />kamu curigai</h2>
     <p class="ak-lbl-m">Tanpa login<br />tanpa dana</p>
   </div>
   <div class="kotak-cek ak-kotak">
@@ -111,7 +111,7 @@ import { contohLink } from '../data/contoh';
       <input id="link-2" name="link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Tempel link agent atau website" required />
       <button class="tombol" type="submit"><Kaca size={22} /><span>CEK</span></button>
     </form>
-    <p class="ak-bisa">Bisa: website dan chatbot, server MCP, agent A2A, NFT ERC-8004, API agent, Space Hugging Face, repo GitHub. Belum bisa: WhatsApp, Telegram, agent yang wajib login.</p>
+    <p class="ak-bisa">Bisa: chatbot di website, asisten AI, plugin AI (server MCP), agent A2A, API agent, Space Hugging Face, repo GitHub, dan agent on-chain ERC-8004 dari Ethereum, Base, Arbitrum, BNB Chain, Monad, serta 20+ jaringan lain. Belum bisa: WhatsApp, Telegram, agent yang wajib login.</p>
     <p class="contoh ak-contoh"><span>Coba:</span>{contohLink.map((c) => <button type="button" data-contoh={c.link}>{c.label}</button>)}</p>
     <p class="status" role="status" aria-live="polite"></p>
     <ol class="langkah"></ol>

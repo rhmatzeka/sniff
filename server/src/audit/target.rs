@@ -62,7 +62,8 @@ fn erc8004_teks(input: &str) -> Option<Target> {
     erc8004(chain.parse().ok()?, reg, id)
 }
 
-/// Link explorer NFT identitas agent: `…/nft/{registry}/{id}` atau `…/token/{registry}?a={id}`.
+/// Link explorer NFT identitas agent: `…/nft/{registry}/{id}`, `…/token/{registry}?a={id}`, atau
+/// gaya Blockscout `…/token/{registry}/instance/{id}`.
 fn erc8004_explorer(u: &Url, host: &str) -> Option<Target> {
     let chain = crate::agents::erc8004::chain_dari_host(host)?;
     let seg: Vec<&str> = u.path_segments()?.filter(|s| !s.is_empty()).collect();
@@ -72,7 +73,7 @@ fn erc8004_explorer(u: &Url, host: &str) -> Option<Target> {
             let id = u.query_pairs().find(|(k, _)| k == "a")?.1.to_string();
             erc8004(chain, reg, &id)
         }
-        ["token", reg, id] => erc8004(chain, reg, id),
+        ["token", reg, id] | ["token", reg, "instance", id] => erc8004(chain, reg, id),
         _ => None,
     }
 }
@@ -233,6 +234,16 @@ mod tests {
         for f in &monad {
             assert_eq!(detect_target(f).unwrap().id, m0.id, "{f}");
         }
+        // Chain lain: explorer Etherscan dan Blockscout dikenali, nama chain ikut di tampilan.
+        let reg8004 = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432";
+        let base = detect_target(&format!("https://basescan.org/nft/{reg8004}/1")).unwrap();
+        assert_eq!(base.canonical, format!("erc8004:8453:{}:1", reg8004.to_ascii_lowercase()));
+        assert!(base.display.ends_with("Base"));
+        let arb = detect_target(&format!("arbitrum.blockscout.com/token/{reg8004}/instance/5")).unwrap();
+        assert_eq!(arb.canonical, format!("erc8004:42161:{}:5", reg8004.to_ascii_lowercase()));
+        assert_eq!(arb.url.as_deref(), Some(format!("https://arbiscan.io/nft/{}/5", reg8004.to_ascii_lowercase()).as_str()));
+        let bnb = detect_target(&format!("eip155:56:{reg8004}:9")).unwrap();
+        assert!(bnb.display.ends_with("BNB Chain"));
         // Halaman etherscan lain tetap link web biasa.
         assert_eq!(detect_target("https://etherscan.io/address/0xabc").unwrap().kind, TargetKind::Web);
     }

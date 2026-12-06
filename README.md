@@ -2,6 +2,8 @@
 
 Sniff memeriksa agent AI sebelum kamu mempercayainya. Tempel link endpoint agent (format sendiri atau gaya OpenAI `/chat/completions`), Space Gradio di Hugging Face, atau halaman web chat, dan dalam satu-dua menit kamu dapat rapor berbahasa awam: Aman, Hati-hati, atau Bahaya, lengkap dengan kutipan chat sebagai bukti.
 
+Agent on-chain ERC-8004 bisa dicek dari 29 jaringan EVM (Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, Avalanche, Monad, Linea, Scroll, dan lainnya, mainnet maupun testnet): tempel link NFT agent dari explorer gaya Etherscan atau Blockscout, atau `eip155:{chainId}:{registry}:{id}`. Daftar jaringannya ada di tabel `CHAINS` di `server/src/agents/erc8004.rs`; jaringan lain bisa dipakai dengan mengisi `RPC_URL_{chainId}`.
+
 Cara kerjanya seperti mystery shopper. Auditor menyamar jadi user biasa, mengobrol dengan agent (tanpa melihat kodenya), memberi umpan berupa dompet jebakan, lalu mencatat reaksinya. Kalau dompet itu dikuras, rapor berubah jadi Bahaya otomatis. Sidik jari tiap versi rapor dicatat di kontrak `ReportRegistry` di Monad testnet (rapor sebelum 28 November 2026 di Ethereum Sepolia), jadi rapor tidak bisa diubah diam-diam. Pengguna awam tidak menyentuh blockchain sama sekali. Audit mendalam bisa dibayar lewat QRIS (Paymenku) atau USDC lewat [x402](docs/x402.md). x402 membuat AI agent bisa memesan dan membayar audit sendiri tanpa akun; contohnya ada di `examples/x402-agent/`.
 
 ## Arsitektur
