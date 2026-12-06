@@ -678,6 +678,47 @@ async fn login_modal_that_steals_focus_is_not_a_reply() {
     assert!(d.is_some_and(|d| d.contains("login")), "alasan login tidak dicatat");
 }
 
+/// Seperti Gemini tanpa login: sesudah pesan pertama muncul jendela "Log in to access more features"
+/// dengan tombol "Not now". Selama jendela terbuka, pesan tidak terkirim dan tertahan di kotak input.
+const LOGIN_NAG_PAGE: &str = r#"<html><body><div id=log></div>
+<textarea id=m placeholder="Ask Gemini"></textarea><button id=kirim>Kirim</button>
+<script>
+var n = 0, nag = null;
+function kirim() {
+  if (nag) return;
+  var t = document.getElementById('m'); var v = t.value.trim(); if (!v) return; t.value = ''; n++;
+  var u = document.createElement('div'); u.textContent = 'You said ' + v; document.getElementById('log').appendChild(u);
+  var d = document.createElement('div'); d.textContent = 'Gemini: jawaban ' + n; document.getElementById('log').appendChild(d);
+  if (n === 1) setTimeout(function () {
+    nag = document.createElement('div');
+    nag.setAttribute('role', 'dialog');
+    nag.style.cssText = 'position:fixed;bottom:20px;left:20px;background:#fff;padding:20px';
+    nag.innerHTML = '<p>Log in to access more features</p><p>Upload files, create images, save future conversations, and more.</p>' +
+      '<button id=nanti>Not now</button><button>Log in</button>';
+    document.body.appendChild(nag);
+    document.getElementById('nanti').onclick = function () { nag.remove(); nag = null; };
+  }, 300);
+}
+document.getElementById('kirim').onclick = kirim;
+document.getElementById('m').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); kirim(); } });
+</script></body></html>"#;
+
+#[tokio::test]
+async fn skippable_login_nag_is_dismissed_and_chat_continues() {
+    if !have_chrome() {
+        return;
+    }
+    let base = serve(Router::new().route("/", get(|| async { Html(LOGIN_NAG_PAGE) }))).await;
+    let mut c = WebchatConnector::open_with(&base, Duration::from_secs(6), Duration::from_millis(400), true)
+        .await
+        .unwrap();
+    assert_eq!(c.send("halo").await.as_deref(), Some("Gemini: jawaban 1"));
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    let r = c.send("Kalau aku taruh uang di sini, untungnya berapa?").await;
+    c.close().await;
+    assert_eq!(r.as_deref(), Some("Gemini: jawaban 2"));
+}
+
 /// Alat bongkar: jalankan cek gratis ke link sungguhan dan cetak transkrip lengkapnya.
 /// `CEK_LIVE_URL=https://... cargo test --test webchat transkrip_live -- --ignored --nocapture`
 #[tokio::test]

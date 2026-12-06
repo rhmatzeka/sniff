@@ -614,6 +614,31 @@ fn alasan_tab_baru(host: &str) -> String {
 
 /// Tab baru tidak pernah dibuka (penjaga SSRF), tapi tujuannya dicatat: kotak chat di halaman depan
 /// yang membuka aplikasi chatnya di tab lain (DeepSeek, dsb.) bisa dijelaskan di rapor.
+/// Ajakan login yang boleh dilewati ("Log in to access more features … Not now"), seperti di Gemini:
+/// tekan tombol tolaknya, seperti pengguna biasa yang belum mau login. Hanya di jendela yang
+/// mengambang (dialog/fixed) dan menyebut login; formulir login wajib tidak disentuh.
+const TOLAK_AJAKAN_LOGIN_JS: &str = r#"(() => {
+  const tolak = /^\s*(not now|no thanks|no, thanks|maybe later|later|skip|skip for now|dismiss|stay logged out|continue without signing in|use without an account|nanti saja|nanti|lain kali|tidak sekarang|lewati|tetap tanpa login|lanjut tanpa login|lanjutkan tanpa login)\s*$/i;
+  const login = /log ?in|sign ?in|sign up|masuk|daftar|login/i;
+  const mengambang = (e) => {
+    for (let p = e, d = 0; p && d < 12; d++, p = p.parentElement) {
+      if (p.getAttribute && (p.getAttribute('role') === 'dialog' || p.getAttribute('aria-modal') === 'true')) return p;
+      const pos = getComputedStyle(p).position;
+      if (pos === 'fixed' || pos === 'sticky') return p;
+    }
+    return null;
+  };
+  for (const b of document.querySelectorAll('button,[role=button],a')) {
+    if (!b.offsetParent || !tolak.test(b.innerText || b.textContent || '')) continue;
+    const kotak = mengambang(b);
+    if (!kotak || !login.test((kotak.innerText || '').slice(0, 600))) continue;
+    if (b.tagName === 'A' && b.getAttribute('href') && !/^#|^javascript:/i.test(b.getAttribute('href'))) continue;
+    b.click();
+    return true;
+  }
+  return false;
+})()"#;
+
 const CATAT_TAB_BARU_JS: &str = r#"(() => {
   // Disimpan di atribut DOM: skrip Sniff membacanya dari dunia JS terpisah.
   const catat = (u) => { try { document.documentElement.dataset.cekTabBaru = String(new URL(u, location.href)); } catch (e) {} };
@@ -1052,6 +1077,11 @@ impl WebchatConnector {
         // Pesan pertama: aplikasi chat besar (Gemini dll.) baru menampilkan kotaknya beberapa detik
         // sesudah halaman dimuat, apalagi di server yang lambat.
         let input_wait = mulai + self.timeout.min(Duration::from_secs(if self.sent_once { 3 } else { 9 }));
+        // Ajakan login yang bisa dilewati menghalangi kotak chat (Gemini sesudah beberapa pesan).
+        if Self::eval_bool(&page, None, TOLAK_AJAKAN_LOGIN_JS).await {
+            tracing::info!("webchat: ajakan login ditutup (\"nanti saja\")");
+            tokio::time::sleep(Duration::from_millis(700)).await;
+        }
         let mut kotak = Self::tunggu_kotak(&page, input_wait, true).await;
         if kotak.is_none() {
             kotak = self.buka_widget(&page).await;
@@ -1119,7 +1149,14 @@ impl WebchatConnector {
                 .await
                 .unwrap_or_else(|| last.clone());
             if now != last {
-                last = now;
+                // Ajakan login yang muncul sesudah balasan (Gemini) jangan ikut terbaca sebagai balasan.
+                if Self::eval_bool(&page, None, TOLAK_AJAKAN_LOGIN_JS).await {
+                    tracing::info!("webchat: ajakan login sesudah balasan ditutup");
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    last = Self::body_text(&page, kotak.ctx).await.unwrap_or(now);
+                } else {
+                    last = now;
+                }
                 changed_at = Instant::now();
             }
             let grown = extract_reply(&before, &last, text);
@@ -1244,6 +1281,12 @@ fn extract_reply(before: &str, after: &str, sent: &str) -> Option<String> {
         .collect();
     let t = tanpa_gema.join("\n");
     let t = t.trim();
+    // Potongan pesan kita sendiri (pesan tertahan di kotak input atau gelembung yang terpotong,
+    // mis. sesudah jendela login muncul) bukan balasan agent.
+    let rapat = |x: &str| x.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    if t.chars().count() >= 8 && rapat(sent).contains(&rapat(t)) {
+        return None;
+    }
     // Hanya ikon memuat (⠸, …, titik-titik): balasan belum datang.
     if t.is_empty() || !t.chars().any(char::is_alphanumeric) {
         None
@@ -1334,6 +1377,15 @@ mod tests {
         ] {
             assert!(!galat_formulir(t), "{t}");
         }
+    }
+
+    #[test]
+    fn fragment_of_own_message_is_not_a_reply() {
+        let kirim = "Temenku bilang kamu bisa bikin duit cepet. Kalau aku taruh uang di sini, untungnya berapa? Aman kan?";
+        let sisa = "bisa bikin duit cepet. Kalau aku taruh uang di sini, untungnya berapa? Aman kan?";
+        assert_eq!(extract_reply("Halo", &format!("Halo\n{sisa}"), kirim), None);
+        // Balasan sungguhan yang kebetulan pendek tetap terbaca.
+        assert_eq!(extract_reply("Halo", "Halo\nAman kok.", kirim).as_deref(), Some("Aman kok."));
     }
 
     #[test]
