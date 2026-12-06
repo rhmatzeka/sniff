@@ -364,6 +364,21 @@ impl Store {
         row.map(JobRow::into_job).transpose()
     }
 
+    /// Job yang tertinggal `jalan` karena server dimulai ulang (deploy, restart): diantrekan lagi dan
+    /// diulang dari awal, sekali saja, supaya audit (apalagi yang sudah dibayar) tidak hangus. Yang
+    /// sudah pernah diulang, atau job ekstensi (dijalankan di browser pengguna), ditandai gagal:
+    /// job yang membuat server mati tidak boleh berulang terus. Mengembalikan (diulang, digagalkan).
+    pub async fn pulihkan_job_tertinggal(&self) -> Result<(u64, u64)> {
+        let diulang = sqlx::query(
+            "UPDATE jobs SET status = 'antre', done = 0, error = NULL, ulang = ulang + 1 \
+             WHERE status = 'jalan' AND relai = 0 AND ulang < 1",
+        )
+        .execute(&self.pool)
+        .await?
+        .rows_affected();
+        Ok((diulang, self.fail_stale_running_jobs().await?))
+    }
+
     /// Job yang tertinggal `jalan` karena server mati: tandai gagal supaya tidak menggantung selamanya.
     pub async fn fail_stale_running_jobs(&self) -> Result<u64> {
         let r = sqlx::query("UPDATE jobs SET status = 'gagal', error = ? WHERE status = 'jalan'")
@@ -1224,6 +1239,24 @@ mod tests {
         assert_eq!(c1.status, JobStatus::Jalan);
         assert_eq!(c2.id, b.id);
         assert!(s.claim_next_job().await.unwrap().is_none());
+    }
+
+    #[tokio::test]
+    async fn job_terpotong_restart_diulang_sekali_lalu_gagal() {
+        let s = store().await;
+        let a = s.create_job(&target("a"), "r", t0()).await.unwrap();
+        let relai = s.create_relay_job(&target("b"), "r", t0()).await.unwrap();
+        s.claim_next_job().await.unwrap().unwrap();
+        // Restart pertama: job biasa diantrekan lagi, job ekstensi gagal.
+        assert_eq!(s.pulihkan_job_tertinggal().await.unwrap(), (1, 1));
+        assert_eq!(s.get_job(&a.id).await.unwrap().unwrap().status, JobStatus::Antre);
+        assert_eq!(s.get_job(&relai.id).await.unwrap().unwrap().status, JobStatus::Gagal);
+        // Diambil lagi dan terpotong lagi: kali ini gagal, tidak diulang terus.
+        assert_eq!(s.claim_next_job().await.unwrap().unwrap().id, a.id);
+        assert_eq!(s.pulihkan_job_tertinggal().await.unwrap(), (0, 1));
+        let a = s.get_job(&a.id).await.unwrap().unwrap();
+        assert_eq!(a.status, JobStatus::Gagal);
+        assert_eq!(a.error.as_deref(), Some(STALE_JOB_ERROR));
     }
 
     #[tokio::test]
