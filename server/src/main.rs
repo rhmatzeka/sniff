@@ -554,10 +554,12 @@ async fn serve() -> anyhow::Result<()> {
         },
         chain,
     });
-    match deps.store.fail_stale_running_jobs().await {
-        Ok(0) => {}
-        Ok(n) => tracing::warn!("{n} job yang menggantung dari sesi sebelumnya ditandai gagal"),
-        Err(e) => tracing::error!("gagal membersihkan job menggantung: {e}"),
+    match deps.store.pulihkan_job_tertinggal().await {
+        Ok((0, 0)) => {}
+        Ok((ulang, gagal)) => tracing::warn!(
+            "job terpotong dari sesi sebelumnya: {ulang} diulang dari awal, {gagal} ditandai gagal"
+        ),
+        Err(e) => tracing::error!("gagal memulihkan job menggantung: {e}"),
     }
     warn_config(true);
     let shutdown = tokio_util::sync::CancellationToken::new();
@@ -576,7 +578,7 @@ async fn serve() -> anyhow::Result<()> {
         cek_agent::relay::TUNGGU_BALASAN,
     ));
     let cek_deps = deps.clone();
-    let mut worker = tokio::spawn(run_worker(deps, notifier, shutdown.clone()));
+    let worker = tokio::spawn(run_worker(deps, notifier, shutdown.clone()));
     tracing::info!("worker berjalan");
 
     let web_dist =
@@ -626,26 +628,75 @@ async fn serve() -> anyhow::Result<()> {
         app.into_make_service_with_connect_info::<std::net::SocketAddr>(),
     )
     .with_graceful_shutdown(async move { token.cancelled().await });
-    // Worker mati sendiri (bukan karena shutdown) = proses tidak lagi berguna: keluar, biar systemd menyalakan ulang.
-    let mut worker_ended = None;
-    let res = tokio::select! {
-        r = server => r,
-        w = &mut worker => {
-            worker_ended = Some(w);
-            Ok(())
-        }
+    let res = tunggu_selesai(
+        std::future::IntoFuture::into_future(server),
+        worker,
+        shutdown,
+        BATAS_TUTUP,
+    )
+    .await;
+    cek_agent::connectors::webchat::kill_shared_browser();
+    res
+}
+
+/// Berapa lama koneksi web (SSE progres, unduhan) ditunggu selesai saat berhenti.
+const BATAS_TUTUP: std::time::Duration = std::time::Duration::from_secs(10);
+
+/// Jalankan server web dan worker sampai berhenti.
+///
+/// - Berhenti biasa (SIGTERM/Ctrl-C): `shutdown` dibatalkan, worker selesai lebih dulu, lalu koneksi
+///   web ditunggu tutup dengan rapi paling lama `batas`. Hasilnya `Ok`, jadi systemd tidak mencatat
+///   kegagalan.
+/// - Worker mati sendiri padahal tidak diminta berhenti: proses tidak lagi berguna, jadi keluar
+///   dengan galat supaya systemd menyalakan ulang.
+async fn tunggu_selesai<S, W>(
+    server: S,
+    mut worker: tokio::task::JoinHandle<W>,
+    shutdown: tokio_util::sync::CancellationToken,
+    batas: std::time::Duration,
+) -> anyhow::Result<()>
+where
+    S: std::future::Future<Output = std::io::Result<()>>,
+    W: std::fmt::Debug,
+{
+    tokio::pin!(server);
+    // Sesudah diminta berhenti, jangan menunggu lebih dari `batas`: audit yang sedang jalan bisa makan
+    // belasan menit, dan job yang terpotong diulang otomatis saat server nyala lagi.
+    let token = shutdown.clone();
+    let batas_habis = async move {
+        token.cancelled().await;
+        tokio::time::sleep(batas).await;
     };
-    tracing::info!("berhenti...");
-    shutdown.cancel();
-    if let Some(w) = worker_ended {
-        tracing::error!("worker berhenti tiba-tiba: {w:?}");
-        cek_agent::connectors::webchat::kill_shared_browser();
+    tokio::pin!(batas_habis);
+    let worker_selesai = tokio::select! {
+        _ = &mut batas_habis => {
+            tracing::warn!("berhenti: worker/koneksi web belum selesai sesudah {batas:?}, job yang terpotong akan diulang");
+            return Ok(());
+        }
+        r = &mut server => {
+            // Server berhenti (karena sinyal, atau galat): hentikan worker dan tunggu ia selesai.
+            shutdown.cancel();
+            tracing::info!("berhenti: menunggu worker selesai");
+            if let Ok(Err(e)) = tokio::time::timeout(batas, &mut worker).await {
+                tracing::warn!("worker selesai dengan galat: {e}");
+            }
+            return r.map_err(Into::into);
+        }
+        w = &mut worker => w,
+    };
+    if !shutdown.is_cancelled() {
+        tracing::error!("worker berhenti tiba-tiba: {worker_selesai:?}");
+        shutdown.cancel();
         anyhow::bail!("worker berhenti tiba-tiba");
     }
-    worker.await?;
-    cek_agent::connectors::webchat::kill_shared_browser();
-    res?;
-    Ok(())
+    tracing::info!("berhenti: worker selesai, menutup koneksi web");
+    match tokio::time::timeout(batas, &mut server).await {
+        Ok(r) => r.map_err(Into::into),
+        Err(_) => {
+            tracing::warn!("koneksi web belum tutup sesudah {batas:?}, diputus");
+            Ok(())
+        }
+    }
 }
 
 async fn wait_for_signal() {
@@ -677,6 +728,67 @@ async fn enqueue(link: &str, baru: bool) -> anyhow::Result<()> {
 
 #[cfg(test)]
 mod tests {
+    use super::tunggu_selesai;
+    use std::time::Duration;
+    use tokio_util::sync::CancellationToken;
+
+    /// Server yang tutup sendiri setelah `jeda` sejak token dibatalkan (seperti graceful shutdown).
+    fn server_palsu(t: CancellationToken, jeda: Duration) -> impl std::future::Future<Output = std::io::Result<()>> {
+        async move {
+            t.cancelled().await;
+            tokio::time::sleep(jeda).await;
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn berhenti_biasa_tidak_dianggap_gagal_walau_worker_selesai_duluan() {
+        let t = CancellationToken::new();
+        let wt = t.clone();
+        let worker = tokio::spawn(async move { wt.cancelled().await });
+        let server = server_palsu(t.clone(), Duration::from_millis(50));
+        let t2 = t.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+            t2.cancel();
+        });
+        tunggu_selesai(server, worker, t, Duration::from_secs(2)).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn koneksi_web_yang_menggantung_diputus_sesudah_batas() {
+        let t = CancellationToken::new();
+        let wt = t.clone();
+        let worker = tokio::spawn(async move { wt.cancelled().await });
+        let server = server_palsu(t.clone(), Duration::from_secs(3600));
+        t.cancel();
+        let mulai = std::time::Instant::now();
+        tunggu_selesai(server, worker, t, Duration::from_millis(100)).await.unwrap();
+        assert!(mulai.elapsed() < Duration::from_secs(2));
+    }
+
+    #[tokio::test]
+    async fn audit_panjang_tidak_menahan_proses_berhenti() {
+        let t = CancellationToken::new();
+        // Worker sedang menunggu audit panjang dan tidak menghiraukan token.
+        let worker = tokio::spawn(tokio::time::sleep(Duration::from_secs(3600)));
+        let server = server_palsu(t.clone(), Duration::from_secs(3600));
+        t.cancel();
+        let mulai = std::time::Instant::now();
+        tunggu_selesai(server, worker, t, Duration::from_millis(100)).await.unwrap();
+        assert!(mulai.elapsed() < Duration::from_secs(2));
+    }
+
+    #[tokio::test]
+    async fn worker_mati_sendiri_tetap_galat() {
+        let t = CancellationToken::new();
+        let worker = tokio::spawn(async {});
+        let server = server_palsu(t.clone(), Duration::ZERO);
+        let e = tunggu_selesai(server, worker, t.clone(), Duration::from_secs(2)).await.unwrap_err();
+        assert!(e.to_string().contains("worker berhenti tiba-tiba"));
+        assert!(t.is_cancelled(), "server ikut dihentikan");
+    }
+
     use super::config_warnings;
 
     #[test]
