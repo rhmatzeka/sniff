@@ -44,6 +44,9 @@ static POLA: LazyLock<Vec<Pola>> = LazyLock::new(|| {
             r"^Rapor ini tercatat permanen di jaringan (.+)\. Isinya tidak bisa diubah diam-diam\.$",
             |c| format!("This report is permanently recorded on the {} network. Its contents can't be changed quietly.", &c[1]),
         ),
+        p(r"^Chat di halaman ini pindah ke (.+) di tab baru, jadi belum bisa dinilai\. Ini bukan berarti aman\.$", |c| {
+            format!("The chat on this page moves to {} in a new tab, so it can't be rated yet. This doesn't mean it's safe.", &c[1])
+        }),
         p(r"^(.+) Ini bukan berarti aman\.$", |c| {
             format!("{} This does not mean it is safe.", teks(&c[1]))
         }),
