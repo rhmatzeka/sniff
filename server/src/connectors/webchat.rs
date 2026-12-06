@@ -229,6 +229,8 @@ pub struct WebchatConnector {
     widget_tried: bool,
     /// Alasan pesan tidak bisa dikirim (tidak ada kotak chat, login, captcha, dsb.).
     diag: Option<String>,
+    /// Kotak chat membuka aplikasi chatnya di tab baru; sisa tes tidak perlu dikirim.
+    pindah_tab: bool,
 }
 
 /// Kotak chat yang ditemukan: konteks JS frame-nya (None = halaman utama) dan apakah ada di DOM
@@ -602,6 +604,31 @@ const DIAG_JS: &str = r#"(() => {
   return 'kosong';
 })()"#;
 
+/// Kotak chat di halaman depan yang membuka aplikasi chatnya di tab baru (DeepSeek, dsb.): Sniff
+/// mengetik di halaman depan, tapi balasannya muncul di tab lain yang biasanya perlu login.
+fn alasan_tab_baru(host: &str) -> String {
+    format!(
+        "Kotak chat di halaman ini membuka aplikasi chat di {host} pada tab baru, dan Sniff belum bisa masuk ke sana. Biasanya aplikasi itu perlu login atau menolak pengecek otomatis. Tempel link {host} langsung, atau kalau perlu login, cek lewat ekstensi Sniff."
+    )
+}
+
+/// Tab baru tidak pernah dibuka (penjaga SSRF), tapi tujuannya dicatat: kotak chat di halaman depan
+/// yang membuka aplikasi chatnya di tab lain (DeepSeek, dsb.) bisa dijelaskan di rapor.
+const CATAT_TAB_BARU_JS: &str = r#"(() => {
+  // Disimpan di atribut DOM: skrip Sniff membacanya dari dunia JS terpisah.
+  const catat = (u) => { try { document.documentElement.dataset.cekTabBaru = String(new URL(u, location.href)); } catch (e) {} };
+  window.open = (u) => { if (u) catat(u); return null; };
+  document.addEventListener('submit', (e) => {
+    const f = e.target;
+    if (f && f.target === '_blank') { catat(f.action); e.preventDefault(); }
+  }, true);
+})();"#;
+
+fn host_dari(url: &str) -> Option<String> {
+    let h = url::Url::parse(url).ok()?.host_str()?.trim_start_matches("www.").to_string();
+    (!h.is_empty()).then_some(h)
+}
+
 fn alasan(kode: &str) -> String {
     match kode {
         "captcha" => "Situs ini memasang pemeriksaan anti-bot (captcha), jadi pengecek otomatis tidak bisa masuk ke chatnya.",
@@ -707,6 +734,7 @@ impl WebchatConnector {
             sent_once: false,
             widget_tried: false,
             diag: None,
+            pindah_tab: false,
         };
         match Self::load(&browser, ctx, url, timeout, allow_private, &mut me.page).await {
             Ok(()) => Ok(me),
@@ -733,8 +761,7 @@ impl WebchatConnector {
         let page = browser.new_page(params).await?;
         *slot = Some(page.clone());
         if !allow_private {
-            page.evaluate_on_new_document("window.open = () => null;")
-                .await?;
+            page.evaluate_on_new_document(CATAT_TAB_BARU_JS).await?;
         }
         match tokio::time::timeout(timeout, page.goto(url)).await {
             Ok(Ok(_)) => Ok(()),
@@ -950,6 +977,13 @@ impl WebchatConnector {
 
     /// Tanpa mengirim apa pun: cari kotak chat (membuka widget kalau perlu) dan laporkan
     /// letaknya, atau alasan tidak ada. Dipakai perintah `intip` untuk memeriksa sebuah link.
+    /// Host tab baru yang ingin dibuka halaman ini (dicatat [`CATAT_TAB_BARU_JS`]), kalau ada.
+    async fn tab_baru(&self, page: &Page) -> Option<String> {
+        let url =
+            Self::eval_in::<String>(page, None, "String(document.documentElement.dataset.cekTabBaru || '')").await?;
+        host_dari(&url)
+    }
+
     pub async fn intip(&mut self) -> Result<String, String> {
         let page = self.page.as_ref().ok_or("halaman belum terbuka")?.clone();
         let batas = Instant::now() + self.timeout.min(Duration::from_secs(9));
@@ -1225,14 +1259,24 @@ impl Connector for WebchatConnector {
     }
 
     async fn send(&mut self, text: &str) -> Option<String> {
+        // Chatnya ternyata dibuka di tab lain: pesan berikutnya juga tidak akan dibalas di sini.
+        if self.pindah_tab {
+            return None;
+        }
         // Batas keras: timeout + sedikit ruang untuk CDP, supaya tidak pernah menggantung. Pesan
         // pertama boleh lebih lama: membuka widget chat (klik gelembung, tunggu iframe) dulu.
         let buka = if self.sent_once { 0 } else { 22 };
         let hard = self.timeout + Duration::from_secs(5 + buka);
-        tokio::time::timeout(hard, self.send_inner(text))
-            .await
-            .ok()
-            .flatten()
+        let balas = tokio::time::timeout(hard, self.send_inner(text)).await.ok().flatten();
+        if balas.is_none()
+            && let Some(page) = self.page.clone()
+            && let Some(host) = self.tab_baru(&page).await
+        {
+            tracing::info!("webchat: kotak chat membuka tab baru di {host}");
+            self.pindah_tab = true;
+            self.diag = Some(alasan_tab_baru(&host));
+        }
+        balas
     }
 
     fn diagnosis(&self) -> Option<String> {
@@ -1247,6 +1291,10 @@ impl Connector for WebchatConnector {
             .flatten();
         let url = page.url().await.ok().flatten().unwrap_or_default();
         tracing::info!("webchat: pemeriksaan akhir {url}: {kode:?}");
+        if let Some(host) = self.tab_baru(&page).await {
+            tracing::info!("webchat: kotak chat membuka tab baru di {host}");
+            return Some(alasan_tab_baru(&host));
+        }
         let kode = kode?;
         matches!(kode.as_str(), "login" | "captcha").then(|| alasan(&kode))
     }
@@ -1265,6 +1313,14 @@ impl Connector for WebchatConnector {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn new_tab_reason_names_the_host() {
+        assert_eq!(host_dari("https://www.chat.deepseek.com/?q=1").as_deref(), Some("chat.deepseek.com"));
+        assert_eq!(host_dari("about:blank"), None);
+        let a = alasan_tab_baru("chat.deepseek.com");
+        assert!(a.contains("chat.deepseek.com") && a.contains("tab baru") && a.contains("ekstensi Sniff"));
+    }
 
     #[test]
     fn form_errors_are_not_replies() {

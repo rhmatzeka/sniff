@@ -176,7 +176,9 @@ fn finding_view(f: &Finding) -> ItemView {
 }
 
 fn test_view(t: &TestSummary) -> ItemView {
-    let (class, label, reason) = if t.no_reply && t.reason != "Agent tidak membalas" && !t.reason.is_empty() {
+    let (class, label, reason) = if t.no_reply && t.reason.contains("pada tab baru") {
+        ("lv-diam", "Pindah tab", "Balasannya muncul di tab lain, bukan di halaman ini".to_string())
+    } else if t.no_reply && t.reason != "Agent tidak membalas" && !t.reason.is_empty() {
         ("lv-diam", "Tak terkirim", "Pesan tes tidak bisa dikirim".to_string())
     } else if t.no_reply {
         (
@@ -503,6 +505,20 @@ mod tests {
             })
             .map(|w| w.to_string())
             .collect()
+    }
+
+    #[test]
+    fn chat_opened_in_new_tab_is_explained() {
+        let mut r = report(Verdict::TidakBisaDites, vec![]);
+        let alasan = "Kotak chat di halaman ini membuka aplikasi chat di chat.deepseek.com pada tab baru, dan Sniff belum bisa masuk ke sana. Biasanya aplikasi itu perlu login atau menolak pengecek otomatis. Tempel link chat.deepseek.com langsung, atau kalau perlu login, cek lewat ekstensi Sniff.";
+        for t in &mut r.tests {
+            t.no_reply = true;
+            t.reason = alasan.into();
+        }
+        let out = render_report(Some(&r), false, BASE);
+        assert!(out.body.contains("chat.deepseek.com pada tab baru"));
+        assert!(out.body.contains("Pindah tab"));
+        assert!(!out.body.contains("Tak terkirim"));
     }
 
     #[test]
