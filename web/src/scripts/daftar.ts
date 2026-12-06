@@ -28,38 +28,23 @@ const tanggal = document.getElementById('tk-tanggal');
 if (tanggal)
   tanggal.textContent = new Date().toLocaleDateString(EN ? 'en-GB' : 'id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
-const CARET = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></svg>';
-
-/** Tiket progres audit: naik dari bawah layar seperti tiket pesanan dapur, bisa diturunkan jadi
- *  sekadar mengintip lalu dinaikkan lagi. */
-function tiketPantau(isi: HTMLElement): void {
-  const lembar = document.createElement('section');
-  lembar.className = 'tk-pantau';
-  lembar.setAttribute('aria-label', t('Tiket audit', 'Audit ticket'));
-  const pegangan = document.createElement('button');
-  pegangan.type = 'button';
-  pegangan.className = 'tk-pantau-pegangan';
-  pegangan.setAttribute('aria-expanded', 'true');
-  const label = document.createElement('span');
-  label.textContent = t('Tiket audit', 'Audit ticket');
-  pegangan.append(label);
-  pegangan.insertAdjacentHTML('beforeend', CARET);
-  const badan = document.createElement('div');
-  badan.className = 'tk-pantau-isi';
-  badan.append(isi);
-  lembar.append(pegangan, badan);
-  document.body.append(lembar);
-  pegangan.addEventListener('click', () => {
-    const kecil = lembar.classList.toggle('kecil');
-    pegangan.setAttribute('aria-expanded', String(!kecil));
-  });
-  requestAnimationFrame(() => requestAnimationFrame(() => lembar.classList.add('naik')));
-}
-
-function kabar(teks: string, galat = false): void {
-  if (!info) return;
-  info.textContent = teks;
-  info.classList.toggle('galat', galat);
+/** Sesudah bayar: tiket audit kedua digantung di rel yang sama, di samping tiket pesanan yang dicap
+ *  LUNAS, dan memuat progres audit. */
+function tiketAudit(isi: HTMLElement): void {
+  const tiket = document.createElement('section');
+  tiket.className = 'tiket tk-audit';
+  tiket.setAttribute('aria-labelledby', 'h-tiket-audit');
+  const paku = document.createElement('span');
+  paku.className = 'tk-paku';
+  paku.setAttribute('aria-hidden', 'true');
+  const kop = document.createElement('h2');
+  kop.className = 'tk-audit-kop';
+  kop.id = 'h-tiket-audit';
+  kop.textContent = t('Tiket audit', 'Audit ticket');
+  tiket.append(paku, kop, isi);
+  document.getElementById('untuk-agent')?.setAttribute('hidden', '');
+  document.querySelector('.tk-papan')?.append(tiket);
+  if (matchMedia('(max-width: 900px)').matches) tiket.scrollIntoView({ block: 'start', behavior: GERAK_PELAN ? 'auto' : 'smooth' });
 }
 
 function tahap(n: number): void {
@@ -90,6 +75,8 @@ for (const k of Object.keys(TAB) as Cara[]) {
   });
 }
 
+let lunasUsdc = false;
+
 fetch('/api/owner/price')
   .then((r) => (r.ok ? (r.json() as Promise<{ label: string; usdc?: InfoUsdc | null }>) : null))
   .then((p) => {
@@ -106,7 +93,13 @@ fetch('/api/owner/price')
         document.getElementById('catatan-uji')?.removeAttribute('hidden');
         document.getElementById('catatan-circle')?.setAttribute('hidden', '');
       }
-      document.getElementById('untuk-agent')?.removeAttribute('hidden');
+      if (lunasUsdc) {
+        const teks = `${n} USDC`;
+        if (harga) harga.textContent = teks;
+        const item = document.querySelector('.tk-item .dft-harga-teks');
+        if (item) item.textContent = teks;
+      }
+      if (!q.has('bayar')) document.getElementById('untuk-agent')?.removeAttribute('hidden');
       // Pengunjung halaman Inggris kebanyakan dari luar negeri: USDC jadi pilihan pertama.
       if (EN && !q.has('bayar')) pilih('usdc');
     }
@@ -400,6 +393,8 @@ function sesudahBayar(pesanan: string | null): void {
   if (link && l) link.value = l;
   link?.setAttribute('readonly', '');
   const lewatUsdc = pesanan?.startsWith('usdc-') ?? false;
+  lunasUsdc = lewatUsdc;
+  document.querySelector('.dft-permohonan')?.classList.add('lunas');
   for (const el of [email?.closest<HTMLElement>('.dft-isian'), tombol, document.querySelector<HTMLElement>('.dft-cara'), PANEL.usdc])
     if (el) el.style.display = 'none';
   PANEL.qris?.removeAttribute('hidden');
@@ -410,7 +405,7 @@ function sesudahBayar(pesanan: string | null): void {
       : t('Pembayaran diterima. Bukti pembayaran dikirim ke emailmu.', 'Payment received. The receipt was sent to your email.');
   if (info) {
     info.classList.add('dft-pantau');
-    tiketPantau(info);
+    tiketAudit(info);
   }
 }
 
