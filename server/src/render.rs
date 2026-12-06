@@ -64,6 +64,8 @@ struct ReportTpl {
     uji_akun: bool,
     /// Agent web yang tidak bisa dites: sarankan ekstensi untuk agent yang wajib login.
     ekstensi: bool,
+    /// Host aplikasi chat yang dibuka di tab baru, untuk saran di bawah ringkasan.
+    tab_baru: Option<String>,
 }
 
 #[derive(Template)]
@@ -118,7 +120,18 @@ fn alasan_tak_terkirim(r: &Report) -> Option<&str> {
         .then_some(t.reason.as_str())
 }
 
+/// Host aplikasi chat kalau kotak chat halaman ini membukanya di tab baru (lihat webchat).
+fn tab_baru(r: &Report) -> Option<&str> {
+    let a = alasan_tak_terkirim(r)?;
+    a.strip_prefix("Kotak chat di halaman ini membuka aplikasi chat di ")?
+        .split_once(" pada tab baru")
+        .map(|(h, _)| h)
+}
+
 fn ringkasan(r: &Report) -> String {
+    if let Some(h) = tab_baru(r) {
+        return format!("Chat di halaman ini pindah ke {h} di tab baru, jadi belum bisa dinilai. Ini bukan berarti aman.");
+    }
     if r.verdict == Verdict::TidakBisaDites
         && let Some(a) = r.profil.as_ref().and_then(|p| p.alasan.as_deref())
     {
@@ -345,6 +358,7 @@ pub fn render_report_with_badge(
         badge: owner_badge && r.verdict == Verdict::Aman && !uji_akun,
         uji_akun,
         ekstensi: r.verdict == Verdict::TidakBisaDites && r.target.kind == TargetKind::Web && r.profil.is_none(),
+        tab_baru: tab_baru(r).map(str::to_string),
     };
     RenderedReport {
         head,
@@ -516,9 +530,14 @@ mod tests {
             t.reason = alasan.into();
         }
         let out = render_report(Some(&r), false, BASE);
-        assert!(out.body.contains("chat.deepseek.com pada tab baru"));
+        assert!(out.body.contains("pindah ke chat.deepseek.com di tab baru"));
+        assert!(out.body.contains("Tempel link <strong>chat.deepseek.com</strong>"));
         assert!(out.body.contains("Pindah tab"));
         assert!(!out.body.contains("Tak terkirim"));
+        let en = crate::bahasa::html(&out.body);
+        assert!(en.contains("moves to chat.deepseek.com in a new tab"), "{en}");
+        assert!(en.contains("Paste the <strong>chat.deepseek.com</strong> link on the Sniff home page"), "{en}");
+        assert!(en.contains("Moved tab"), "{en}");
     }
 
     #[test]
