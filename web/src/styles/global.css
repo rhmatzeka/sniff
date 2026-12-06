@@ -303,10 +303,16 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
   .mb-kertas::before{left:1.15rem;top:2rem;bottom:2rem;width:1.2rem;background-size:1.2rem 9rem;background-image:radial-gradient(circle,var(--map) .45rem,#0000 .5rem)}
   .mb-kertas::after{left:3.1rem}
 }
-@media(min-width:820px){
+/* isi kertas dibagi dua kolom hanya kalau kertasnya memang cukup lebar, bukan menurut lebar layar */
+.rapor-meja .mb-kertas{container-type:inline-size}
+@container (min-width:40rem){
   .mb-atas{grid-template-columns:13.5rem minmax(0,1fr);gap:2.4rem}
 }
-@media(min-width:1000px){
+/* tablet dan laptop kecil: struk bukti di bawah map, tidak dijejalkan di samping */
+@media(min-width:600px) and (max-width:1179.98px){
+  .rapor-kuitansi{width:min(100%,26rem);justify-self:center}
+}
+@media(min-width:1180px){
   .rapor-meja{grid-template-columns:minmax(0,1fr) 19rem}
   .rapor-kuitansi{grid-column:2;grid-row:2/span 2;align-self:start;position:sticky;top:6.5rem;margin-top:3.2rem}
   /* tab nama agent tegak di sisi kanan map */
@@ -318,8 +324,24 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
   .mb-tab a::before,.mb-tab a::after{width:.55rem;height:.55rem}
   .mb-tab a::before{left:-.55rem;background:radial-gradient(circle at 0 0,#0000 .55rem,var(--tc) calc(.55rem + .5px))}
   .mb-tab a::after{right:-.55rem;background:radial-gradient(circle at 100% 0,#0000 .55rem,var(--tc) calc(.55rem + .5px))}
-  .rapor-meja .tes li,.rapor-meja .temuan li{padding-left:2.4rem}
+  .rapor-meja .tes li{padding-left:2.4rem}
   .item-kepala{flex-wrap:wrap}
+}
+/* HP kecil: padding map, kertas, dan daftar dirampingkan supaya teks tidak tinggal 2-3 kata sebaris */
+@media(max-width:420px){
+  .mb-map{padding:.45rem .4rem .7rem;border-radius:0 .7rem .7rem .7rem}
+  .rapor-meja .mb-kertas{padding:1.1rem .85rem 1.1rem 2.1rem}
+  .mb-kertas::before{left:.45rem;width:.8rem;background-image:radial-gradient(circle,var(--map) .28rem,#0000 .32rem);background-size:.8rem 7rem}
+  .mb-kertas::after{left:1.55rem}
+  .rapor-meja .tes li{padding-left:2.1rem}
+  .rapor-meja .temuan li{padding-left:.75rem;border-left-width:4px}
+  .rapor-meja .mb-catatan{padding:.8rem .8rem 1.3rem}
+  .rapor-meja .tes .mb-catatan{padding:.5rem .65rem}
+  .rapor-meja .rapor-judul{font-size:clamp(2.2rem,12.5vw,2.7rem)}
+}
+/* layar besar: ukuran halaman rapor dan /daftar ikut membesar, tidak mengecil di tengah layar */
+@media(min-width:1500px){
+  html:has(.rapor-meja),html:has(.tk-papan){font-size:clamp(16px,calc(6px + .62vw),24px)}
 }
 @media(min-width:760px){
   body{font-size:1.125rem}
