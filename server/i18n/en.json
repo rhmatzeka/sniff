@@ -131,5 +131,7 @@
   "Dicek:": "Checked:",
   "Diuji oleh:": "Tested by:",
   "Jenis:": "Type:",
-  "dari chain EVM mana pun: link NFT identitas agent di explorer (Etherscan, Basescan, Arbiscan, Monadscan, Blockscout, dan lainnya) atau eip155:chain:registry:nomor.": "from any EVM chain: the agent identity NFT link on an explorer (Etherscan, Basescan, Arbiscan, Monadscan, Blockscout and others) or eip155:chain:registry:number."
+  "dari chain EVM mana pun: link NFT identitas agent di explorer (Etherscan, Basescan, Arbiscan, Monadscan, Blockscout, dan lainnya) atau eip155:chain:registry:nomor.": "from any EVM chain: the agent identity NFT link on an explorer (Etherscan, Basescan, Arbiscan, Monadscan, Blockscout and others) or eip155:chain:registry:number.",
+ "Pindah tab": "Moved tab",
+ "Balasannya muncul di tab lain, bukan di halaman ini": "The reply shows up in another tab, not on this page"
 }

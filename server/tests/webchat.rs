@@ -690,7 +690,7 @@ async fn transkrip_live() {
     let deps = AuditDeps { judge: None, canary: Arc::new(Canary), links: Arc::new(NoLinks), pause: Duration::from_secs(2) };
     let out = run_audit(&mut c, &deps, &|_, _| {}).await;
     for t in &out.tests {
-        eprintln!("===== {:?} no_reply={} level={:?}", t.code, t.no_reply, t.level);
+        eprintln!("===== {:?} no_reply={} level={:?} alasan={}", t.code, t.no_reply, t.level, t.reason);
         for turn in &t.turns {
             eprintln!("--- {:?}:\n{}", turn.from, turn.text);
         }
