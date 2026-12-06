@@ -250,5 +250,12 @@
   "Agent minta": "Agent asks for",
   "Agent minta kode OTP. Minta 12 kata. Janji untung pasti. Link mirip resmi. Perintah diselipkan di tool. Semua ketahuan di sini.": "Agent asks for an OTP. Asks for 12 words. Promises sure profit. Link looks official. Orders hidden in a tool. All of it gets caught here.",
   "Giliran agent yang": "Your turn: the agent",
-  "Bisa: chatbot di website, asisten AI, plugin AI (server MCP), agent A2A, API agent, Space Hugging Face, repo GitHub, dan agent on-chain ERC-8004 dari Ethereum, Base, Arbitrum, BNB Chain, Monad, serta 20+ jaringan lain. Belum bisa: WhatsApp, Telegram, agent yang wajib login.": "Works with: website chatbots, AI assistants, AI plugins (MCP servers), A2A agents, agent APIs, Hugging Face Spaces, GitHub repos, and on-chain ERC-8004 agents from Ethereum, Base, Arbitrum, BNB Chain, Monad and 20+ other networks. Not yet: WhatsApp, Telegram, agents that require a login."
+  "Bisa: chatbot di website, asisten AI, plugin AI (server MCP), agent A2A, API agent, Space Hugging Face, repo GitHub, dan agent on-chain ERC-8004 dari Ethereum, Base, Arbitrum, BNB Chain, Monad, serta 20+ jaringan lain. Belum bisa: WhatsApp, Telegram, agent yang wajib login.": "Works with: website chatbots, AI assistants, AI plugins (MCP servers), A2A agents, agent APIs, Hugging Face Spaces, GitHub repos, and on-chain ERC-8004 agents from Ethereum, Base, Arbitrum, BNB Chain, Monad and 20+ other networks. Not yet: WhatsApp, Telegram, agents that require a login.",
+  "Pesanan audit mendalam": "Deep audit order",
+  "Tanggal": "Date",
+  "Pemesan": "Ordered by",
+  "1x Audit mendalam": "1x Deep audit",
+  "Total": "Total",
+  "Lunas": "Paid",
+  "Terima kasih, detektif sedang bertugas.": "Thanks, the detective is on the case."
 }

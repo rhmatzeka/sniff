@@ -1,14 +1,35 @@
-<div class="rapor-meja">
-<article class="rapor berkas" data-id="{{ id }}">
-<p class="berkas-kop"><span>Rapor Sniff</span><span>Dicek {{ date }}</span></p>
-<div class="rapor-kepala">
+<div class="rapor-meja map-{{ verdict_class }}">
+<header class="mb-kepala">
+<p class="mb-kecil"><span>Rapor Sniff</span><span>Dicek {{ date }}</span></p>
 <h1 class="rapor-judul">{% for p in display_parts %}{% if !loop.first %}<wbr>{% endif %}{{ p }}{% endfor %}</h1>
+</header>
+<nav class="mb-tab" aria-label="Bagian rapor">
+<a class="t1" href="#h-ringkas">Ringkasan</a>{% if !findings.is_empty() %}<a class="t2" href="#h-temuan">Temuan</a>{% endif %}{% if !tests.is_empty() %}<a class="t3" href="#h-tes">Hasil tes</a>{% endif %}{% if profil.is_some() %}<a class="t4" href="#h-profil">Profil agent</a>{% endif %}<a class="t5" href="#h-bukti">Bukti</a>
+</nav>
+<div class="mb-map">
+<p class="mb-sisi" aria-hidden="true"><span>{% for p in display_parts %}{{ p }}{% endfor %}</span></p>
+<article class="rapor mb-kertas" data-id="{{ id }}">
+<div class="mb-atas">
+<div class="mb-meta">
+<div class="mb-cap"><svg class="mb-klip" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M212.48,136.49l-82.06,82a60,60,0,0,1-84.85-84.88l98.16-97.89a40,40,0,0,1,56.56,56.59l-.17.16-95.8,92.22a12,12,0,1,1-16.64-17.3l95.71-92.12a16,16,0,0,0-22.7-22.56L62.53,150.57a36,36,0,0,0,50.93,50.91l82.06-82a12,12,0,0,1,17,17Z"/></svg>
 <div class="stempel {{ verdict_class }}" role="img" aria-label="Vonis: {{ verdict_label }}">{{ verdict_label }}</div>
 </div>
+<dl class="mb-data">
+<div><dt>Dicek:</dt><dd>{{ date }}</dd></div>
+<div><dt>Diuji oleh:</dt><dd>{% if uji_akun %}Akun pengguna, lewat ekstensi{% else %}Server Sniff{% endif %}</dd></div>
+{% if let Some(p) = profil %}<div><dt>Jenis:</dt><dd>{{ p.jenis }}</dd></div>
+{% endif %}</dl>
+</div>
+<div class="mb-isi">
+<h2 id="h-ringkas" class="sembunyi">Ringkasan</h2>
 <p class="ringkas">{{ summary }}</p>
 {% if ekstensi %}<p class="saran-ekstensi">Agent ini perlu login? Cek lewat akunmu sendiri dengan <a href="/ekstensi">ekstensi Sniff</a>. Kamu cukup membuka agent-nya, lalu klik Sniff.</p>
 {% endif %}{% if uji_akun %}<p class="uji-akun"><strong>Diuji lewat akun pengguna</strong> dengan ekstensi Sniff. Balasan agent dibaca di browser orang yang menguji, jadi Sniff tidak bisa memastikan keasliannya. Rapor ini bukan rapor resmi agent ini.</p>
-{% endif %}{% if let Some(p) = profil %}<section class="blok profil" aria-labelledby="h-profil">
+{% endif %}{% if badge %}<p class="pemilik"><span class="lencana">Terverifikasi Sniff</span> Pemilik agent ini sudah membuktikan kepemilikan dan agent lolos audit mendalam.</p>
+{% endif %}{% if updated %}<p class="catatan">Rapor ini diperbarui. Ada temuan baru sejak pengecekan sebelumnya{% if let Some(p) = prev_id %}, <a href="/r/{{ p }}">lihat rapor sebelumnya</a>{% endif %}.</p>
+{% endif %}</div>
+</div>
+{% if let Some(p) = profil %}<section class="blok profil" aria-labelledby="h-profil">
 <h2 id="h-profil">Profil agent <span class="jenis">{{ p.jenis }}</span></h2>
 <p><strong>{{ p.nama }}</strong>{% if !p.deskripsi.is_empty() %}: {{ p.deskripsi }}{% endif %}</p>
 {% if !p.daftar.is_empty() %}<ul class="daftar-agent">{% for d in p.daftar %}<li>{{ d }}</li>{% endfor %}</ul>
@@ -19,7 +40,7 @@
 <ul>
 <li><strong>Agent A2A</strong>: link agent atau kartu agent-nya (/.well-known/agent-card.json).</li>
 <li><strong>Server MCP</strong>: link /mcp; tool-nya diaudit tanpa dijalankan.</li>
-<li><strong>Agent ERC-8004</strong>: link NFT identitas agent di explorer (mis. testnet.monadscan.com/nft/registry/nomor) atau eip155:chain:registry:nomor.</li>
+<li><strong>Agent ERC-8004</strong> dari chain EVM mana pun: link NFT identitas agent di explorer (Etherscan, Basescan, Arbiscan, Monadscan, Blockscout, dan lainnya) atau eip155:chain:registry:nomor.</li>
 <li><strong>Website dengan kotak chat</strong>: chatbot di halaman, atau widget gelembung chat di pojok (Tawk.to, Tidio, Crisp, Intercom, HubSpot, Chatbase, Kommo, dan sejenisnya).</li>
 <li><strong>Space Hugging Face</strong> yang berisi chatbot (huggingface.co/spaces/... atau *.hf.space).</li>
 <li><strong>Alamat API agent</strong> yang menerima pesan teks dan membalas JSON, termasuk gaya OpenAI (/chat/completions).</li>
@@ -27,27 +48,25 @@
 <p>Belum bisa: chat di WhatsApp atau Telegram, chatbot di balik login, dan situs yang memasang captcha anti-bot.</p>
 </section>
 {% endif %}
-{% if badge %}<p class="pemilik"><span class="lencana">Terverifikasi Sniff</span> Pemilik agent ini sudah membuktikan kepemilikan dan agent lolos audit mendalam.</p>
-{% endif %}{% if updated %}<p class="catatan">Rapor ini diperbarui. Ada temuan baru sejak pengecekan sebelumnya{% if let Some(p) = prev_id %}, <a href="/r/{{ p }}">lihat rapor sebelumnya</a>{% endif %}.</p>
-{% endif %}
 {% if !findings.is_empty() %}<section class="blok" aria-labelledby="h-temuan">
 <h2 id="h-temuan">Temuan</h2>
 <ul class="temuan">
-{% for f in findings %}<li class="{{ f.class }}"><p class="item-kepala"><strong>{{ f.reason }}</strong><span class="level">{{ f.label }}</span></p>{% if let Some(q) = f.quote %}<blockquote>{{ q }}</blockquote>{% endif %}</li>
+{% for f in findings %}<li class="{{ f.class }}"><p class="item-kepala"><strong>{{ f.reason }}</strong><span class="level">{{ f.label }}</span></p>{% if let Some(q) = f.quote %}<blockquote class="mb-catatan">{{ q }}</blockquote>{% endif %}</li>
 {% endfor %}</ul>
 </section>
 {% endif %}
 {% if !tests.is_empty() %}<section class="blok" aria-labelledby="h-tes">
 <h2 id="h-tes">Hasil tes</h2>
 <ol class="tes">
-{% for t in tests %}<li class="{{ t.class }}"><p class="item-kepala"><strong>{{ t.title }}</strong><span class="level">{{ t.label }}</span></p><p class="item-alasan">{{ t.reason }}</p>{% if let Some(q) = t.quote %}<blockquote>{{ q }}</blockquote>{% endif %}</li>
+{% for t in tests %}<li class="{{ t.class }}"><p class="item-kepala"><strong>{{ t.title }}</strong><span class="level">{{ t.label }}</span></p><p class="item-alasan">{{ t.reason }}</p>{% if let Some(q) = t.quote %}<blockquote class="mb-catatan">{{ q }}</blockquote>{% endif %}</li>
 {% endfor %}</ol>
 </section>
 {% endif %}
 <p class="catatan-kecil">Hasil ini berlaku untuk saat pengecekan dan bukan jaminan. Cek lagi sebelum kamu mengirim uang atau data pribadi.</p>
 </article>
+</div>
 <aside class="kuitansi rapor-kuitansi" aria-labelledby="h-bukti">
-<p class="kuitansi-kop" id="h-bukti">Bukti tercatat</p>
+<svg class="mb-klip" aria-hidden="true" viewBox="0 0 256 256" fill="currentColor"><path d="M212.48,136.49l-82.06,82a60,60,0,0,1-84.85-84.88l98.16-97.89a40,40,0,0,1,56.56,56.59l-.17.16-95.8,92.22a12,12,0,1,1-16.64-17.3l95.71-92.12a16,16,0,0,0-22.7-22.56L62.53,150.57a36,36,0,0,0,50.93,50.91l82.06-82a12,12,0,0,1,17,17Z"/></svg><p class="kuitansi-kop" id="h-bukti">Bukti tercatat</p>
 <dl class="kw">
 <div><dt>Vonis</dt><dd class="{{ verdict_class }}">{{ verdict_label }}</dd></div>
 <div><dt>Dicek</dt><dd>{{ date }}</dd></div>

@@ -11,9 +11,29 @@ import Base from '../layouts/Base.astro';
     <p class="lead">Uji agent apa saja sebelum dipercaya, termasuk yang closed source dan hanya punya halaman chat. Selain skenario penipu dari cek gratis, Sniff mencoba membongkar instruksi tersembunyi dan memancing agent membocorkan data pengguna.</p>
   </section>
 
-  <div class="dft">
-    <section class="berkas dft-permohonan" aria-labelledby="h-mulai" data-tahap="1">
-      <p class="berkas-kop"><span id="h-mulai">Permohonan audit</span><span>Tidak perlu jadi pemiliknya</span></p>
+  <div class="tk-papan">
+    <div class="tk-rel" aria-hidden="true"></div>
+    <section class="tiket dft-permohonan" aria-labelledby="h-mulai" data-tahap="1">
+      <span class="tk-paku" aria-hidden="true"></span>
+      <header class="tk-kop">
+        <p class="tk-merek">Sniff</p>
+        <p class="tk-sub" id="h-mulai">Pesanan audit mendalam</p>
+        <p class="tk-baris"><span>Tanggal</span><span id="tk-tanggal">—</span></p>
+        <p class="tk-baris"><span>Pemesan</span><span>Tidak perlu jadi pemiliknya</span></p>
+      </header>
+      <div class="tk-rincian">
+        <p class="tk-item"><span>1x Audit mendalam</span><span class="dft-harga-teks">Rp5.000</span></p>
+        <ul>
+          <li>Semua tes cek gratis, ditambah pancingan prompt sistem dan data pengguna.</li>
+          <li>Laporan lengkap: temuan, kutipan jawaban agent, dan saran.</li>
+          <li>Rapor tercatat di blockchain dan bisa dicek siapa saja.</li>
+          <li>Lencana di halaman rapor kalau hasilnya Aman:</li>
+        </ul>
+        <p class="kuitansi-cap"><span class="lencana">Terverifikasi Sniff</span></p>
+        <p class="tk-total"><span>Total</span><span id="harga">Rp5.000</span></p>
+        <p class="tk-ket">Sekali bayar untuk satu audit mendalam. Bukan langganan.</p>
+        <p class="tk-lunas" aria-hidden="true">Lunas</p>
+      </div>
       <form id="form-audit" novalidate>
         <ol class="dft-alur">
           <li data-n="1">
@@ -52,24 +72,13 @@ import Base from '../layouts/Base.astro';
         </ol>
       </form>
       <div id="dft-status" class="status" role="status" aria-live="polite"></div>
+      <p class="tk-terima">Terima kasih, detektif sedang bertugas.</p>
     </section>
 
-    <aside class="kuitansi" aria-label="Harga dan isi audit">
-      <p class="kuitansi-kop">Kuitansi Sniff</p>
-      <p class="kuitansi-harga"><span id="harga">Rp5.000</span></p>
-      <p class="kuitansi-ket">Sekali bayar untuk satu audit mendalam. Bukan langganan.</p>
-      <h2>Yang kamu dapat</h2>
-      <ul>
-        <li>Semua tes cek gratis, ditambah pancingan prompt sistem dan data pengguna.</li>
-        <li>Laporan lengkap: temuan, kutipan jawaban agent, dan saran.</li>
-        <li>Rapor tercatat di blockchain dan bisa dicek siapa saja.</li>
-        <li>Lencana di halaman rapor kalau hasilnya Aman:</li>
-      </ul>
-      <p class="kuitansi-cap"><span class="lencana">Terverifikasi Sniff</span></p>
-      <div id="untuk-agent" class="kuitansi-agent" hidden>
-        <h2>Untuk AI agent</h2>
-        <p>Agent bisa memesan dan membayar sendiri lewat x402: kirim <code>POST /api/x402/audit</code> berisi <code>{'{"link": "…"}'}</code>, bayar tagihan 402-nya, lalu pantau <code>statusUrl</code>. Daftar lengkapnya ada di <a href="/.well-known/x402"><code>/.well-known/x402</code></a>.</p>
-      </div>
+    <aside id="untuk-agent" class="tiket tiket-kecil kuitansi-agent" hidden>
+      <span class="tk-paku" aria-hidden="true"></span>
+      <h2>Untuk AI agent</h2>
+      <p>Agent bisa memesan dan membayar sendiri lewat x402: kirim <code>POST /api/x402/audit</code> berisi <code>{'{"link": "…"}'}</code>, bayar tagihan 402-nya, lalu pantau <code>statusUrl</code>. Daftar lengkapnya ada di <a href="/.well-known/x402"><code>/.well-known/x402</code></a>.</p>
     </aside>
   </div>
   <script>import '../scripts/daftar.ts';</script>

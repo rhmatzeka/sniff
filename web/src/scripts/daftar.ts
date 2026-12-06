@@ -23,6 +23,39 @@ let usdc: InfoUsdc | null = null;
 let hargaIdr = harga?.textContent ?? '';
 const q = new URLSearchParams(location.search);
 
+// Tanggal di kepala tiket pesanan.
+const tanggal = document.getElementById('tk-tanggal');
+if (tanggal)
+  tanggal.textContent = new Date().toLocaleDateString(EN ? 'en-GB' : 'id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+
+const CARET = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 256 256" fill="currentColor"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></svg>';
+
+/** Tiket progres audit: naik dari bawah layar seperti tiket pesanan dapur, bisa diturunkan jadi
+ *  sekadar mengintip lalu dinaikkan lagi. */
+function tiketPantau(isi: HTMLElement): void {
+  const lembar = document.createElement('section');
+  lembar.className = 'tk-pantau';
+  lembar.setAttribute('aria-label', t('Tiket audit', 'Audit ticket'));
+  const pegangan = document.createElement('button');
+  pegangan.type = 'button';
+  pegangan.className = 'tk-pantau-pegangan';
+  pegangan.setAttribute('aria-expanded', 'true');
+  const label = document.createElement('span');
+  label.textContent = t('Tiket audit', 'Audit ticket');
+  pegangan.append(label);
+  pegangan.insertAdjacentHTML('beforeend', CARET);
+  const badan = document.createElement('div');
+  badan.className = 'tk-pantau-isi';
+  badan.append(isi);
+  lembar.append(pegangan, badan);
+  document.body.append(lembar);
+  pegangan.addEventListener('click', () => {
+    const kecil = lembar.classList.toggle('kecil');
+    pegangan.setAttribute('aria-expanded', String(!kecil));
+  });
+  requestAnimationFrame(() => requestAnimationFrame(() => lembar.classList.add('naik')));
+}
+
 function kabar(teks: string, galat = false): void {
   if (!info) return;
   info.textContent = teks;
@@ -375,11 +408,9 @@ function sesudahBayar(pesanan: string | null): void {
     p2.textContent = lewatUsdc
       ? t('Pembayaran USDC diterima.', 'USDC payment received.')
       : t('Pembayaran diterima. Bukti pembayaran dikirim ke emailmu.', 'Payment received. The receipt was sent to your email.');
-  const langkah3 = alur?.querySelector('li[data-n="3"]');
-  if (langkah3 && info) {
-    langkah3.append(info);
+  if (info) {
     info.classList.add('dft-pantau');
-    langkah3.scrollIntoView({ block: 'center' });
+    tiketPantau(info);
   }
 }
 
