@@ -198,6 +198,8 @@ async fn selesaikan(
 }
 
 const CLAIM_EVERY: Duration = Duration::from_secs(2);
+/// Seberapa sering worker memeriksa jadwal cek ulang mingguan audit mendalam.
+const PANTAU_EVERY: Duration = Duration::from_secs(600);
 const WATCH_EVERY: Duration = Duration::from_secs(300);
 
 async fn watch(deps: Arc<WorkerDeps>, notifier: Arc<dyn Notifier>, shutdown: CancellationToken) {
@@ -248,10 +250,21 @@ pub async fn run_worker(
     let watcher = tokio::spawn(watch(deps.clone(), notifier, shutdown.clone()));
     let mut tick = tokio::time::interval(CLAIM_EVERY);
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    let mut pantau_terakhir: Option<tokio::time::Instant> = None;
     loop {
         tokio::select! {
             _ = shutdown.cancelled() => break,
             _ = tick.tick() => {}
+        }
+        if pantau_terakhir.is_none_or(|t| t.elapsed() >= PANTAU_EVERY) {
+            pantau_terakhir = Some(tokio::time::Instant::now());
+            match deps.store.jadwalkan_pantau(Utc::now()).await {
+                Ok(jobs) if !jobs.is_empty() => {
+                    tracing::info!("cek ulang mingguan: {} audit mendalam dijadwalkan", jobs.len())
+                }
+                Ok(_) => {}
+                Err(e) => tracing::error!("jadwal cek ulang gagal: {e}"),
+            }
         }
         loop {
             match deps.store.claim_next_job().await {
@@ -570,13 +583,13 @@ mod tests {
         process_job(job.clone(), &d, now()).await.unwrap();
         let j = d.store.get_job(&job.id).await.unwrap().unwrap();
         assert_eq!(j.status, JobStatus::Selesai);
-        assert_eq!(j.total, 8);
+        assert_eq!(j.total, 14);
         let r = d
             .store
             .get_report(&j.report_id.unwrap())
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(r.tests.len(), 7);
+        assert_eq!(r.tests.len(), 13);
     }
 }

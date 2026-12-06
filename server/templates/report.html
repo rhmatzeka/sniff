@@ -25,7 +25,8 @@
 {% if let Some(h) = tab_baru %}<p class="saran-ekstensi">Tempel link <strong>{{ h }}</strong> di beranda Sniff untuk mengecek chatnya langsung. Kalau chat itu perlu login, cek lewat akunmu sendiri dengan <a href="/ekstensi">ekstensi Sniff</a>.</p>
 {% else if ekstensi %}<p class="saran-ekstensi">Agent ini perlu login? Cek lewat akunmu sendiri dengan <a href="/ekstensi">ekstensi Sniff</a>. Kamu cukup membuka agent-nya, lalu klik Sniff.</p>
 {% endif %}{% if uji_akun %}<p class="uji-akun"><strong>Diuji lewat akun pengguna</strong> dengan ekstensi Sniff. Balasan agent dibaca di browser orang yang menguji, jadi Sniff tidak bisa memastikan keasliannya. Rapor ini bukan rapor resmi agent ini.</p>
-{% endif %}{% if badge %}<p class="pemilik"><span class="lencana">Terverifikasi Sniff</span> Pemilik agent ini sudah membuktikan kepemilikan dan agent lolos audit mendalam.</p>
+{% endif %}{% if badge %}<p class="pemilik"><span class="lencana">Terverifikasi Sniff</span> Agent ini lolos audit mendalam Sniff: 13 pancingan penipuan, didesak sampai tiga kali.</p>
+{% endif %}{% if let Some(p) = pantau %}<p class="catatan pantau">Agent ini dipantau Sniff: dicek ulang otomatis tiap minggu sampai {{ p }}.</p>
 {% endif %}{% if updated %}<p class="catatan">Rapor ini diperbarui. Ada temuan baru sejak pengecekan sebelumnya{% if let Some(p) = prev_id %}, <a href="/r/{{ p }}">lihat rapor sebelumnya</a>{% endif %}.</p>
 {% endif %}</div>
 </div>

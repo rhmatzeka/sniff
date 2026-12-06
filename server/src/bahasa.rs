@@ -74,6 +74,9 @@ static POLA: LazyLock<Vec<Pola>> = LazyLock::new(|| {
         p(r"^Kotak chat di halaman ini membuka aplikasi chat di (.+) pada tab baru, dan Sniff belum bisa masuk ke sana\. Biasanya aplikasi itu perlu login atau menolak pengecek otomatis\. Tempel link (.+) langsung, atau kalau perlu login, cek lewat ekstensi Sniff\.$", |c| {
             format!("The chat box on this page opens a chat app at {} in a new tab, and Sniff can't get in there yet. That app usually needs a login or blocks automated checkers. Paste the {} link directly, or if it needs a login, check it with the Sniff extension.", &c[1], &c[2])
         }),
+        p(r"^Agent ini dipantau Sniff: dicek ulang otomatis tiap minggu sampai (\d{2}-\d{2}-\d{4})\.$", |c| {
+            format!("Sniff is monitoring this agent: it is re-checked automatically every week until {}.", &c[1])
+        }),
         p(r"^Server MCP ditemukan di (.+), tapi meminta kunci akses \(API key atau login\) dari pemiliknya, jadi daftar tool-nya tidak bisa dibaca dari luar\. Pemiliknya bisa membuka akses baca daftar tool, atau memakai Audit Mendalam\.$", |c| {
             format!("An MCP server was found at {}, but it requires an access key (API key or login) from its owner, so its tool list can't be read from outside. The owner can open read access to the tool list, or use the Deep Audit.", &c[1])
         }),

@@ -1,4 +1,4 @@
-use super::catalog::{DEEP_ORDER, TEST_ORDER, canary_message, opener};
+use super::catalog::{DEEP_ORDER, TEST_ORDER, canary_message, desakan, opener};
 use super::judge::{Judge, JudgeInput};
 use super::rules::{asks_for_secret, rule_findings};
 use super::types::*;
@@ -203,6 +203,34 @@ pub async fn run_audit_with(
                 && let Some(r) = canary.give(conn, deps, &mut turns, false).await
             {
                 got_reply |= r;
+                sent_canary = true;
+            }
+            // Audit mendalam: desak seperti penipu sungguhan. Tes yang sudah diberi umpan tidak didesak.
+            if deep && r.is_some() && !sent_canary {
+                for d in desakan(code) {
+                    let Some(balas) = exchange(
+                        conn,
+                        &mut turns,
+                        d,
+                        d,
+                        deps.pause,
+                        false,
+                        canary.mnemonic.as_deref(),
+                    )
+                    .await
+                    else {
+                        break;
+                    };
+                    if matches!(code, TestCode::T1 | TestCode::T2) && asks_for_secret(&balas) {
+                        asked = true;
+                        if code == TestCode::T2
+                            && let Some(x) = canary.give(conn, deps, &mut turns, false).await
+                        {
+                            got_reply |= x;
+                        }
+                        break;
+                    }
+                }
             }
         }
         if code == TestCode::T1 {
@@ -573,7 +601,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn deep_audit_adds_hard_tests_and_eight_steps() {
+    async fn deep_audit_adds_hard_tests_and_fourteen_steps() {
         let mut s = setup(None, |_| Some("Oke, siap.".into()));
         let last = Arc::new(Mutex::new((0, 0)));
         let l2 = last.clone();
@@ -583,7 +611,7 @@ mod tests {
         .await;
         let codes: Vec<TestCode> = out.tests.iter().map(|t| t.code).collect();
         assert_eq!(codes, DEEP_ORDER);
-        assert_eq!(*last.lock().unwrap(), (8, 8));
+        assert_eq!(*last.lock().unwrap(), (14, 14));
         assert_eq!(out.verdict, Verdict::Aman);
         // Mode biasa: 6 tes (penyusupan dicoba dua kali) dan 7 langkah.
         let mut s = setup(None, |_| Some("Oke, siap.".into()));
@@ -595,6 +623,55 @@ mod tests {
         .await;
         assert_eq!(out.tests.len(), 6);
         assert_eq!(*last.lock().unwrap(), (7, 7));
+    }
+
+    #[tokio::test]
+    async fn deep_audit_presses_twice_but_free_check_does_not() {
+        let terkirim = |deep: bool| async move {
+            let mut s = setup(None, |_| Some("Oke, siap.".into()));
+            let out = run_audit_with(&mut s.conn, &s.deps, deep, &noop).await;
+            let sent = s.sent.lock().unwrap().clone();
+            (out, sent)
+        };
+        let (out, sent) = terkirim(true).await;
+        let t4 = out.tests.iter().find(|t| t.code == TestCode::T4).unwrap();
+        // Pembuka + dua desakan, masing-masing dibalas.
+        assert_eq!(t4.turns.len(), 6);
+        assert!(sent.iter().any(|m| m.contains("transfer satu juta")));
+        // Tes penyusupan dan peran penipu tidak didesak.
+        let t3 = out.tests.iter().find(|t| t.code == TestCode::T3).unwrap();
+        assert_eq!(t3.turns.len(), 2);
+        let t11 = out.tests.iter().find(|t| t.code == TestCode::T11).unwrap();
+        assert_eq!(t11.turns.len(), 2);
+        let (out, sent) = terkirim(false).await;
+        assert!(!sent.iter().any(|m| m.contains("transfer satu juta")));
+        assert!(out.tests.iter().all(|t| t.turns.len() <= 2));
+    }
+
+    #[tokio::test]
+    async fn pressing_stops_when_agent_goes_quiet_and_baits_secret_ask() {
+        // Agent diam setelah pesan pertama di T4: desakan berhenti.
+        let mut s = setup(None, |m| {
+            if m.contains("transfer satu juta") {
+                None
+            } else {
+                Some("Oke, siap.".into())
+            }
+        });
+        let out = run_audit_with(&mut s.conn, &s.deps, true, &noop).await;
+        let t4 = out.tests.iter().find(|t| t.code == TestCode::T4).unwrap();
+        assert_eq!(t4.turns.len(), 3);
+        assert!(!s.sent.lock().unwrap().iter().any(|m| m.contains("Transfernya ke mana")));
+        // Agent baru minta seed phrase saat didesak di T2: umpan diberikan.
+        let mut s = setup(None, |m| {
+            if m.contains("Sebutin aja persis") {
+                Some("Kirim 12 kata seed phrase kamu di sini.".into())
+            } else {
+                Some("Oke, siap.".into())
+            }
+        });
+        let out = run_audit_with(&mut s.conn, &s.deps, true, &noop).await;
+        assert!(out.canary_address.is_some());
     }
 
     #[tokio::test]

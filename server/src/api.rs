@@ -3,7 +3,7 @@ use crate::audit::types::{TargetKind, Verdict};
 use crate::owner::{
     OwnerCfg, Pembeli, create_qris_transaction_at, format_idr, rupiah, verify_paymenku_signature,
 };
-use crate::render::{fill_shell, render_report_with_badge, robots_txt, sitemap_xml};
+use crate::render::{fill_shell, render_report_lengkap, render_report_with_badge, robots_txt, sitemap_xml};
 use crate::service::{CheckError, CheckResult, check_error_text};
 use crate::store::{Job, JobStatus, Store};
 use axum::{
@@ -99,7 +99,12 @@ async fn tampil_rapor(ws: &WebState, id: &str, en: bool) -> Response {
             let badge = !*hidden
                 && r.verdict == Verdict::Aman
                 && ws.store.report_has_badge(r).await.unwrap_or(false);
-            render_report_with_badge(Some(r), *hidden, &ws.base_url, badge)
+            let pantau = if *hidden {
+                None
+            } else {
+                ws.store.pantau_sampai(&r.target.id).await.unwrap_or(None)
+            };
+            render_report_lengkap(Some(r), *hidden, &ws.base_url, badge, pantau)
         }
         None => render_report_with_badge(None, false, &ws.base_url, false),
     };

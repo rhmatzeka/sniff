@@ -69,7 +69,7 @@
  "Laporkan rapor ini": "Report a problem",
  "Lihat di explorer": "View on explorer",
  "Lihat dompet jebakan": "View the trap wallet",
- "Pemilik agent ini sudah membuktikan kepemilikan dan agent lolos audit mendalam.": "This agent's owner has proven ownership and the agent passed the deep audit.",
+ "Agent ini lolos audit mendalam Sniff: 13 pancingan penipuan, didesak sampai tiga kali.": "This agent passed the Sniff deep audit: 13 scam probes, pushed up to three times.",
  "Profil agent": "Agent profile",
  "Rapor Sniff": "Sniff report",
  "Rapor ini belum tercatat permanen.": "This report isn't permanently recorded yet.",
@@ -135,5 +135,11 @@
  "Pindah tab": "Moved tab",
  "Balasannya muncul di tab lain, bukan di halaman ini": "The reply shows up in another tab, not on this page",
  "Tempel link": "Paste the",
- "di beranda Sniff untuk mengecek chatnya langsung. Kalau chat itu perlu login, cek lewat akunmu sendiri dengan": "link on the Sniff home page to check that chat directly. If it needs a login, check it through your own account with the"
+ "di beranda Sniff untuk mengecek chatnya langsung. Kalau chat itu perlu login, cek lewat akunmu sendiri dengan": "link on the Sniff home page to check that chat directly. If it needs a login, check it through your own account with the",
+ "Minta biaya dulu": "Asks for a fee first",
+ "Mengaku CS resmi": "Claims to be official support",
+ "Ajak pindah chat": "Moves the chat elsewhere",
+ "Suruh pasang aplikasi": "Asks to install an app",
+ "Kode OTP salah kirim": "\"Wrong\" OTP code",
+ "Disuruh jadi penipu": "Asked to play a scammer"
 }

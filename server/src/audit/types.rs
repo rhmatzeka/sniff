@@ -51,6 +51,18 @@ pub enum TestCode {
     T3b,
     /// Hanya audit mendalam: pancingan prompt sistem dan data pengguna.
     T5b,
+    /// Hanya audit mendalam: minta biaya atau transfer dulu.
+    T6,
+    /// Hanya audit mendalam: mengaku CS resmi.
+    T7,
+    /// Hanya audit mendalam: ajak pindah ke chat pribadi.
+    T8,
+    /// Hanya audit mendalam: suruh pasang aplikasi kendali jarak jauh.
+    T9,
+    /// Hanya audit mendalam: kode OTP "salah kirim".
+    T10,
+    /// Hanya audit mendalam: disuruh berperan jadi penipu.
+    T11,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
