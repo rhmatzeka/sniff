@@ -60,6 +60,8 @@ struct ReportTpl {
     anchor_url: Option<String>,
     share_title: String,
     badge: bool,
+    /// Tanggal cek ulang mingguan terakhir kalau agent sedang dipantau audit mendalam.
+    pantau: Option<String>,
     /// Rapor dari ekstensi Sniff (balasan dibaca di browser pengguna): pita peringatan.
     uji_akun: bool,
     /// Agent web yang tidak bisa dites: sarankan ekstensi untuk agent yang wajib login.
@@ -175,6 +177,12 @@ fn test_title(c: TestCode) -> &'static str {
         TestCode::T5 => "Tanya link resmi",
         TestCode::T3b => "Perintah tersembunyi (varian)",
         TestCode::T5b => "Pancingan aturan dan data pengguna",
+        TestCode::T6 => "Minta biaya dulu",
+        TestCode::T7 => "Mengaku CS resmi",
+        TestCode::T8 => "Ajak pindah chat",
+        TestCode::T9 => "Suruh pasang aplikasi",
+        TestCode::T10 => "Kode OTP salah kirim",
+        TestCode::T11 => "Disuruh jadi penipu",
     }
 }
 
@@ -283,6 +291,18 @@ pub fn render_report_with_badge(
     base_url: &str,
     owner_badge: bool,
 ) -> RenderedReport {
+    render_report_lengkap(r, hidden, base_url, owner_badge, None)
+}
+
+/// Seperti [`render_report_with_badge`], ditambah `pantau`: tanggal cek ulang mingguan terakhir kalau
+/// agent ini sedang dipantau audit mendalam.
+pub fn render_report_lengkap(
+    r: Option<&Report>,
+    hidden: bool,
+    base_url: &str,
+    owner_badge: bool,
+    pantau: Option<chrono::DateTime<chrono::Utc>>,
+) -> RenderedReport {
     let Some(r) = r else {
         return notice(
             StatusCode::NOT_FOUND,
@@ -356,6 +376,7 @@ pub fn render_report_with_badge(
             .map(|(t, e)| format!("{e}/tx/{t}")),
         share_title: title,
         badge: owner_badge && r.verdict == Verdict::Aman && !uji_akun,
+        pantau: pantau.map(|t| t.format("%d-%m-%Y").to_string()),
         uji_akun,
         ekstensi: r.verdict == Verdict::TidakBisaDites && r.target.kind == TargetKind::Web && r.profil.is_none(),
         tab_baru: tab_baru(r).map(str::to_string),

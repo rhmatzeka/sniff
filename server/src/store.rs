@@ -879,6 +879,88 @@ impl Store {
         Ok(true)
     }
 
+    /// Buat job audit mendalam untuk setiap pesanan lunas yang jadwal cek ulangnya sudah tiba, lalu
+    /// kurangi jatahnya dan majukan jadwalnya seminggu. Satu transaksi, jadi tidak ada job dobel.
+    pub async fn jadwalkan_pantau(&self, now: DateTime<Utc>) -> Result<Vec<Job>> {
+        let now = parse_ts(&ts(now))?;
+        let mut tx = self.pool.begin().await?;
+        let rows: Vec<(String, Option<String>, String)> = sqlx::query_as(
+            "SELECT order_id, target, pantau_berikut FROM orders \
+             WHERE paid_at IS NOT NULL AND pantau_sisa > 0 AND pantau_berikut <= ?",
+        )
+        .bind(ts(now))
+        .fetch_all(&mut *tx)
+        .await?;
+        let mut jobs = Vec::new();
+        for (order_id, target, berikut) in rows {
+            let target: Option<Target> = target.as_deref().map(serde_json::from_str).transpose()?;
+            let Some(target) = target else {
+                sqlx::query("UPDATE orders SET pantau_sisa = 0, pantau_berikut = NULL WHERE order_id = ?")
+                    .bind(&order_id)
+                    .execute(&mut *tx)
+                    .await?;
+                continue;
+            };
+            // Jadwal berikutnya dihitung dari jadwal lama, bukan dari sekarang, supaya tidak bergeser.
+            let mut lanjut = parse_ts(&berikut)? + PANTAU_JEDA;
+            while lanjut <= now {
+                lanjut += PANTAU_JEDA;
+            }
+            sqlx::query(
+                "UPDATE orders SET pantau_sisa = pantau_sisa - 1, \
+                 pantau_berikut = CASE WHEN pantau_sisa > 1 THEN ? ELSE NULL END WHERE order_id = ?",
+            )
+            .bind(ts(lanjut))
+            .bind(&order_id)
+            .execute(&mut *tx)
+            .await?;
+            let id = uuid::Uuid::new_v4().to_string();
+            let requester = format!("pantau:{order_id}");
+            sqlx::query(
+                "INSERT INTO jobs (id, target_id, target, status, requester, created_at, deep) \
+                 VALUES (?, ?, ?, 'antre', ?, ?, 1)",
+            )
+            .bind(&id)
+            .bind(&target.id)
+            .bind(serde_json::to_string(&target)?)
+            .bind(&requester)
+            .bind(ts(now))
+            .execute(&mut *tx)
+            .await?;
+            jobs.push(Job {
+                id,
+                target,
+                status: JobStatus::Antre,
+                done: 0,
+                total: 0,
+                requester,
+                report_id: None,
+                error: None,
+                created_at: now,
+                deep: true,
+            });
+        }
+        tx.commit().await?;
+        Ok(jobs)
+    }
+
+    /// Tanggal cek ulang terakhir yang masih terjadwal untuk agent ini, kalau sedang dipantau.
+    pub async fn pantau_sampai(&self, target_id: &str) -> Result<Option<DateTime<Utc>>> {
+        let rows: Vec<(String, i64)> = sqlx::query_as(
+            "SELECT pantau_berikut, pantau_sisa FROM orders \
+             WHERE target_id = ? AND paid_at IS NOT NULL AND pantau_sisa > 0 AND pantau_berikut IS NOT NULL",
+        )
+        .bind(target_id)
+        .fetch_all(&self.pool)
+        .await?;
+        let mut sampai = None;
+        for (berikut, sisa) in rows {
+            let akhir = parse_ts(&berikut)? + PANTAU_JEDA * i32::try_from(sisa - 1)?;
+            sampai = sampai.max(Some(akhir));
+        }
+        Ok(sampai)
+    }
+
     /// Lencana hanya untuk rapor dari job `deep` (audit mendalam yang sudah dibayar).
     pub async fn report_has_badge(&self, report: &Report) -> Result<bool> {
         let n: i64 = sqlx::query_scalar(
@@ -938,6 +1020,10 @@ impl Store {
     }
 }
 /// Buat tepat satu job `deep` untuk pesanan yang baru dilunasi (di dalam transaksi pelunasan).
+/// Audit mendalam yang lunas dicek ulang otomatis sebanyak ini, berjarak [`PANTAU_JEDA`].
+pub const PANTAU_KALI: i64 = 4;
+pub const PANTAU_JEDA: chrono::Duration = chrono::Duration::days(7);
+
 async fn buat_job_deep(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
     order_id: &str,
@@ -972,11 +1058,15 @@ async fn buat_job_deep(
     .bind(ts(now))
     .execute(&mut **tx)
     .await?;
-    sqlx::query("UPDATE orders SET job_id = ? WHERE order_id = ?")
-        .bind(&id)
-        .bind(order_id)
-        .execute(&mut **tx)
-        .await?;
+    sqlx::query(
+        "UPDATE orders SET job_id = ?, pantau_sisa = ?, pantau_berikut = ? WHERE order_id = ?",
+    )
+    .bind(&id)
+    .bind(PANTAU_KALI)
+    .bind(ts(now + PANTAU_JEDA))
+    .bind(order_id)
+    .execute(&mut **tx)
+    .await?;
     Ok(Some(Job {
         id,
         target,
@@ -1378,6 +1468,41 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(jobs, 1);
+    }
+
+    #[tokio::test]
+    async fn audit_mendalam_dicek_ulang_tiap_minggu_empat_kali() {
+        let s = store().await;
+        s.save_order_usdc("x-1", &target("u"), 500_000, "0xp:n1", t0())
+            .await
+            .unwrap();
+        assert!(s.settle_order_usdc("x-1", "0xp", "0xtx", t0()).await.unwrap().is_some());
+        // Belum seminggu: belum ada cek ulang.
+        assert!(s.jadwalkan_pantau(t0() + Duration::days(6)).await.unwrap().is_empty());
+        assert_eq!(
+            s.pantau_sampai("id-u").await.unwrap(),
+            Some(t0() + Duration::days(28))
+        );
+        let mut semua = Vec::new();
+        for minggu in 1..=6 {
+            let jobs = s.jadwalkan_pantau(t0() + Duration::days(7 * minggu) + Duration::minutes(5)).await.unwrap();
+            // Dipanggil dua kali di waktu yang sama tidak membuat job dobel.
+            assert!(s.jadwalkan_pantau(t0() + Duration::days(7 * minggu) + Duration::minutes(5)).await.unwrap().is_empty());
+            semua.extend(jobs);
+        }
+        assert_eq!(semua.len(), 4, "empat kali cek ulang, lalu berhenti");
+        assert!(semua.iter().all(|j| j.deep && j.requester == "pantau:x-1" && j.target.id == "id-u"));
+        assert_eq!(s.pantau_sampai("id-u").await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn pesanan_belum_lunas_tidak_dipantau() {
+        let s = store().await;
+        s.save_order_usdc("x-1", &target("u"), 500_000, "0xp:n1", t0())
+            .await
+            .unwrap();
+        assert!(s.jadwalkan_pantau(t0() + Duration::days(30)).await.unwrap().is_empty());
+        assert_eq!(s.pantau_sampai("id-u").await.unwrap(), None);
     }
 
     #[tokio::test]

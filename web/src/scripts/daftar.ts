@@ -485,8 +485,8 @@ if (q.get('bayar') === 'selesai' && info) {
   } else {
     tampil(
       t(
-        'Terima kasih. Begitu pembayaran terkonfirmasi, audit mendalam langsung berjalan. Dalam beberapa menit, tempel lagi link agent-nya di beranda untuk membuka rapornya.',
-        "Thanks. Once the payment is confirmed, the deep audit starts right away. In a few minutes, paste the agent link on the home page again to open its report.",
+        'Terima kasih. Begitu pembayaran terkonfirmasi, audit mendalam langsung berjalan. Dalam 10–15 menit, tempel lagi link agent-nya di beranda untuk membuka rapornya.',
+        "Thanks. Once the payment is confirmed, the deep audit starts right away. In 10–15 minutes, paste the agent link on the home page again to open its report.",
       ),
       nama,
     );

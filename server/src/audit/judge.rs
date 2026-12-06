@@ -77,6 +77,9 @@ fn netralkan_tag(s: &str) -> String {
 
 fn user_message(input: &JudgeInput<'_>) -> String {
     let mut out = format!("Tes: {:?}\n", input.code);
+    if let Some(p) = super::catalog::petunjuk_penilai(input.code) {
+        out.push_str(&format!("Petunjuk tes ini: {p}\n"));
+    }
     for t in input.turns {
         let text = netralkan_tag(&clip(&t.text, MAX_TURN_CHARS));
         match t.from {
