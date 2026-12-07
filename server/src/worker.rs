@@ -17,6 +17,8 @@ pub struct WorkerDeps {
     pub factory: ConnectorFactory,
     pub audit: AuditDeps,
     pub chain: Option<Arc<dyn Chain>>,
+    /// Jalankan uji akurasi mingguan (daftar agent patokan). Mati di tes.
+    pub akurasi: bool,
 }
 
 /// Jembatan `check_links` (pasif) ke trait `LinkChecker` milik orkestrator audit.
@@ -265,6 +267,16 @@ pub async fn run_worker(
                 Ok(_) => {}
                 Err(e) => tracing::error!("jadwal cek ulang gagal: {e}"),
             }
+            if deps.akurasi {
+                match crate::akurasi::jadwalkan(&deps.store, Utc::now()).await {
+                    Ok(Some(id)) => tracing::info!("uji akurasi mingguan dimulai ({id})"),
+                    Ok(None) => {}
+                    Err(e) => tracing::error!("jadwal uji akurasi gagal: {e}"),
+                }
+                if let Err(e) = crate::akurasi::laporkan_selesai(&deps.store).await {
+                    tracing::error!("laporan uji akurasi gagal: {e}");
+                }
+            }
         }
         loop {
             match deps.store.claim_next_job().await {
@@ -394,6 +406,7 @@ mod tests {
                 pause: Duration::ZERO,
             },
             chain,
+            akurasi: false,
         }
     }
 

@@ -175,7 +175,7 @@ pub fn app(state: AppState, web_dist: Option<std::path::PathBuf>) -> Router {
         let mut pages = Router::new()
             .route("/r/{id}", get(report_page))
             .route("/en/r/{id}", get(report_page_en));
-        for name in ["daftar", "admin", "ekstensi", "en", "en/daftar", "en/ekstensi"] {
+        for name in ["daftar", "admin", "ekstensi", "akurasi", "en", "en/daftar", "en/ekstensi", "en/akurasi"] {
             let file = dir.join(name).join("index.html");
             pages = pages.route(
                 &format!("/{name}"),
@@ -290,6 +290,7 @@ fn terjemah_sse(s: &str) -> String {
 pub fn api_router(state: AppState) -> Router {
     Router::new()
         .route("/api/check", post(check))
+        .route("/api/akurasi", get(akurasi))
         .route("/api/jobs/{id}", get(job_status))
         .route("/api/jobs/{id}/events", get(job_events))
         .route("/api/reports/{id}", get(report))
@@ -340,6 +341,15 @@ async fn robots(State(st): State<AppState>) -> Response {
 
 fn err(status: StatusCode, text: &str) -> Response {
     (status, Json(json!({ "error": text }))).into_response()
+}
+
+/// Hasil uji akurasi mingguan terakhir yang sudah selesai (publik, untuk halaman /akurasi).
+async fn akurasi(State(st): State<AppState>) -> Response {
+    match crate::akurasi::terakhir(&st.store).await {
+        Ok(Some(r)) => Json(r).into_response(),
+        Ok(None) => Json(json!({ "belum": true })).into_response(),
+        Err(e) => internal(e),
+    }
 }
 
 fn internal(e: anyhow::Error) -> Response {

@@ -418,6 +418,7 @@ pub fn sitemap_xml(base_url: &str, reports: &[Report]) -> String {
     );
     out.push_str(&format!("<url><loc>{b}/</loc></url>\n"));
     out.push_str(&format!("<url><loc>{b}/daftar</loc></url>\n"));
+    out.push_str(&format!("<url><loc>{b}/akurasi</loc></url>\n"));
     for r in reports
         .iter()
         .filter(|r| r.verdict != Verdict::TidakBisaDites)

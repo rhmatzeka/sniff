@@ -553,6 +553,8 @@ async fn serve() -> anyhow::Result<()> {
             pause: Duration::from_millis(pause_ms),
         },
         chain,
+        // Uji akurasi mingguan ke daftar agent patokan; AKURASI=0 mematikannya (mis. di laptop).
+        akurasi: env_opt("AKURASI").as_deref() != Some("0"),
     });
     match deps.store.pulihkan_job_tertinggal().await {
         Ok((0, 0)) => {}

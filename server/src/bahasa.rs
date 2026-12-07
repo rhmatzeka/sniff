@@ -151,7 +151,7 @@ static ATRIBUT: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"\b(content|alt|aria-label|title|data-judul|placeholder)="([^"]*)""#).unwrap()
 });
 static TAUTAN: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r#"href="(/|/daftar|/ekstensi|/r/[^"]*)""#).unwrap()
+    Regex::new(r#"href="(/|/daftar|/ekstensi|/akurasi|/r/[^"]*)""#).unwrap()
 });
 static KANONIK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r#""(https?://[^/"]+)/r/"#).unwrap());

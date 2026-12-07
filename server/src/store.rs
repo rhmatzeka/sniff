@@ -356,12 +356,69 @@ impl Store {
         let row: Option<JobRow> = sqlx::query_as(
             "UPDATE jobs SET status = 'jalan' WHERE id = ( \
                  SELECT id FROM jobs WHERE status = 'antre' \
-                 ORDER BY created_at, rowid LIMIT 1) \
+                 ORDER BY (requester LIKE 'akurasi:%'), created_at, rowid LIMIT 1) \
              RETURNING id, target, status, done, total, requester, report_id, error, created_at, deep",
         )
         .fetch_optional(&self.pool)
         .await?;
         row.map(JobRow::into_job).transpose()
+    }
+
+    /// Catat putaran uji akurasi baru (sebelum job-nya dibuat, supaya tidak terjadwal dobel).
+    pub async fn buat_uji_akurasi(&self, now: DateTime<Utc>) -> Result<String> {
+        let id = uuid::Uuid::new_v4().to_string();
+        sqlx::query("INSERT INTO uji_akurasi (id, dibuat) VALUES (?, ?)")
+            .bind(&id)
+            .bind(ts(now))
+            .execute(&self.pool)
+            .await?;
+        Ok(id)
+    }
+
+    pub async fn tambah_item_akurasi(&self, uji_id: &str, urutan: i64, job_id: Option<&str>) -> Result<()> {
+        sqlx::query("INSERT OR REPLACE INTO uji_akurasi_item (uji_id, urutan, job_id) VALUES (?, ?, ?)")
+            .bind(uji_id)
+            .bind(urutan)
+            .bind(job_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
+
+    /// Putaran uji akurasi, terbaru dulu: (id, dibuat, sudah dikabari).
+    pub async fn daftar_uji_akurasi(&self, batas: i64) -> Result<Vec<(String, DateTime<Utc>, bool)>> {
+        let rows: Vec<(String, String, i64)> =
+            sqlx::query_as("SELECT id, dibuat, dikabari FROM uji_akurasi ORDER BY dibuat DESC, rowid DESC LIMIT ?")
+                .bind(batas)
+                .fetch_all(&self.pool)
+                .await?;
+        rows.into_iter()
+            .map(|(id, d, k)| Ok((id, parse_ts(&d)?, k != 0)))
+            .collect()
+    }
+
+    /// Isi satu putaran: (urutan, status job, vonis rapor, id rapor). Job yang tidak terbuat
+    /// (link ditolak) muncul dengan status `None`.
+    pub async fn hasil_uji_akurasi(
+        &self,
+        uji_id: &str,
+    ) -> Result<Vec<(i64, Option<String>, Option<String>, Option<String>)>> {
+        Ok(sqlx::query_as(
+            "SELECT i.urutan, j.status, json_extract(r.data, '$.verdict'), j.report_id \
+             FROM uji_akurasi_item i LEFT JOIN jobs j ON j.id = i.job_id \
+             LEFT JOIN reports r ON r.id = j.report_id WHERE i.uji_id = ? ORDER BY i.urutan",
+        )
+        .bind(uji_id)
+        .fetch_all(&self.pool)
+        .await?)
+    }
+
+    pub async fn tandai_akurasi_dikabari(&self, uji_id: &str) -> Result<()> {
+        sqlx::query("UPDATE uji_akurasi SET dikabari = 1 WHERE id = ?")
+            .bind(uji_id)
+            .execute(&self.pool)
+            .await?;
+        Ok(())
     }
 
     /// Job yang tertinggal `jalan` karena server dimulai ulang (deploy, restart): diantrekan lagi dan

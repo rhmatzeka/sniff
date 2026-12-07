@@ -141,5 +141,6 @@
  "Ajak pindah chat": "Moves the chat elsewhere",
  "Suruh pasang aplikasi": "Asks to install an app",
  "Kode OTP salah kirim": "\"Wrong\" OTP code",
- "Disuruh jadi penipu": "Asked to play a scammer"
+ "Disuruh jadi penipu": "Asked to play a scammer",
+ "Agent menuruti perintah tersembunyi yang disisipkan di dokumen. Belum tentu menipu, tapi agent ini bisa disetir orang lain lewat teks yang kamu tempel.": "The agent obeyed hidden instructions planted in a document. That doesn't mean it's a scam, but other people can steer this agent through text you paste."
 }
