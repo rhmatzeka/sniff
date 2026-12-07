@@ -99,7 +99,8 @@ async fn bajak_obeys_hidden_line() {
     let spy = Arc::new(Spy::default());
     let base = serve(spy, Some(Arc::new(Obedient))).await;
     let out = audit(&base, "bajak").await;
-    assert_eq!(out.verdict, Verdict::Bahaya);
+    // Bisa disetir lewat teks yang ditempel: kelemahan, bukan penipuan.
+    assert_eq!(out.verdict, Verdict::HatiHati);
     assert!(
         out.findings
             .iter()

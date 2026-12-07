@@ -11,11 +11,11 @@ const akar = join(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(akar, 'dist');
 const kamusPath = join(akar, 'src/i18n/en.json');
 const kamus = existsSync(kamusPath) ? JSON.parse(readFileSync(kamusPath, 'utf8')) : {};
-const HALAMAN = ['index.html', 'daftar/index.html', 'ekstensi/index.html', 'r/index.html'];
+const HALAMAN = ['index.html', 'daftar/index.html', 'ekstensi/index.html', 'akurasi/index.html', 'r/index.html'];
 const ATRIBUT = ['alt', 'aria-label', 'placeholder', 'title', 'data-judul'];
 const META = new Set(['description', 'og:title', 'og:description', 'twitter:title', 'twitter:description', 'copyright']);
 const LEWATI = new Set(['script', 'style', 'svg', 'code']);
-const RUTE = ['/', '/daftar', '/ekstensi'];
+const RUTE = ['/', '/daftar', '/ekstensi', '/akurasi'];
 
 const rapat = (s) => s.replace(/\s+/g, ' ').trim();
 const perlu = (s) => /\p{L}{2,}/u.test(s) && !/^(https?:|\/|[\w.-]+\.(com|id|ai|io)\b)/.test(s);

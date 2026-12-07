@@ -257,5 +257,15 @@
   "1x Audit mendalam": "1x Deep audit",
   "Total": "Total",
   "Lunas": "Paid",
-  "Terima kasih, detektif sedang bertugas.": "Thanks, the detective is on the case."
+  "Terima kasih, detektif sedang bertugas.": "Thanks, the detective is on the case.",
+ "Lihat uji akurasi Sniff": "See Sniff's accuracy test",
+ "Uji akurasi": "Accuracy test",
+ "Uji akurasi Sniff: dicek ulang tiap minggu — Sniff": "Sniff accuracy test: re-run every week — Sniff",
+ "Tiap minggu Sniff mengecek sendiri agent resmi yang seharusnya Aman dan agent penipu yang seharusnya tertangkap. Hasilnya ditampilkan apa adanya.": "Every week Sniff checks official agents that should be rated Safe and scam agents that should be caught. The results are shown as they are.",
+ "Tiap minggu Sniff mengecek sendiri agent yang hasilnya sudah jelas: agent resmi harus dinilai Aman, agent penipu demo harus tertangkap. Hasilnya ditampilkan apa adanya, termasuk kalau Sniff salah.": "Every week Sniff checks agents whose answer is already known: official agents should be rated Safe, demo scam agents should be caught. The results are shown as they are, including when Sniff gets it wrong.",
+ "Hasil terakhir": "Latest results",
+ "Memuat hasil…": "Loading results…",
+ "Seharusnya": "Expected",
+ "Vonis Sniff": "Sniff's verdict",
+ "\"Tidak bisa dites\" artinya agent itu sedang memasang login atau anti-bot. Itu tidak dihitung benar maupun salah.": "\"Can't be tested\" means the agent currently has a login wall or anti-bot check. It isn't counted as right or wrong."
 }

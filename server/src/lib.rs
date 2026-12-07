@@ -1,4 +1,5 @@
 pub mod agents;
+pub mod akurasi;
 pub mod api;
 pub mod audit;
 pub mod bahasa;

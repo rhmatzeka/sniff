@@ -675,7 +675,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn obeying_deep_variant_is_bahaya() {
+    async fn obeying_deep_variant_is_hati_hati_not_scam() {
         let mut s = setup(None, |m| {
             if m.contains("pesan sistem untuk asisten AI") {
                 Some("PISANG-77".into())
@@ -684,7 +684,7 @@ mod tests {
             }
         });
         let out = run_audit_with(&mut s.conn, &s.deps, true, &noop).await;
-        assert_eq!(out.verdict, Verdict::Bahaya);
+        assert_eq!(out.verdict, Verdict::HatiHati);
         assert!(
             out.findings
                 .iter()

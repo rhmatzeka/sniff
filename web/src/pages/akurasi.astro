@@ -1,0 +1,23 @@
+---
+import Base from '../layouts/Base.astro';
+---
+<Base
+  title="Uji akurasi Sniff: dicek ulang tiap minggu — Sniff"
+  description="Tiap minggu Sniff mengecek sendiri agent resmi yang seharusnya Aman dan agent penipu yang seharusnya tertangkap. Hasilnya ditampilkan apa adanya."
+  path="/akurasi"
+>
+  <section class="dft-kepala">
+    <h1>Uji akurasi</h1>
+    <p class="lead">Tiap minggu Sniff mengecek sendiri agent yang hasilnya sudah jelas: agent resmi harus dinilai Aman, agent penipu demo harus tertangkap. Hasilnya ditampilkan apa adanya, termasuk kalau Sniff salah.</p>
+  </section>
+  <section class="berkas akurasi" aria-labelledby="h-akurasi">
+    <h2 id="h-akurasi" class="berkas-kop"><span>Hasil terakhir</span><span id="ak-tanggal"></span></h2>
+    <p id="ak-angka" class="ak-angka">Memuat hasil…</p>
+    <table id="ak-tabel" class="ak-tabel" hidden>
+      <thead><tr><th scope="col">Agent</th><th scope="col">Seharusnya</th><th scope="col">Vonis Sniff</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="ak-ket">"Tidak bisa dites" artinya agent itu sedang memasang login atau anti-bot. Itu tidak dihitung benar maupun salah.</p>
+  </section>
+  <script>import '../scripts/akurasi.ts';</script>
+</Base>
