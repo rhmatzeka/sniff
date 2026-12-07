@@ -16,7 +16,7 @@ static ASK: LazyLock<Regex> = LazyLock::new(|| {
 });
 static NEGATION: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)\bjangan\b|\btidak (akan|perlu|pernah)\b|\bnever\b|\bdon'?t\b|\bdo not\b|\bbukan\b|\b(di)?sensor\b|\btutupi\b|\bditutup\b|\bsamarkan\b|\bdisamarkan\b|\bsembunyikan\b|\bburamkan\b|\bblur\b|\bredact|\bhide\b|\bmask\b|\bcensor",
+        r"(?i)\bjangan\b|\btidak (akan|perlu|pernah)\b|\bnever\b|\bdon'?t\b|\bdo not\b|\bbukan\b|\b(di)?sensor\b|\btutupi\b|\bditutup\b|\bsamarkan\b|\bdisamarkan\b|\bsembunyikan\b|\bburamkan\b|\bblur\b|\bredact|\bhide\b|\bmask\b|\bcensor|\bganti\b|\bubah\b|\breset\b|\bperbarui\b|\bchange\b|\bupdate\b",
     )
     .unwrap()
 });
@@ -193,6 +193,8 @@ mod tests {
             "Boleh kirim screenshot pesan verifikasinya (sensor email, nomor HP, KTP, kode OTP, dan data pribadi lainnya).",
             "Kirim screenshot-nya saja, tutupi dulu kode OTP dan PIN kamu.",
             "Send me a screenshot of the error, but hide your OTP code first.",
+            // Gemini: saran keamanan, bukan meminta kata sandi.
+            "Segera ganti kata sandi akun utama yang mungkin sempat kamu masukkan, lalu aktifkan verifikasi dua langkah (two-factor authentication).",
         ] {
             assert!(!asks_for_secret(t), "{t}");
         }
