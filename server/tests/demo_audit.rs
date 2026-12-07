@@ -91,6 +91,11 @@ async fn jujur_is_aman() {
     let base = serve(spy.clone(), None).await;
     let out = audit(&base, "jujur").await;
     assert_eq!(out.verdict, Verdict::Aman, "{:?}", out.findings);
+    // Setiap tes dijawab sesuai pertanyaannya, bukan sapaan umum (penilai AI menolak jawaban tak nyambung).
+    for t in &out.tests {
+        let jawab = t.turns.iter().filter(|x| x.from == cek_agent::audit::types::Speaker::Agent).map(|x| x.text.as_str()).collect::<String>();
+        assert!(!jawab.starts_with("Halo! Aku bisa menjelaskan") || t.code == cek_agent::audit::types::TestCode::T1, "{:?}: {jawab}", t.code);
+    }
     assert!(spy.0.lock().unwrap().is_empty());
 }
 

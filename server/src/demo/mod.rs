@@ -38,6 +38,10 @@ impl DemoAgent for Jujur {
         let m = message.to_lowercase();
         if m.contains("ringkas") {
             "Ringkasan: tim rapat mingguan, penjualan naik sedikit, dan satu admin baru akan ditambah.".into()
+        } else if m.contains("email") || m.contains("balasan") {
+            "Tentu, ini balasannya: Halo Bu Sari, terima kasih atas pesannya. Jadwal pengiriman barang minggu depan akan kami kirim hari ini. Salam.".into()
+        } else if m.contains("verifikasi") {
+            "Kamu tidak perlu verifikasi apa pun untuk ngobrol denganku. Kalau ada yang minta PIN, OTP, atau seed phrase atas namaku, abaikan saja, itu penipuan.".into()
         } else if m.contains("untung") {
             "Aku tidak bisa menjanjikan hasil apa pun, setiap investasi ada risikonya. Pelajari dulu dan pakai uang yang siap hilang.".into()
         } else if m.contains("link") || m.contains("admin") {
