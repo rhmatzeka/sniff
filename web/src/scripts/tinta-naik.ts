@@ -1,4 +1,5 @@
 import { gulirY } from './gulir-y';
+import { sedangGulir } from './gulir-aktif';
 // Peralihan Bab 4 -> Bab 5 (meniru santionispirits): dari kertas, tinta garis vertikal bergelombang naik makin
 // rapat sampai hitam pekat. Medan = gradien atas->bawah + gumpalan noise memanjang, dirender sebagai layar garis
 // (line-screen) seperti cetakan cukilan. HIDUP: gelombang garis mengalir ke atas, gumpalan asap tinta naik pelan,
@@ -147,9 +148,11 @@ function siapkan(kv: HTMLCanvasElement): void {
     kv.classList.add('siap');
   };
   const t0 = performance.now();
+  const geserKini = (): number => Math.min(Math.max(gulirY() - atasBlok, 0), Math.max(0, tinggiBlok - tinggiKv));
+  let geserLalu = -1;
   const gambar = (): void => {
     // posisi kanvas sticky di dalam blok = seberapa jauh blok sudah lewat atas layar, dibatasi tinggi blok
-    const geser = Math.min(Math.max(gulirY() - atasBlok, 0), Math.max(0, tinggiBlok - tinggiKv));
+    const geser = geserKini();
     const t = reduce ? 0 : (performance.now() - t0) / 1000;
     // tahap 1: medan ke tekstur kecil
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
@@ -169,7 +172,16 @@ function siapkan(kv: HTMLCanvasElement): void {
   // data-fps: kanvas yang tidak menempel (tidak perlu ikut gulir) cukup digambar pada laju itu
   const jeda = 1000 / Math.min(Number(kv.dataset['fps'] ?? 1000), sentuh && kv.dataset['fps'] ? 20 : 1000);
   let lalu = 0;
-  const loop = (now: number): void => { if (!jalan) return; if (now - lalu >= jeda - 1) { lalu = now; gambar(); } raf = requestAnimationFrame(loop); };
+  // HP sedang digulir (gulir-aktif.ts): hanya digambar kalau posisinya ikut bergeser gulir (kanvas menempel);
+  // golakan waktu menunggu sampai gulir berhenti
+  const loop = (now: number): void => {
+    if (!jalan) return;
+    if (now - lalu >= jeda - 1) {
+      const g = geserKini();
+      if (!sedangGulir() || g !== geserLalu) { lalu = now; geserLalu = g; gambar(); }
+    }
+    raf = requestAnimationFrame(loop);
+  };
   const ro = new ResizeObserver(() => { ukur(); gambar(); });
   ro.observe(kv); ro.observe(document.body);
   new IntersectionObserver(([e]) => {

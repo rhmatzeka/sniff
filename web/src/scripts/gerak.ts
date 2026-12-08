@@ -1,3 +1,4 @@
+import { sedangGulir } from './gulir-aktif';
 // "Gambar hidup": ilustrasi HD diam digerakkan di shader WebGL, berulang tanpa batas.
 // Efek per kotak (koordinat 0..1 dari kiri atas):
 //   angin : kain/rambut/rumput bergoyang (opsional dikunci ke warna, mis. mantel ochre)
@@ -118,7 +119,7 @@ function hidupkan(canvas: HTMLCanvasElement, reduce: boolean): void {
   // 30 fps cukup untuk kain/kabut/hujan dan separuh beban GPU HP.
   const loop = (now: number): void => {
     if (!jalan || !siap) return;
-    if (now - akhir >= 32) { akhir = now; gambar(); }
+    if (!sedangGulir() && now - akhir >= 32) { akhir = now; gambar(); }
     raf = requestAnimationFrame(loop);
   };
   img.onerror = diam;

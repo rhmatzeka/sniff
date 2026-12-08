@@ -3,6 +3,7 @@
 // Koordinat data = viewBox (w x h, preserveAspectRatio none -> skala x dan y terpisah). Resolusi dibatasi,
 // hanya jalan saat terlihat, reduced-motion: tidak digambar.
 import type { AnginData } from '../data/tinta';
+import { sedangGulir } from './gulir-aktif';
 
 function pasang(kv: HTMLCanvasElement): void {
   const ctx = kv.getContext('2d')!;
@@ -61,7 +62,7 @@ function pasang(kv: HTMLCanvasElement): void {
   let tampak = false, jalan = false, lalu = 0;
   const frame = (ms: number): void => {
     if (!tampak || document.hidden) { jalan = false; return; }
-    if (ms - lalu > JEDA) { lalu = ms; gambar(ms / 1000); }
+    if (!sedangGulir() && ms - lalu > JEDA) { lalu = ms; gambar(ms / 1000); }
     requestAnimationFrame(frame);
   };
   const mulai = (): void => { if (!jalan && tampak && !document.hidden) { jalan = true; requestAnimationFrame(frame); } };

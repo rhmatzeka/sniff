@@ -1,3 +1,4 @@
+import { sedangGulir } from './gulir-aktif';
 // Langit sapuan kuas hidup (meniru latar referensi santionispirits): sapuan kuas kering bergelombang yang naik
 // miring ke kanan terus muncul, mengalir pelan searah sapuan, lalu memudar silih berganti di atas dasar arang.
 // Tiap sapuan = bitmap pra-render (serat kuas + putus-putus) supaya per frame cukup drawImage, kanvas setengah
@@ -92,7 +93,7 @@ function pasang(kv: HTMLCanvasElement): void {
   let tampak = false, jalan = false, lalu = 0;
   const frame = (ms: number): void => {
     if (!tampak || document.hidden) { jalan = false; return; }
-    if (ms - lalu > JEDA) { lalu = ms; gambar(ms / 1000); }
+    if (!sedangGulir() && ms - lalu > JEDA) { lalu = ms; gambar(ms / 1000); }
     requestAnimationFrame(frame);
   };
   const mulai = (): void => { if (!jalan && tampak && !document.hidden) { jalan = true; requestAnimationFrame(frame); } };

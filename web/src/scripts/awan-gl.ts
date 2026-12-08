@@ -4,6 +4,7 @@
 // besar tiap frame, jadi gulir tetap 60 fps. Hanya jalan saat terlihat. Tanpa WebGL2 / reduced-motion:
 // SVG cadangan yang diam tetap dipakai.
 import type { AwanData } from '../data/tinta';
+import { sedangGulir } from './gulir-aktif';
 
 const MAKS = 240;
 const VS = `#version 300 es
@@ -252,7 +253,8 @@ export function hidupkanAwanGL(): boolean {
   let tampak = false, jalan = false, lalu = 0;
   const frame = (ms: number): void => {
     if (!tampak || document.hidden) { jalan = false; return; }
-    if (berubah || ms - lalu > 32) { berubah = false; lalu = ms; gambar(ms / 1000); }
+    // saat jari menggulir (HP) hanya digambar kalau posisinya digeser gulir, golakan waktu menunggu
+    if (berubah || (!sedangGulir() && ms - lalu > 32)) { berubah = false; lalu = ms; gambar(ms / 1000); }
     requestAnimationFrame(frame);
   };
   minta = (): void => { if (!jalan && tampak && !document.hidden) { jalan = true; requestAnimationFrame(frame); } };
