@@ -13,6 +13,7 @@ import { hidupkanAnginKanvas } from './angin-kanvas';
 import { hidupkanTintaNaik } from './tinta-naik';
 import { hidupkanAulaGL } from './aula-gl';
 import { hidupkanAkhir } from './akhir';
+import { gulirY, aturGulirY } from './gulir-y';
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // animasi masuk digerakkan gulir oleh CSS (global.css, @supports animation-timeline) kalau browser mendukung
@@ -35,8 +36,8 @@ addEventListener('resize', ukurUlang);
 /** Seperti getBoundingClientRect (top/bottom/height) tapi dari cache + scrollY. */
 function kotak(el: Element): { top: number; bottom: number; height: number } {
   let g = geoCache.get(el);
-  if (!g) { const r = el.getBoundingClientRect(); g = [r.top + scrollY, r.height]; geoCache.set(el, g); }
-  const top = g[0] - scrollY;
+  if (!g) { const r = el.getBoundingClientRect(); g = [r.top + window.scrollY, r.height]; geoCache.set(el, g); }
+  const top = g[0] - gulirY();
   return { top, bottom: top + g[1], height: g[1] };
 }
 // tulis style hanya kalau nilainya berubah (menghindari hitung ulang style yang sia-sia)
@@ -74,6 +75,7 @@ function picu(el: HTMLElement | null | undefined, tampil: boolean, kunci: string
 // dan puncak gundukan baru mengintip tepat di bawah elemen judul terbawah (tulisan krem tidak boleh tertimpa awan
 // krem); saat digulir keduanya naik ke bentuk akhirnya. Nilai dalam satuan viewBox, dihitung ulang saat ukuran berubah.
 const PITA_TURUN = 146;
+let awanVersi = -1;
 let ukurAwan = '', geserAwan: [number, number] = [PITA_TURUN, PITA_TURUN];
 const awanPita = P ? $<SVGGElement>(pmb!, '.pmb-awan .pita') : null, awanGunung = P ? $<SVGGElement>(pmb!, '.pmb-awan .gunung') : null;
 // hitung ulang saat isi judul berubah ukuran (font web termuat, ukuran huruf HP, status cek tampil, dsb.)
@@ -84,6 +86,9 @@ if (P?.judul) {
 function mulaiAwan(): [number, number] {
   const L = P?.lekat;
   if (!L || !P?.awanD) return geserAwan;
+  // ukuran wadah hanya dibaca ulang kalau geometri halaman berubah (clientWidth di tengah frame = layout dipaksa)
+  if (ukurAwan && awanVersi === geoVersi) return geserAwan;
+  awanVersi = geoVersi;
   const kunci = `${L.clientWidth}x${L.clientHeight}`;
   if (kunci === ukurAwan) return geserAwan;
   ukurAwan = kunci;
@@ -125,8 +130,10 @@ function framePembuka(): void {
   const sisi = (hp ? 3 : 6.5) * b, atas = (hp ? 9 : 10) * b, bawah = (hp ? 3 : 5) * b;
   // ditulis langsung ke dua elemen pemakainya (bukan variabel CSS di wadah: itu menghitung ulang style seluruh isi pembuka)
   gaya(P.isiPanel, 'clipPath', `inset(${atas.toFixed(2)}svh ${sisi.toFixed(2)}vw ${bawah.toFixed(2)}svh ${sisi.toFixed(2)}vw)`);
-  gaya(P.tepi, 'inset', `${atas.toFixed(2)}svh ${sisi.toFixed(2)}vw ${bawah.toFixed(2)}svh ${sisi.toFixed(2)}vw`);
-  gaya(P.tepi, '--tepi', b.toFixed(3));
+  // bingkai: kotak akhir tetap (CSS .js .pmb-tepi), dipetakan ke kotak saat ini (compositor saja)
+  const sF = hp ? 3 : 6.5, aF = hp ? 9 : 10, bF = hp ? 3 : 5;
+  gaya(P.tepi, 'transform', `translate(${(sisi - sF).toFixed(3)}vw,${(atas - aF).toFixed(3)}svh) scale(${((100 - 2 * sisi) / (100 - 2 * sF)).toFixed(4)},${((100 - atas - bawah) / (100 - aF - bF)).toFixed(4)})`);
+  gaya(P.tepi, 'opacity', b.toFixed(3));
   // 2) judul + form naik dan memudar
   const j = easeIO(seg(p, 0.05, 0.4));
   document.documentElement.classList.toggle('judul-tampak', j < 0.6);
@@ -191,6 +198,7 @@ const T = tg && {
   kamera: $<HTMLElement>(tg, '.tg-kamera'), geser: $<HTMLElement>(tg, '.tg-geser'), panel: $<HTMLElement>(tg, '.tg-panel'),
   tokoh: $<HTMLElement>(tg, '.tg-tokoh'), darat: $<HTMLElement>(tg, '.tg-darat'),
 };
+const tgGeo = { versi: -1, H: 1, atasTokoh: 0.45 };
 function frameTangga(): void {
   // HP: bagian tidak menempel dan gerak awan digerakkan CSS (global.css); JS di sini hanya untuk desktop
   if (!tg || !T || innerWidth < 700) return;
@@ -199,7 +207,14 @@ function frameTangga(): void {
   const p = klem(-r.top / Math.max(1, r.height - innerHeight));
   const hp = innerWidth < 700;
   const vh = innerHeight / 100;
-  const tinggiPanel = (T.panel?.offsetHeight ?? 0) / vh;
+  // ukuran panel + posisi tokoh hanya berubah saat ukuran halaman berubah: dibaca sekali per versi geometri
+  // (offsetHeight/offsetTop di tengah frame sesudah style ditulis = layout dipaksa)
+  if (tgGeo.versi !== geoVersi) {
+    tgGeo.versi = geoVersi;
+    tgGeo.H = T.panel?.offsetHeight ?? 1;
+    tgGeo.atasTokoh = T.tokoh ? ((T.darat?.offsetTop ?? 0) + T.tokoh.offsetTop) / Math.max(1, tgGeo.H) : 0.45;
+  }
+  const tinggiPanel = tgGeo.H / vh;
   // posisi atas panel (svh): mulai agak ke bawah layar, akhir: dasar panel di 92% layar
   const awal = hp ? 20 : 16, akhir = Math.min(awal, (hp ? 96 : 92) - tinggiPanel);
   const g = ease(seg(p, 0.04, 0.9));
@@ -211,8 +226,7 @@ function frameTangga(): void {
   if (T.bulan) gaya(T.bulan, 'transform', `translateY(${(hp ? 10 : 22) * g * vh}px) rotate(${-10 * g}deg) scale(${1 + 0.08 * g})`);
   // zoom maksimum dihitung dari ukuran layar: puncak topi detektif tidak boleh naik melewati 10% atas layar
   // saat panel sudah di posisi akhirnya (asal zoom di 92% tinggi panel, lihat transform-origin .tg-kamera)
-  const H = T.panel?.offsetHeight ?? 1;
-  const atasTokoh = T.tokoh ? ((T.darat?.offsetTop ?? 0) + T.tokoh.offsetTop) / H : 0.45;
+  const H = tgGeo.H, atasTokoh = tgGeo.atasTokoh;
   const sMaks = Math.max(1, (akhir * vh + 0.92 * H - 10 * vh) / ((0.92 - atasTokoh) * H));
   const k = ease(seg(p, 0.1, 1));
   const s = Math.min(1 + (hp ? 0.2 : 0.42) * k, sMaks);
@@ -263,19 +277,42 @@ function framePointer(): void {
 }
 
 let antre = false;
-const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => {
-  antre = false; lanjutPembuka = false;
+const semuaFrame = (): void => {
+  lanjutPembuka = false;
   framePembuka(); framePanel(); frameTangga(); framePortal(); frameBab();
   if (lanjutPembuka) gulir();   // lerp pembuka belum sampai: frame berikutnya
-}); } };
+};
+const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => { antre = false; semuaFrame(); }); } };
 
 // Animasi CSS (awan, angin, denyut, mata, dst.) dihentikan di bagian yang tidak terlihat: hemat GPU/CPU.
 const luar = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('luar-layar', !e.isIntersecting)), { rootMargin: '200px 0px' });
 document.querySelectorAll('.pmb, .pt').forEach((el) => luar.observe(el));
+// Bagian yang jauh dari layar (lebih dari satu layar) TIDUR: content-visibility:hidden, isinya tidak di-layout,
+// digambar, atau dijadikan layer sama sekali. Dulu beranda menyimpan 130-170 layer GPU (luas total 50-75x layar)
+// yang semuanya diurus (commit/layerize) tiap frame gulir, berat di HP. Tinggi bagian dikunci ke ukuran aslinya
+// (contain-intrinsic-height) supaya panjang halaman dan posisi gulir tidak berubah saat bagian tidur.
+const tidur = new IntersectionObserver((es) => es.forEach((e) => {
+  const el = e.target as HTMLElement;
+  if (e.isIntersecting) { el.classList.remove('tidur'); return; }
+  if (el.classList.contains('tidur')) return;
+  // contain-intrinsic-height = tinggi ISI (tanpa padding/border), kalau tidak halaman memanjang
+  const cs = getComputedStyle(el);
+  const tepi = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((n, k) => n + (parseFloat(cs[k as 'paddingTop']) || 0), 0);
+  el.style.containIntrinsicHeight = `${Math.max(0, el.offsetHeight - tepi)}px`;
+  el.classList.add('tidur');
+}), { rootMargin: '100% 0px' });
+const pasangTidur = (): void => document.querySelectorAll('.pmb, .pt').forEach((el) => tidur.observe(el));
+// sesudah layar muat (semua aset sudah di-decode dan tergambar sekali); tanpa layar muat langsung
+if (document.documentElement.classList.contains('memuat')) addEventListener('cek:siap', pasangTidur, { once: true }); else pasangTidur();
+// ukuran layar berubah: bangunkan semua sebentar supaya tingginya diukur ulang dari isi aslinya
+addEventListener('resize', () => document.querySelectorAll<HTMLElement>('.tidur').forEach((el) => { el.classList.remove('tidur'); tidur.unobserve(el); tidur.observe(el); }));
 // Roda mouse melompat ~100 px per tik; tanpa penghalus, adegan parallax (portal, pembuka) tersentak tiap tik.
 // Lenis hanya untuk roda/trackpad (layar sentuh tetap gulir bawaan). Pembuka tidak lagi memakai lerp sendiri.
 if (halusRoda) {
   const lenis = new Lenis({ lerp: 0.14, wheelMultiplier: 1, smoothWheel: true, syncTouch: false });
+  // Animasi gulir digambar DI FRAME YANG SAMA dengan langkah Lenis (di dalam rAF-nya). Lewat event scroll
+  // window, transform adegan baru menyusul satu frame sesudah halaman bergeser = adegan bergetar/patah saat digulir.
+  lenis.on('scroll', () => { aturGulirY(lenis.scroll); if (!reduce) semuaFrame(); });
   // dipakai penanda gulir tinta (gulir-tinta.ts) untuk seret/klik jalur
   (window as unknown as { __lenis: Lenis }).__lenis = lenis;
   const putar = (t: number): void => { lenis.raf(t); requestAnimationFrame(putar); };

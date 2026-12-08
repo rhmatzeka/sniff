@@ -74,8 +74,9 @@ function siapkan(kv: HTMLCanvasElement): void {
   const ukur = (): void => {
     const w = kv.clientWidth, h = kv.clientHeight;
     if (!w || !h) return;
-    // kerapatan dibatasi (~2,2 juta piksel): kanvas setinggi panggung aula (lebih besar dari layar)
-    const q = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2.2e6 / (w * h)));
+    // kerapatan dibatasi (~2,2 juta piksel, HP ~1,1 juta: GPU HP jauh lebih lemah dan garis tinta memang lunak):
+    // kanvas setinggi panggung aula (lebih besar dari layar)
+    const q = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt((innerWidth < 700 ? 1.1e6 : 2.2e6) / (w * h)));
     const W = Math.round(w * q), H = Math.round(h * q);
     if (kv.width !== W || kv.height !== H) { kv.width = W; kv.height = H; }
     gl.viewport(0, 0, W, H);

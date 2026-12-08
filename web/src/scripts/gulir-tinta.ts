@@ -1,4 +1,5 @@
 export {};
+import { gulirY } from './gulir-y';
 // Penanda gulir tinta (pengganti scrollbar bawaan di layar ber-mouse) + logo kop yang warnanya terbalik PER PIKSEL.
 // - Jempol = aset lukis (public/komik/jempol-tinta-v2.webp, dibuat scripts/jempol.mjs): goresan kuas tinta hitam di
 //   latar terang/merah, goresan kuas merah di latar gelap. 8 frame bergelombang diputar CSS walau tidak digulir.
@@ -108,7 +109,7 @@ if (wadah && halus) {
     ruang = Math.max(0, vh - ATAS - BAWAH - TINGGI);
   };
   const posisi = (): void => {
-    yJ = ATAS + klem(scrollY / maks) * ruang;
+    yJ = ATAS + klem(gulirY() / maks) * ruang;
     jempol.style.transform = `translate3d(0,${yJ.toFixed(1)}px,0)`;
   };
   const baca = (): void => {
@@ -119,8 +120,17 @@ if (wadah && halus) {
     // cadangan untuk browser tanpa backdrop-filter: logo berganti warna utuh
     if (logo && !bisaBalik) { const r = logo.getBoundingClientRect(); setLatar(logo, latarDi(r.left + 16, r.top + r.height / 2)); }
   };
-  let antre = false;
-  const jadwal = (): void => { if (antre) return; antre = true; requestAnimationFrame(() => { antre = false; posisi(); baca(); }); };
+  // Posisi jempol ditulis tiap frame, tapi latar dibaca JARANG dan di luar frame: elementsFromPoint +
+  // getComputedStyle di dalam rAF memaksa hitung ulang gaya + hit-test di tengah frame gulir (dulu ~45% waktu
+  // animasi frame beranda). Dibaca lewat setTimeout (sesudah frame tergambar, layout sudah bersih) paling sering
+  // tiap 140 ms selama digulir, plus sekali lagi sesudah gulir berhenti.
+  let antre = false, tBaca = 0, terakhirBaca = 0;
+  const bacaNanti = (): void => {
+    if (tBaca) return;
+    const tunggu = Math.max(0, 140 - (performance.now() - terakhirBaca));
+    tBaca = window.setTimeout(() => { tBaca = 0; terakhirBaca = performance.now(); baca(); }, tunggu);
+  };
+  const jadwal = (): void => { if (antre) return; antre = true; requestAnimationFrame(() => { antre = false; posisi(); bacaNanti(); }); };
   addEventListener('scroll', jadwal, { passive: true });
   addEventListener('resize', () => { ukur(); jadwal(); });
   new ResizeObserver(() => { ukur(); jadwal(); }).observe(document.body);
