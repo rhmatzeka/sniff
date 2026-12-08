@@ -114,6 +114,7 @@ function siapkan(kv: HTMLCanvasElement): void {
   for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
   const fb = gl.createFramebuffer();
   let texW = 1, texH = 1;
+  const sentuh = matchMedia('(pointer: coarse)').matches;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // geometri di-cache (diukur ulang hanya saat ukuran berubah): per frame tidak ada pembacaan layout
@@ -124,7 +125,8 @@ function siapkan(kv: HTMLCanvasElement): void {
     lebar = kv.clientWidth; tinggiKv = kv.clientHeight;
     if (!lebar || !tinggiKv) return;
     // kerapatan piksel dibatasi (maks 1,5x dan ~2,6 juta piksel): digambar tiap frame
-    const s = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(2.6e6 / (lebar * tinggiKv)));
+    // layar sentuh: maks 1x (GPU HP lemah; kanvas ini digambar tiap frame selama terlihat)
+    const s = Math.min(devicePixelRatio || 1, sentuh ? 1 : 1.5, Math.sqrt(2.6e6 / (lebar * tinggiKv)));
     const w = Math.round(lebar * s), h = Math.round(tinggiKv * s);
     if (kv.width !== w || kv.height !== h) { kv.width = w; kv.height = h; }
     texW = Math.ceil(lebar / K); texH = Math.ceil(tinggiKv / K);
@@ -165,7 +167,7 @@ function siapkan(kv: HTMLCanvasElement): void {
   };
   let jalan = false, raf = 0;
   // data-fps: kanvas yang tidak menempel (tidak perlu ikut gulir) cukup digambar pada laju itu
-  const jeda = 1000 / Number(kv.dataset['fps'] ?? 1000);
+  const jeda = 1000 / Math.min(Number(kv.dataset['fps'] ?? 1000), sentuh && kv.dataset['fps'] ? 20 : 1000);
   let lalu = 0;
   const loop = (now: number): void => { if (!jalan) return; if (now - lalu >= jeda - 1) { lalu = now; gambar(); } raf = requestAnimationFrame(loop); };
   const ro = new ResizeObserver(() => { ukur(); gambar(); });

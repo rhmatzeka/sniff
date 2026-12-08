@@ -300,7 +300,20 @@ const semuaFrame = (): void => {
 const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(() => { antre = false; semuaFrame(); }); } };
 
 // Animasi CSS (awan, angin, denyut, mata, dst.) dihentikan di bagian yang tidak terlihat: hemat GPU/CPU.
-const luar = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('luar-layar', !e.isIntersecting)), { rootMargin: '200px 0px' });
+// Dijeda lewat Web Animations API, hanya animasi CSS berbasis waktu (awan, denyut, mata, putaran...); animasi yang
+// digerakkan gulir (timeline bukan document.timeline) tidak disentuh supaya tidak beku lalu melompat.
+const jedaAnimasi = (bag: Element, jeda: boolean): void => {
+  for (const a of bag.getAnimations({ subtree: true })) {
+    if (!(a instanceof CSSAnimation) || a.timeline !== document.timeline) continue;
+    if (jeda) { if (a.playState === 'running') a.pause(); } else if (a.playState === 'paused') a.play();
+  }
+};
+const luar = new IntersectionObserver((es) => es.forEach((e) => {
+  const keluar = !e.isIntersecting;
+  if (e.target.classList.contains('luar-layar') === keluar) return;
+  e.target.classList.toggle('luar-layar', keluar);
+  jedaAnimasi(e.target, keluar);
+}), { rootMargin: '200px 0px' });
 document.querySelectorAll('.pmb, .pt').forEach((el) => luar.observe(el));
 // Roda mouse melompat ~100 px per tik; tanpa penghalus, adegan parallax (portal, pembuka) tersentak tiap tik.
 // Lenis hanya untuk roda/trackpad (layar sentuh tetap gulir bawaan). Pembuka tidak lagi memakai lerp sendiri.

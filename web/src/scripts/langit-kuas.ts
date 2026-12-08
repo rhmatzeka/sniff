@@ -87,10 +87,12 @@ function pasang(kv: HTMLCanvasElement): void {
   sapu = Array.from({ length: banyak }, () => baru(0, true));
   new ResizeObserver(() => { ukur(); gambar(performance.now() / 1000); }).observe(kv);
   if (reduce) { gambar(2); return; }
+  // 30 fps (layar sentuh 15 fps: sapuan bergerak pelan, GPU HP lemah)
+  const JEDA = matchMedia('(pointer: coarse)').matches ? 66 : 32;
   let tampak = false, jalan = false, lalu = 0;
   const frame = (ms: number): void => {
     if (!tampak || document.hidden) { jalan = false; return; }
-    if (ms - lalu > 32) { lalu = ms; gambar(ms / 1000); }
+    if (ms - lalu > JEDA) { lalu = ms; gambar(ms / 1000); }
     requestAnimationFrame(frame);
   };
   const mulai = (): void => { if (!jalan && tampak && !document.hidden) { jalan = true; requestAnimationFrame(frame); } };

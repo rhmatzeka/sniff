@@ -74,9 +74,9 @@ function siapkan(kv: HTMLCanvasElement): void {
   const ukur = (): void => {
     const w = kv.clientWidth, h = kv.clientHeight;
     if (!w || !h) return;
-    // kerapatan dibatasi (~2,2 juta piksel, HP ~1,1 juta: GPU HP jauh lebih lemah dan garis tinta memang lunak):
+    // kerapatan dibatasi (~2,2 juta piksel, HP ~0,55 juta: GPU HP jauh lebih lemah dan garis tinta memang lunak):
     // kanvas setinggi panggung aula (lebih besar dari layar)
-    const q = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt((innerWidth < 700 ? 1.1e6 : 2.2e6) / (w * h)));
+    const q = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt((innerWidth < 700 ? 0.55e6 : 2.2e6) / (w * h)));
     const W = Math.round(w * q), H = Math.round(h * q);
     if (kv.width !== W || kv.height !== H) { kv.width = W; kv.height = H; }
     gl.viewport(0, 0, W, H);
@@ -110,13 +110,15 @@ function siapkan(kv: HTMLCanvasElement): void {
   img.src = src;
   new ResizeObserver(() => { ukur(); gambar(performance.now()); }).observe(kv);
 
-  // 30 fps untuk tinta; tiap frame selama pointer masih menuju targetnya
+  // 30 fps untuk tinta (layar sentuh 10 fps = tepat laju didihnya yang memang berlangkah 10x/dtk; aula ini kanvas
+  // terberat di GPU HP); tiap frame selama pointer masih menuju targetnya
+  const JEDA = matchMedia('(pointer: coarse)').matches ? 99 : 32;
   let tampak = false, jalan = false, raf = 0, lalu = 0;
   const frame = (now: number): void => {
     if (!tampak || document.hidden || reduce) { jalan = false; return; }
     const gerak = Math.abs(tx - px) + Math.abs(ty - py) > 0.0015;
     if (gerak) { px += (tx - px) * 0.08; py += (ty - py) * 0.08; }
-    if (gerak || now - lalu > 32) { lalu = now; gambar(now); }
+    if (gerak || now - lalu > JEDA) { lalu = now; gambar(now); }
     raf = requestAnimationFrame(frame);
   };
   const mulai = (): void => { if (!jalan && tampak && siap && !reduce && !document.hidden) { jalan = true; raf = requestAnimationFrame(frame); } };
