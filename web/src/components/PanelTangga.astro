@@ -28,7 +28,7 @@ const aw1 = awan(1600, 700, 23, 0.7), aw2 = awan(1600, 700, 64, 0.74);
               <svg class="tg-awan kanan" data-dalam="0.35" viewBox="0 0 1600 700" preserveAspectRatio="none" aria-hidden="true"><path d={aw2.badan} /><path d={aw2.bintik} /></svg>
               <i class="tg-mata" aria-hidden="true"></i>
               <picture>
-                <img class="tg-latar muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/tangga-latar.webp" width="1536" height="832" alt={alt} loading="eager" fetchpriority="low" decoding="async" />
+                <img class="tg-latar muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/tangga-latar.webp" width="1536" height="832" alt={alt} loading="eager" fetchpriority="low" decoding="sync" />
               </picture>
               <div class="tg-tokoh">
                 <VideoAlfa webm="/komik/tangga-tokoh.webm" webp="/komik/tangga-tokoh.webp" poster="/komik/tangga-tokoh-poster.webp"
@@ -43,7 +43,7 @@ const aw1 = awan(1600, 700, 23, 0.7), aw2 = awan(1600, 700, 64, 0.74);
         <svg class="tg-bingkai" viewBox="0 0 1000 833" preserveAspectRatio="none" aria-hidden="true">
           <path d="M0 16 H190 L200 1 H340 L350 16 H1000 V833 H0 Z" />
         </svg>
-        <div class="tg-bulan" data-dalam="0.4" aria-hidden="true"><img class="muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/tangga-bulan.webp" width="420" height="420" alt="" loading="eager" fetchpriority="low" decoding="async" /></div>
+        <div class="tg-bulan" data-dalam="0.4" aria-hidden="true"><img class="muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/tangga-bulan.webp" width="420" height="420" alt="" loading="eager" fetchpriority="low" decoding="sync" /></div>
       </div>
       <!-- komponen kecil menempel ke panel (bergeser bersama panel); --y/--my dalam % tinggi panel -->
       <slot />

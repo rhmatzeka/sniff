@@ -77,7 +77,7 @@ const klip = BD.map((b, i) => `<clipPath id="ms-k-d${i}" clipPathUnits="objectBo
             <picture>
               <source media="(max-width:700px)" srcset="/komik/masuk-aula2-kecil.webp" />
               <img class="muat" data-dalam="0.35" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/masuk-aula2.webp"
-                width="1600" height="1219" alt="" loading="eager" fetchpriority="low" decoding="async" />
+                width="1600" height="1219" alt="" loading="eager" fetchpriority="low" decoding="sync" />
             </picture>
           </div>
           <!-- garis tinta = bentuk panel yang sama (setengah lebar garis terpotong klip -> tampak 4px di dalam) -->
@@ -89,7 +89,7 @@ const klip = BD.map((b, i) => `<clipPath id="ms-k-d${i}" clipPathUnits="objectBo
     <div class="ms-tengah">
       <div class="ms-cakram" role="img" aria-label={alt}>
         <img class="ms-pusar muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/masuk-cakram.webp"
-          width="900" height="900" alt="" loading="eager" fetchpriority="low" decoding="async" />
+          width="900" height="900" alt="" loading="eager" fetchpriority="low" decoding="sync" />
         <svg class="ms-arsir" viewBox="0 0 1000 1000" aria-hidden="true" set:html={arsir}></svg>
         <div class="ms-tokoh" aria-hidden="true">
           <div class="ms-tokoh-dalam" data-dalam="0.9">

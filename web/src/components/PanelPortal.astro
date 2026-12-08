@@ -22,16 +22,16 @@ const aw = awanGumpal(1000, 500, 37, 0.45), aw2 = awanGumpal(1000, 500, 52, 0.55
             <!-- panggung: koordinat = aset monolit, jadi lantai, rumput, dan kaki detektif selalu menyatu -->
             <div class="po-dinding">
               <!-- latar jauh: monolit gelap kedua + awan, dasarnya tertutup lantai di cakrawala -->
-              <img class="po-slab muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/portal-slab.webp" width="612" height="767" alt="" aria-hidden="true" loading="eager" fetchpriority="low" decoding="async" />
+              <img class="po-slab muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/portal-slab.webp" width="612" height="767" alt="" aria-hidden="true" loading="eager" fetchpriority="low" decoding="sync" />
               <svg class="po-awan kiri" viewBox="0 0 1000 500" aria-hidden="true"><path d={aw} /></svg>
               <svg class="po-awan kanan" viewBox="0 0 1000 500" aria-hidden="true"><path d={aw2} /></svg>
               <picture>
                 <source media="(max-width:700px)" srcset="/komik/portal-lantai3-kecil.webp" />
-                <img class="po-lantai muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/portal-lantai3.webp" width="1800" height="1000" alt="" loading="eager" fetchpriority="low" decoding="async" />
+                <img class="po-lantai muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/portal-lantai3.webp" width="1800" height="1000" alt="" loading="eager" fetchpriority="low" decoding="sync" />
               </picture>
               <picture>
                 <source media="(max-width:700px)" srcset="/komik/portal-monolit3-kecil.webp" />
-                <img class="po-monolit muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/portal-monolit3.webp" width="1137" height="892" alt={alt} loading="eager" fetchpriority="low" decoding="async" />
+                <img class="po-monolit muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/portal-monolit3.webp" width="1137" height="892" alt={alt} loading="eager" fetchpriority="low" decoding="sync" />
               </picture>
               <i class="po-denyut" aria-hidden="true"></i>
               <div class="po-tokoh" aria-hidden="true">
