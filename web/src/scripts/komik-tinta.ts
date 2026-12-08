@@ -62,10 +62,25 @@ const bunyi = new Set<string>();
 // Komponen kecil (kotak cerita, balon, panel kecil, cap) masuk SEKALI dengan transisi CSS berbasis waktu begitu
 // gulir melewati titik masuknya, lalu diam di tempat (tidak ikut maju-mundur bersama gulir) seperti referensi.
 // Kembali tersembunyi kalau digulir balik ke atas titik itu.
+// Laju gulir (px/dtk, diperhalus): kalau digulir CEPAT, komponen yang masuk langsung tampil tanpa transisi. Dengan
+// fade 0,4-0,55 dtk + jeda berurutan, kotak cerita/panel kecil masih setengah transparan saat sudah di tengah layar
+// = terasa "belum kerender" walau semua aset sudah dimuat. Digulir pelan: animasi masuk tetap seperti biasa.
+let laju = 0, yLalu = gulirY(), tLalu = performance.now();
+addEventListener('scroll', () => {
+  const t = performance.now(), y = gulirY(), dt = Math.max(1, t - tLalu);
+  laju = Math.max(Math.abs(y - yLalu) / dt * 1000, laju * Math.exp(-dt / 180));
+  yLalu = y; tLalu = t;
+}, { passive: true });
+const CEPAT = 1800;
+const cepat = (): boolean => laju * Math.exp(-(performance.now() - tLalu) / 180) > CEPAT;
 function picu(el: HTMLElement | null | undefined, tampil: boolean, kunci: string, sfx = ''): void {
   if (!el) return;
   const kini = el.classList.contains('tampil');
   if (tampil === kini) return;
+  if (tampil && cepat()) {
+    el.classList.add('langsung');
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('langsung')));
+  }
   el.classList.toggle('tampil', tampil);
   if (tampil && sfx && !bunyi.has(kunci)) { bunyi.add(kunci); dispatchEvent(new CustomEvent('cek:sfx', { detail: sfx })); }
   if (!tampil) bunyi.delete(kunci);
@@ -287,25 +302,6 @@ const gulir = (): void => { if (!antre) { antre = true; requestAnimationFrame(()
 // Animasi CSS (awan, angin, denyut, mata, dst.) dihentikan di bagian yang tidak terlihat: hemat GPU/CPU.
 const luar = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('luar-layar', !e.isIntersecting)), { rootMargin: '200px 0px' });
 document.querySelectorAll('.pmb, .pt').forEach((el) => luar.observe(el));
-// Bagian yang jauh dari layar (lebih dari satu layar) TIDUR: content-visibility:hidden, isinya tidak di-layout,
-// digambar, atau dijadikan layer sama sekali. Dulu beranda menyimpan 130-170 layer GPU (luas total 50-75x layar)
-// yang semuanya diurus (commit/layerize) tiap frame gulir, berat di HP. Tinggi bagian dikunci ke ukuran aslinya
-// (contain-intrinsic-height) supaya panjang halaman dan posisi gulir tidak berubah saat bagian tidur.
-const tidur = new IntersectionObserver((es) => es.forEach((e) => {
-  const el = e.target as HTMLElement;
-  if (e.isIntersecting) { el.classList.remove('tidur'); return; }
-  if (el.classList.contains('tidur')) return;
-  // contain-intrinsic-height = tinggi ISI (tanpa padding/border), kalau tidak halaman memanjang
-  const cs = getComputedStyle(el);
-  const tepi = ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((n, k) => n + (parseFloat(cs[k as 'paddingTop']) || 0), 0);
-  el.style.containIntrinsicHeight = `${Math.max(0, el.offsetHeight - tepi)}px`;
-  el.classList.add('tidur');
-}), { rootMargin: '100% 0px' });
-const pasangTidur = (): void => document.querySelectorAll('.pmb, .pt').forEach((el) => tidur.observe(el));
-// sesudah layar muat (semua aset sudah di-decode dan tergambar sekali); tanpa layar muat langsung
-if (document.documentElement.classList.contains('memuat')) addEventListener('cek:siap', pasangTidur, { once: true }); else pasangTidur();
-// ukuran layar berubah: bangunkan semua sebentar supaya tingginya diukur ulang dari isi aslinya
-addEventListener('resize', () => document.querySelectorAll<HTMLElement>('.tidur').forEach((el) => { el.classList.remove('tidur'); tidur.unobserve(el); tidur.observe(el); }));
 // Roda mouse melompat ~100 px per tik; tanpa penghalus, adegan parallax (portal, pembuka) tersentak tiap tik.
 // Lenis hanya untuk roda/trackpad (layar sentuh tetap gulir bawaan). Pembuka tidak lagi memakai lerp sendiri.
 if (halusRoda) {
@@ -369,6 +365,11 @@ if (reduce) {
     }, { passive: true });
   }
 }
+
+// Gambar adegan di-decode SINKRON saat petaknya digambar. Dengan decoding async/auto Chrome boleh menampilkan petak
+// TANPA gambarnya dulu lalu menyusulkannya (checker-imaging): saat digulir cepat gambar yang sudah dibuang dari cache
+// decode tampak kosong sesaat walau layar muat sudah 100%. Sinkron = petak baru tampil kalau gambarnya sudah ada.
+document.querySelectorAll<HTMLImageElement>('main img').forEach((img) => { img.decoding = 'sync'; });
 
 // Gambar/video adegan bertanda .muat disembunyikan sampai selesai dimuat (atribut onload/onloadeddata di HTML,
 // jalan sebelum skrip ini termuat). Di sini hanya menyapu yang sudah selesai sebelum handler terpasang.

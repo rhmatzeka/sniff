@@ -519,8 +519,10 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
 
 /* bagian di luar layar: animasi CSS dijeda (komik-tinta.ts) */
 .luar-layar,.luar-layar *{animation-play-state:paused!important}
-/* bagian jauh dari layar tidak dirender (komik-tinta.ts): tinggi dikunci ke tinggi aslinya lewat style inline */
-.tidur{content-visibility:hidden}
+/* KECUALI animasi yang digerakkan gulir (animation-timeline): kalau ikut dijeda, nilainya beku di posisi lama dan
+   saat bagian masuk layar (IntersectionObserver baru jalan sesudah frame) panel melompat ke posisi gulir sekarang
+   = panel Bab 4 tiba-tiba mengecil/membesar saat digulir cepat. Animasi gulir tidak makan waktu di luar layar. */
+.luar-layar :is(.pt-panel,.pt-lensa,.tg-awan,.po-gulir,.ms-panel,.ms-cakram,.ms-aula,.ms-tokoh,.vn-panggung){animation-play-state:running!important}
 
 @media (max-width:700px){
   .logo{font-size:min(1.5rem,6vw)}
@@ -572,6 +574,8 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
 /* masuk berurutan begitu terlihat (jeda diisi JS per urutan) */
 .pt [data-masuk],.masuk-css{transition-delay:var(--jeda,0s)}
 .pt [data-masuk]:not(.tampil),.masuk-css:not(.tampil){transition-delay:0s}
+/* digulir cepat (komik-tinta.ts): langsung tampil, tanpa fade/jeda */
+.pt [data-masuk].langsung,.masuk-css.langsung{transition:none!important}
 
 /* HP: bab 2-5 TIDAK menempel. Bagian setinggi panelnya sendiri dan bergulir 1:1 mengikuti jari seperti halaman
    biasa; komponen kecil ikut bergulir bersama panel (tidak ada gulir yang terasa "menunggu"). */

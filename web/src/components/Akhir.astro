@@ -70,7 +70,7 @@ import { contohLink } from '../data/contoh';
       <!-- kaca pembesar: lensa berisi salinan teks poster yang diperbesar (akhir.ts menggeser + memperbesar) -->
       <div class="ak-kaca" aria-hidden="true">
         <div class="ak-lensa"><div class="ak-lensa-isi"><div class="ak-pdalam" set:html={isiPoster}></div></div></div>
-        <img class="ak-kaca-gbr muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/cek-kaca2.webp" width="736" height="959" alt="" loading="lazy" decoding="async" />
+        <img class="ak-kaca-gbr muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/cek-kaca2.webp" width="736" height="959" alt="" loading="lazy" decoding="sync" />
       </div>
     </article>
   </div>
@@ -81,7 +81,7 @@ import { contohLink } from '../data/contoh';
     <div class="ak-cap-wadah" data-dalam="1.2">
       <picture>
         <source media="(max-width:700px)" srcset="/komik/cek-cap2-kecil.webp" />
-        <img class="ak-cap muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/cek-cap2.webp" width="471" height="1004" alt="Cap stempel kayu untuk mengecap vonis rapor" loading="lazy" decoding="async" />
+        <img class="ak-cap muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/komik/cek-cap2.webp" width="471" height="1004" alt="Cap stempel kayu untuk mengecap vonis rapor" loading="lazy" decoding="sync" />
       </picture>
     </div>
     <button class="ak-pilih kanan" type="button" data-ke="hati">Hati-hati</button>
