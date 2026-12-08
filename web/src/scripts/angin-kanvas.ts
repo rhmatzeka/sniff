@@ -56,10 +56,12 @@ function pasang(kv: HTMLCanvasElement): void {
   ukur();
   new ResizeObserver(() => { ukur(); gambar(performance.now() / 1000); }).observe(kv);
   // 30 fps: garis angin dan debu bergerak di dalam panel (tidak terikat gulir), separuh beban GPU tanpa terlihat beda
+  // (layar sentuh 20 fps: GPU HP lemah)
+  const JEDA = matchMedia('(pointer: coarse)').matches ? 49 : 32;
   let tampak = false, jalan = false, lalu = 0;
   const frame = (ms: number): void => {
     if (!tampak || document.hidden) { jalan = false; return; }
-    if (ms - lalu > 32) { lalu = ms; gambar(ms / 1000); }
+    if (ms - lalu > JEDA) { lalu = ms; gambar(ms / 1000); }
     requestAnimationFrame(frame);
   };
   const mulai = (): void => { if (!jalan && tampak && !document.hidden) { jalan = true; requestAnimationFrame(frame); } };

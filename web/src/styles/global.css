@@ -518,11 +518,9 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
 .bingkai-js .pmb-tepi{border:none;filter:none}
 
 /* bagian di luar layar: animasi CSS dijeda (komik-tinta.ts) */
-.luar-layar,.luar-layar *{animation-play-state:paused!important}
-/* KECUALI animasi yang digerakkan gulir (animation-timeline): kalau ikut dijeda, nilainya beku di posisi lama dan
-   saat bagian masuk layar (IntersectionObserver baru jalan sesudah frame) panel melompat ke posisi gulir sekarang
-   = panel Bab 4 tiba-tiba mengecil/membesar saat digulir cepat. Animasi gulir tidak makan waktu di luar layar. */
-.luar-layar :is(.pt-panel,.pt-lensa,.tg-awan,.po-gulir,.ms-panel,.ms-cakram,.ms-aula,.ms-tokoh,.vn-panggung){animation-play-state:running!important}
+/* .luar-layar (komik-tinta.ts) sengaja TANPA aturan CSS: animasi berbasis waktu di bagian luar layar dijeda lewat
+   Web Animations API. Dulu '.luar-layar *{animation-play-state:paused}' menghitung ulang gaya SELURUH isi bagian
+   tiap ganti bab (sentakan di batas bab, terasa di HP) dan ikut membekukan animasi gulir (panel Bab 4 melompat). */
 
 @media (max-width:700px){
   .logo{font-size:min(1.5rem,6vw)}
