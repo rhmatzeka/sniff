@@ -1,10 +1,22 @@
 ---
 import Base from '../layouts/Base.astro';
+const base = (import.meta.env.PUBLIC_BASE_URL ?? 'https://sniff.rahmateka.my.id').replace(/\/$/, '');
+const jsonLd: object[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: base + '/' },
+      { '@type': 'ListItem', position: 2, name: 'Ekstensi Sniff', item: base + '/ekstensi' },
+    ],
+  },
+];
 ---
 <Base
   title="Ekstensi Sniff: cek AI agent yang wajib login — Sniff"
   description="Cek AI agent yang perlu login (ChatGPT, GPT kustom, chatbot di dashboard) langsung dari akunmu sendiri. Klik Sniff, tunggu beberapa menit, rapor keluar."
   path="/ekstensi"
+  jsonLd={jsonLd}
 >
   <section class="dft-kepala">
     <h1>Ekstensi Sniff</h1>

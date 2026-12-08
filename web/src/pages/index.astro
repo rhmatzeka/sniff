@@ -14,7 +14,22 @@ import { faq } from '../data/faq';
 const base = (import.meta.env.PUBLIC_BASE_URL ?? 'https://sniff.rahmateka.my.id').replace(/\/$/, '');
 const jsonLd = [
   { '@context': 'https://schema.org', '@type': 'WebSite', name: 'Sniff', url: base + '/', inLanguage: 'id' },
-  { '@context': 'https://schema.org', '@type': 'Organization', name: 'Sniff', url: base + '/', logo: base + '/og/bahaya.png' },
+  { '@context': 'https://schema.org', '@type': 'Organization', name: 'Sniff', url: base + '/', logo: base + '/icon-512.png' },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebApplication',
+    name: 'Sniff',
+    url: base + '/',
+    inLanguage: 'id',
+    applicationCategory: 'SecurityApplication',
+    operatingSystem: 'Web',
+    description: 'Cek AI agent sebelum dipercaya: agent A2A, server MCP, agent ERC-8004, chatbot, atau API agent. Sniff mengujinya seperti pengguna biasa lalu memberi vonis Aman, Hati-hati, atau Bahaya.',
+    image: base + '/og/bahaya.png',
+    offers: [
+      { '@type': 'Offer', name: 'Cek gratis', price: '0', priceCurrency: 'IDR', url: base + '/' },
+      { '@type': 'Offer', name: 'Audit mendalam', price: '5000', priceCurrency: 'IDR', url: base + '/daftar' },
+    ],
+  },
   {
     '@context': 'https://schema.org',
     '@type': 'FAQPage',

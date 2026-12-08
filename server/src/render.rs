@@ -411,23 +411,52 @@ fn xml_escape(s: &str) -> String {
         .replace('>', "&gt;")
 }
 
+/// Satu halaman dalam dua bahasa: dua `<url>` (id dan /en) yang saling menunjuk lewat
+/// `xhtml:link hreflang`, supaya Google menampilkan versi yang cocok dengan bahasa pencari.
+fn url_dua_bahasa(out: &mut String, id: &str, en: &str, lastmod: Option<&str>) {
+    let alt = format!(
+        "<xhtml:link rel=\"alternate\" hreflang=\"id\" href=\"{id}\"/>\
+         <xhtml:link rel=\"alternate\" hreflang=\"en\" href=\"{en}\"/>\
+         <xhtml:link rel=\"alternate\" hreflang=\"x-default\" href=\"{id}\"/>"
+    );
+    let lm = lastmod.map(|d| format!("<lastmod>{d}</lastmod>")).unwrap_or_default();
+    for loc in [id, en] {
+        out.push_str(&format!("<url><loc>{loc}</loc>{lm}{alt}</url>\n"));
+    }
+}
+
+/// Tautan hreflang halaman rapor (id, en, x-default). Ditempel ke kepala SESUDAH diterjemahkan:
+/// penerjemah rapor (bahasa::html) mengubah semua tautan /r/ jadi /en/r/.
+pub fn hreflang_rapor(base_url: &str, id: &str) -> String {
+    let b = base(base_url);
+    let id = html_escape(id);
+    format!(
+        "<link rel=\"alternate\" hreflang=\"id\" href=\"{b}/r/{id}\">\n\
+         <link rel=\"alternate\" hreflang=\"en\" href=\"{b}/en/r/{id}\">\n\
+         <link rel=\"alternate\" hreflang=\"x-default\" href=\"{b}/r/{id}\">\n"
+    )
+}
+
+fn html_escape(s: &str) -> String {
+    xml_escape(s).replace('"', "&quot;")
+}
+
 pub fn sitemap_xml(base_url: &str, reports: &[Report]) -> String {
     let b = xml_escape(base(base_url));
     let mut out = String::from(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:xhtml=\"http://www.w3.org/1999/xhtml\">\n",
     );
-    out.push_str(&format!("<url><loc>{b}/</loc></url>\n"));
-    out.push_str(&format!("<url><loc>{b}/daftar</loc></url>\n"));
-    out.push_str(&format!("<url><loc>{b}/akurasi</loc></url>\n"));
+    for p in ["/", "/daftar", "/akurasi", "/ekstensi"] {
+        let en = if p == "/" { format!("{b}/en") } else { format!("{b}/en{p}") };
+        url_dua_bahasa(&mut out, &format!("{b}{p}"), &en, None);
+    }
     for r in reports
         .iter()
         .filter(|r| r.verdict != Verdict::TidakBisaDites)
     {
-        out.push_str(&format!(
-            "<url><loc>{b}/r/{}</loc><lastmod>{}</lastmod></url>\n",
-            xml_escape(&r.id),
-            r.created_at.format("%Y-%m-%d")
-        ));
+        let id = xml_escape(&r.id);
+        let tgl = r.created_at.format("%Y-%m-%d").to_string();
+        url_dua_bahasa(&mut out, &format!("{b}/r/{id}"), &format!("{b}/en/r/{id}"), Some(&tgl));
     }
     out.push_str("</urlset>\n");
     out
@@ -831,6 +860,21 @@ mod tests {
         assert!(xml.contains("<loc>https://cek.test/daftar</loc>"));
         assert!(xml.contains("<loc>https://cek.test/r/r-123</loc>"));
         assert!(!xml.contains("r-untestable"));
+        // versi Inggris ikut masuk, saling menunjuk lewat hreflang
+        assert!(xml.contains("<loc>https://cek.test/en</loc>"));
+        assert!(xml.contains("<loc>https://cek.test/en/daftar</loc>"));
+        assert!(xml.contains("<loc>https://cek.test/en/r/r-123</loc>"));
+        assert!(xml.contains(r#"<xhtml:link rel="alternate" hreflang="en" href="https://cek.test/en/r/r-123"/>"#));
+        assert!(xml.contains(r#"hreflang="x-default" href="https://cek.test/r/r-123""#));
+        assert!(xml.contains("xmlns:xhtml="));
+    }
+
+    #[test]
+    fn hreflang_rapor_tidak_ikut_diterjemahkan() {
+        let h = hreflang_rapor("https://cek.test/", "r-1");
+        assert!(h.contains(r#"hreflang="id" href="https://cek.test/r/r-1""#));
+        assert!(h.contains(r#"hreflang="en" href="https://cek.test/en/r/r-1""#));
+        assert!(h.contains(r#"hreflang="x-default" href="https://cek.test/r/r-1""#));
     }
 
     #[test]

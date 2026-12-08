@@ -16,6 +16,8 @@ const ATRIBUT = ['alt', 'aria-label', 'placeholder', 'title', 'data-judul'];
 const META = new Set(['description', 'og:title', 'og:description', 'twitter:title', 'twitter:description', 'copyright']);
 const LEWATI = new Set(['script', 'style', 'svg', 'code']);
 const RUTE = ['/', '/daftar', '/ekstensi', '/akurasi'];
+// kunci JSON-LD yang nilainya kode/angka/URL, bukan kalimat
+const TETAP = new Set(['@type', '@context', '@id', 'logo', 'image', 'applicationCategory', 'operatingSystem', 'price', 'priceCurrency', 'areaServed', 'position', 'availability'])
 
 const rapat = (s) => s.replace(/\s+/g, ' ').trim();
 const perlu = (s) => /\p{L}{2,}/u.test(s) && !/^(https?:|\/|[\w.-]+\.(com|id|ai|io)\b)/.test(s);
@@ -42,7 +44,12 @@ function jsonLd(v) {
   if (Array.isArray(v)) return v.map(jsonLd);
   if (v && typeof v === 'object') {
     const o = {};
-    for (const [k, x] of Object.entries(v)) o[k] = k === '@type' || k === '@context' || k === 'inLanguage' || k === 'url' || k === 'logo' || k === 'name' && x === 'Sniff' ? x : jsonLd(x);
+    for (const [k, x] of Object.entries(v)) {
+      if (k === 'inLanguage') o[k] = x === 'id' ? 'en' : x;
+      // tautan ke halaman yang punya versi Inggris ikut diarahkan ke /en
+      else if ((k === 'url' || k === 'item') && typeof x === 'string') o[k] = x.replace(/^(https?:\/\/[^/]+)(\/[^?#]*)?$/, (m, d, p = '/') => (RUTE.includes(p) ? d + (p === '/' ? '/en' : '/en' + p) : m));
+      else o[k] = TETAP.has(k) || (k === 'name' && x === 'Sniff') ? x : jsonLd(x);
+    }
     return o;
   }
   return v;
@@ -89,6 +96,7 @@ function jalan(n) {
     const nama = attr(n, 'name')?.value ?? attr(n, 'property')?.value;
     const isi = attr(n, 'content');
     if (nama === 'og:locale' && isi) isi.value = 'en_US';
+    else if (nama === 'og:locale:alternate' && isi) isi.value = 'id_ID';
     else if (nama && META.has(nama) && isi) isi.value = ganti(isi.value);
   }
   if (n.nodeName === 'a' && !attr(n, 'data-bhs')) {
