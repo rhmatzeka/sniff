@@ -1,3 +1,4 @@
+import { sedangGulir } from './gulir-aktif';
 // Aula Bab 5 hidup (meniru santionispirits): gambar aula merah-hitam digambar ulang di GPU.
 //  - Tinta "mendidih": tepi garis bergetar patah-patah ~10 kali/dtk (warp noise berlangkah) seperti animasi gambar tangan
 //  - Bayangan hitam di lantai merayap dan bergolak (warp noise mengalir, kuat di area gelap lantai, ubin merah stabil)
@@ -118,7 +119,7 @@ function siapkan(kv: HTMLCanvasElement): void {
     if (!tampak || document.hidden || reduce) { jalan = false; return; }
     const gerak = Math.abs(tx - px) + Math.abs(ty - py) > 0.0015;
     if (gerak) { px += (tx - px) * 0.08; py += (ty - py) * 0.08; }
-    if (gerak || now - lalu > JEDA) { lalu = now; gambar(now); }
+    if (gerak || (!sedangGulir() && now - lalu > JEDA)) { lalu = now; gambar(now); }
     raf = requestAnimationFrame(frame);
   };
   const mulai = (): void => { if (!jalan && tampak && siap && !reduce && !document.hidden) { jalan = true; raf = requestAnimationFrame(frame); } };
