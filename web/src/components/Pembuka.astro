@@ -65,10 +65,14 @@ import { contohLink } from '../data/contoh';
 <style is:global>
 .pmb{position:relative;height:270svh;background:var(--kertas-k)}
 .pmb-lekat{position:sticky;top:0;height:100svh;overflow:hidden}
-/* isi panel dipotong oleh bingkai yang menyusut (clip-path .pmb-isi dan inset .pmb-tepi diisi saat gulir) */
+/* isi panel dipotong oleh bingkai yang menyusut (clip-path .pmb-isi diisi saat gulir). Bingkai .pmb-tepi berukuran
+   AKHIR tetap dan hanya dipetakan ke kotak saat ini dengan translate + scale (komik-tinta.ts): tanpa layout dan tanpa
+   membangun ulang garis tinta SVG tiap frame (dulu inset berubah tiap frame = ResizeObserver + 4 sisi SVG baru). */
 .pmb-isi{position:absolute;inset:0;background:#272727}
 .pmb-kamera{position:absolute;inset:0;transform-origin:50% 62%;will-change:transform}
-.pmb-tepi{position:absolute;inset:0;border:calc(3px * var(--tepi,0)) solid var(--tinta);filter:url(#goyang);pointer-events:none;z-index:3}
+.pmb-tepi{position:absolute;inset:0;border:0 solid var(--tinta);filter:url(#goyang);pointer-events:none;z-index:3}
+.js .pmb-tepi{inset:10svh 6.5vw 5svh 6.5vw;border-width:3px;opacity:0;transform-origin:0 0;will-change:transform,opacity}
+@media (max-width:700px){.js .pmb-tepi{inset:9svh 3vw 3svh 3vw}}
 .pmb-langit{position:absolute;inset:-6%;background:#232323}
 .pmb-langit canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 @keyframes sapu{to{transform:translateX(-60px)}}

@@ -1,3 +1,4 @@
+import { gulirY } from './gulir-y';
 // Peralihan Bab 4 -> Bab 5 (meniru santionispirits): dari kertas, tinta garis vertikal bergelombang naik makin
 // rapat sampai hitam pekat. Medan = gradien atas->bawah + gumpalan noise memanjang, dirender sebagai layar garis
 // (line-screen) seperti cetakan cukilan. HIDUP: gelombang garis mengalir ke atas, gumpalan asap tinta naik pelan,
@@ -146,7 +147,7 @@ function siapkan(kv: HTMLCanvasElement): void {
   const t0 = performance.now();
   const gambar = (): void => {
     // posisi kanvas sticky di dalam blok = seberapa jauh blok sudah lewat atas layar, dibatasi tinggi blok
-    const geser = Math.min(Math.max(scrollY - atasBlok, 0), Math.max(0, tinggiBlok - tinggiKv));
+    const geser = Math.min(Math.max(gulirY() - atasBlok, 0), Math.max(0, tinggiBlok - tinggiKv));
     const t = reduce ? 0 : (performance.now() - t0) / 1000;
     // tahap 1: medan ke tekstur kecil
     gl.bindFramebuffer(gl.FRAMEBUFFER, fb);

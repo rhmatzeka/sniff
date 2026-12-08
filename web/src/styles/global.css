@@ -516,10 +516,11 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
 .pp-panel .bingkai-tinta{z-index:1}
 .bingkai-js .tg-bingkai{display:none}
 .bingkai-js .pmb-tepi{border:none;filter:none}
-.pmb-tepi .bingkai-tinta{opacity:var(--tepi,0)}
 
 /* bagian di luar layar: animasi CSS dijeda (komik-tinta.ts) */
 .luar-layar,.luar-layar *{animation-play-state:paused!important}
+/* bagian jauh dari layar tidak dirender (komik-tinta.ts): tinggi dikunci ke tinggi aslinya lewat style inline */
+.tidur{content-visibility:hidden}
 
 @media (max-width:700px){
   .logo{font-size:min(1.5rem,6vw)}

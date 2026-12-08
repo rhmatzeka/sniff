@@ -3,6 +3,7 @@
 //    salinan teks poster (transform saja, ditulis hanya saat poster terlihat dan nilainya berubah)
 //  - vonis: label samping mengganti vonis (Aman / Hati-hati / Bahaya), cap menekan, jejak tinta berganti warna
 import { t } from './bahasa';
+import { gulirY } from './gulir-y';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function kacaPembesar(): void {
@@ -27,7 +28,7 @@ function kacaPembesar(): void {
     if (!tampak) return;
     mx += (tx - mx) * 0.1; my += (ty - my) * 0.1;
     // kemajuan poster melintasi layar: 0 = atas poster di dasar layar, 1 = dasar poster di puncak layar
-    const p = Math.min(1, Math.max(0, (scrollY + innerHeight - atas) / (H + innerHeight)));
+    const p = Math.min(1, Math.max(0, (gulirY() + innerHeight - atas) / (H + innerHeight)));
     // pusat lensa dalam koordinat poster: turun dari 78% ke 22% tinggi poster (kaca terasa ditarik ke atas teks)
     const cx = W * 0.5 + mx * W * 0.16;
     const cy = H * (0.78 - 0.56 * p) + my * H * 0.05;
