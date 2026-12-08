@@ -108,15 +108,20 @@ async fn tampil_rapor(ws: &WebState, id: &str, en: bool) -> Response {
         }
         None => render_report_with_badge(None, false, &ws.base_url, false),
     };
-    let rendered = if en {
+    let mut rendered = if en {
         crate::render::RenderedReport {
-            head: crate::bahasa::html(&rendered.head),
+            head: crate::bahasa::html(&rendered.head)
+                .replacen(r#"<meta property="og:locale" content="id_ID">"#, r#"<meta property="og:locale" content="en_US">"#, 1),
             body: crate::bahasa::html(&rendered.body),
             status: rendered.status,
         }
     } else {
         rendered
     };
+    // rapor yang ada: pasangan bahasa (sesudah terjemahan, lihat render::hreflang_rapor)
+    if matches!(found, Some((_, false))) {
+        rendered.head.push_str(&crate::render::hreflang_rapor(&ws.base_url, id));
+    }
     html_response(rendered.status, fill_shell(shell, &rendered))
 }
 

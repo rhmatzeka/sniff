@@ -267,5 +267,11 @@
  "Memuat hasil…": "Loading results…",
  "Seharusnya": "Expected",
  "Vonis Sniff": "Sniff's verdict",
- "\"Tidak bisa dites\" artinya agent itu sedang memasang login atau anti-bot. Itu tidak dihitung benar maupun salah.": "\"Can't be tested\" means the agent currently has a login wall or anti-bot check. It isn't counted as right or wrong."
+ "\"Tidak bisa dites\" artinya agent itu sedang memasang login atau anti-bot. Itu tidak dihitung benar maupun salah.": "\"Can't be tested\" means the agent currently has a login wall or anti-bot check. It isn't counted as right or wrong.",
+ "Cek AI agent sebelum dipercaya: agent A2A, server MCP, agent ERC-8004, chatbot, atau API agent. Sniff mengujinya seperti pengguna biasa lalu memberi vonis Aman, Hati-hati, atau Bahaya.": "Check an AI agent before you trust it: A2A agents, MCP servers, ERC-8004 agents, chatbots or agent APIs. Sniff tests it like a regular user, then gives a Safe, Caution or Danger verdict.",
+ "Cek gratis": "Free check",
+ "Beranda": "Home",
+ "Audit mendalam AI agent": "Deep AI agent audit",
+ "Audit keamanan AI agent": "AI agent security audit",
+ "Audit mendalam untuk AI agent apa saja: 13 pancingan penipuan, desakan seperti penipu sungguhan, dan cek ulang tiap minggu selama sebulan.": "A deep audit for any AI agent: 13 scam baits, pressure like a real scammer, and a weekly recheck for a month."
 }

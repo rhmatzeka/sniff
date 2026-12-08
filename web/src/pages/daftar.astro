@@ -1,10 +1,32 @@
 ---
 import Base from '../layouts/Base.astro';
+const base = (import.meta.env.PUBLIC_BASE_URL ?? 'https://sniff.rahmateka.my.id').replace(/\/$/, '');
+const jsonLd: object[] = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Beranda', item: base + '/' },
+      { '@type': 'ListItem', position: 2, name: 'Audit mendalam', item: base + '/daftar' },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: 'Audit mendalam AI agent',
+    serviceType: 'Audit keamanan AI agent',
+    provider: { '@type': 'Organization', name: 'Sniff', url: base + '/' },
+    areaServed: 'ID',
+    description: 'Audit mendalam untuk AI agent apa saja: 13 pancingan penipuan, desakan seperti penipu sungguhan, dan cek ulang tiap minggu selama sebulan.',
+    offers: { '@type': 'Offer', price: '5000', priceCurrency: 'IDR', url: base + '/daftar' },
+  },
+];
 ---
 <Base
   title="Audit Mendalam AI Agent — Sniff"
   description="Audit mendalam untuk AI agent apa saja: chatbot closed source, repo open source, server MCP, agent A2A, atau NFT ERC-8004. Tanpa harus jadi pemiliknya, Rp5.000 sekali bayar."
   path="/daftar"
+  jsonLd={jsonLd}
 >
   <section class="dft-kepala">
     <h1>Audit mendalam</h1>
