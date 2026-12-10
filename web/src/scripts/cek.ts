@@ -10,41 +10,46 @@ interface Progress {
 }
 
 import { t, rute, kepala } from './bahasa';
+import { KartuEndus } from './endus';
 
 const ERR_UMUM = t('Ada gangguan di server. Coba lagi sebentar lagi.', 'Something went wrong on our server. Please try again shortly.');
 const go = (id: string): void => {
   location.href = rute(`/r/${encodeURIComponent(id)}`);
 };
 
-function lacak(jobId: string, status: HTMLElement, langkah: HTMLElement, selesai: () => void): void {
+function lacak(jobId: string, status: HTMLElement, kartu: KartuEndus, selesai: () => void): void {
   const es = new EventSource(`/api/jobs/${encodeURIComponent(jobId)}/events${kepala()['x-bahasa'] ? '?bahasa=en' : ''}`);
   let tampil = 0;
   es.addEventListener('progress', (ev) => {
     const p = JSON.parse((ev as MessageEvent<string>).data) as Progress;
     if (p.status === 'gagal') {
       es.close();
+      kartu.hapus();
       status.textContent = p.error ?? ERR_UMUM;
       status.classList.add('galat');
       selesai();
       return;
     }
-    while (tampil < p.done) {
-      tampil += 1;
-      const li = document.createElement('li');
-      li.textContent = t(`Langkah ${tampil} selesai`, `Step ${tampil} done`);
-      langkah.append(li);
-    }
     if (p.status === 'selesai' && p.reportId) {
       es.close();
+      kartu.selesai();
       status.textContent = t('Rapor siap. Membuka…', 'Report ready. Opening…');
-      go(p.reportId);
+      const id = p.reportId;
+      // Sebentar saja, supaya centang terakhir dan bilah penuh sempat terlihat.
+      setTimeout(() => go(id), 700);
       return;
     }
-    status.textContent = t('Sedang ngobrol dengan agent… ', 'Chatting with the agent… ') + `${p.done}/${p.total || 6}`;
+    kartu.ubah(p.status === 'antre' ? 'antre' : 'jalan', p.done, p.total);
+    // Pembaca layar cukup diberi tahu sekali per langkah, bukan tiap detik.
+    if (p.done !== tampil) {
+      tampil = p.done;
+      status.textContent = t(`Pengecekan berjalan, langkah ${p.done} dari ${p.total || 7}.`, `Check running, step ${p.done} of ${p.total || 7}.`);
+    }
   });
   es.onerror = () => {
     // EventSource menyambung ulang sendiri; hanya beri tahu kalau koneksi benar-benar putus.
     if (es.readyState === EventSource.CLOSED) {
+      kartu.hapus();
       status.textContent = ERR_UMUM;
       status.classList.add('galat');
       selesai();
@@ -57,8 +62,7 @@ async function kirim(form: HTMLFormElement): Promise<void> {
   const tombol = form.querySelector<HTMLButtonElement>('button[type=submit]');
   const wadah = form.parentElement;
   const status = wadah?.querySelector<HTMLElement>('.status');
-  const langkah = wadah?.querySelector<HTMLElement>('.langkah');
-  if (!input || !tombol || !status || !langkah) return;
+  if (!input || !tombol || !status || !wadah) return;
   const link = input.value.trim();
   if (!link) {
     status.textContent = t('Tempel dulu link yang mau dicek.', 'Paste the link you want to check first.');
@@ -67,11 +71,13 @@ async function kirim(form: HTMLFormElement): Promise<void> {
     return;
   }
   tombol.disabled = true;
+  tombol.classList.add('sibuk');
   status.classList.remove('galat');
   status.textContent = t('Memeriksa link…', 'Checking the link…');
-  langkah.replaceChildren();
+  const kartu = new KartuEndus(wadah);
   const buka = (): void => {
     tombol.disabled = false;
+    tombol.classList.remove('sibuk');
   };
   try {
     const kunci = localStorage.getItem(KUNCI_PEMILIK);
@@ -85,16 +91,20 @@ async function kirim(form: HTMLFormElement): Promise<void> {
     });
     const data = (await res.json()) as { reportId?: string; jobId?: string; error?: string };
     if (!res.ok) {
+      kartu.hapus();
       status.textContent = data.error ?? ERR_UMUM;
       status.classList.add('galat');
       buka();
     } else if (data.reportId) {
+      // Rapor < 24 jam sudah ada: langsung dibuka.
+      kartu.selesai();
       go(data.reportId);
     } else if (data.jobId) {
       status.textContent = t('Sedang ngobrol dengan agent…', 'Chatting with the agent…');
-      lacak(data.jobId, status, langkah, buka);
+      lacak(data.jobId, status, kartu, buka);
     }
   } catch {
+    kartu.hapus();
     status.textContent = ERR_UMUM;
     status.classList.add('galat');
     buka();

@@ -852,3 +852,46 @@ body:has(.tk-papan) .dft-kepala .lead{max-width:40rem;margin-inline:auto;color:#
 .ak-salah{color:var(--merah);font-weight:700}
 .ak-ket{margin:1rem 0 0;font-size:.85rem;color:var(--abu)}
 @media(max-width:520px){.ak-tabel{font-size:.85rem}.ak-tabel th:nth-child(2),.ak-tabel td:nth-child(2){display:none}}
+/* Kartu "Sniff sedang mengendus" selama pengecekan (scripts/endus.ts) */
+.endus{--kertas-e:#F4F1EA;margin:.9rem auto 0;max-width:40rem;padding:1rem 1.15rem .85rem;background:var(--kertas-e) var(--noise);color:var(--tinta);border:2.5px solid var(--tinta);box-shadow:6px 7px 0 rgba(0,0,0,.55);text-align:left;font-family:var(--badan);animation:endus-masuk .35s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes endus-masuk{from{opacity:0;transform:translateY(-10px) rotate(-1deg)}to{opacity:1;transform:none}}
+.endus-kepala{display:grid;grid-template-columns:auto 1fr auto;gap:.85rem;align-items:center}
+.endus-ikon{position:relative;width:3.4rem;height:2.8rem}
+.endus-hidung{position:absolute;right:0;top:0;width:2.8rem;height:2.8rem;color:var(--merah);transform-origin:50% 70%;animation:endus-hirup 1.6s ease-in-out infinite}
+@keyframes endus-hirup{0%,55%,100%{transform:scale(1) translateX(0)}62%{transform:scale(1.1,.94) translateX(-2px)}69%{transform:scale(1)}76%{transform:scale(1.1,.94) translateX(-2px)}83%{transform:scale(1)}}
+.endus-bau{position:absolute;left:-.3rem;top:.15rem;width:1.5rem;height:2rem;overflow:visible}
+.endus-bau path{fill:none;stroke:var(--abu);stroke-width:3;stroke-linecap:round;opacity:0;animation:endus-bau 1.6s ease-in infinite}
+.endus-bau path:nth-child(2){animation-delay:.18s}.endus-bau path:nth-child(3){animation-delay:.36s}
+@keyframes endus-bau{0%{opacity:0;transform:translateX(-10px)}35%{opacity:.75}70%{opacity:0;transform:translateX(12px) scaleX(.6)}100%{opacity:0}}
+.endus-judul{margin:0;font-family:"Imbue",var(--judul);font-weight:600;font-size:1.25rem;line-height:1.1}
+.endus-rinci{margin:.2rem 0 0;font-size:.92rem;color:var(--abu)}
+.endus-rinci::after{content:"";display:inline-block;width:1.2em;text-align:left;animation:endus-titik 1.2s steps(4) infinite}
+@keyframes endus-titik{0%{content:""}25%{content:"."}50%{content:".."}75%{content:"..."}}
+.endus.beres .endus-rinci::after{content:none}
+.endus-waktu{margin:0;font-family:ui-monospace,"SFMono-Regular",Menlo,monospace;font-size:.95rem;font-weight:700;font-variant-numeric:tabular-nums}
+.endus-bilah{position:relative;height:.85rem;margin:.85rem 0 .7rem;border:2px solid var(--tinta);background:#fff;overflow:hidden}
+.endus-isi{position:absolute;inset:0 auto 0 0;width:0;background:repeating-linear-gradient(-45deg,var(--merah) 0 8px,#B9302A 8px 16px);background-size:22.6px 22.6px;transition:width .6s cubic-bezier(.3,.8,.3,1);animation:endus-garis .7s linear infinite}
+@keyframes endus-garis{to{background-position:22.6px 0}}
+.endus-bilah.tunggu .endus-isi{width:32%!important;animation:endus-garis .7s linear infinite,endus-ayun 1.4s ease-in-out infinite alternate}
+@keyframes endus-ayun{from{left:-32%}to{left:100%}}
+.endus.beres .endus-isi{animation:none;background:var(--hijau)}
+.endus-daftar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.3rem 1rem;margin:0;padding:0;list-style:none;font-size:.88rem}
+.endus-daftar li{display:flex;align-items:center;gap:.45rem;opacity:.45;transition:opacity .3s}
+.endus-tanda{position:relative;flex:none;display:grid;place-items:center;width:1.05rem;height:1.05rem;border:2px solid var(--tinta);border-radius:50%;background:#fff}
+.endus-tanda svg{width:.7rem;height:.7rem;color:#fff;transform:scale(0);transition:transform .25s cubic-bezier(.3,1.6,.5,1)}
+.endus-daftar li.kini{opacity:1;font-weight:700}
+.endus-daftar li.kini .endus-tanda{border-color:var(--merah)}
+.endus-daftar li.kini .endus-tanda::after{content:"";width:.42rem;height:.42rem;border-radius:50%;background:var(--merah);animation:endus-denyut .9s ease-in-out infinite}
+@keyframes endus-denyut{50%{transform:scale(.45);opacity:.5}}
+.endus-daftar li.beres{opacity:1}
+.endus-daftar li.beres .endus-tanda{background:var(--hijau);border-color:var(--hijau)}
+.endus-daftar li.beres .endus-tanda svg{transform:scale(1)}
+.endus-selingan{margin:.75rem 0 0;padding-top:.55rem;border-top:1px dashed rgba(0,0,0,.3);font-size:.82rem;color:var(--abu);min-height:2.4em}
+.endus-selingan.ganti{animation:endus-muncul .5s ease both}
+@keyframes endus-muncul{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.cek-form .tombol.sibuk svg{animation:endus-kaca .9s ease-in-out infinite}
+@keyframes endus-kaca{0%,100%{transform:rotate(0)}25%{transform:rotate(-14deg) translateX(-1px)}75%{transform:rotate(14deg) translateX(1px)}}
+@media(max-width:480px){.endus{padding:.85rem .85rem .7rem}.endus-daftar{grid-template-columns:1fr}.endus-judul{font-size:1.08rem}.endus-ikon{width:2.9rem;height:2.4rem}.endus-hidung{width:2.4rem;height:2.4rem}}
+.endus-tanda svg{position:absolute}
+/* Selama kartu tampil, teks status hanya untuk pembaca layar (kartunya sudah menjelaskan). */
+.endus + .status{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important;min-height:0!important}
