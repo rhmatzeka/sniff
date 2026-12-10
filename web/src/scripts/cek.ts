@@ -13,7 +13,15 @@ import { t, rute, kepala } from './bahasa';
 import { KartuEndus } from './endus';
 
 const ERR_UMUM = t('Ada gangguan di server. Coba lagi sebentar lagi.', 'Something went wrong on our server. Please try again shortly.');
+// Rapor terakhir yang dibuka dari beranda, untuk ditawarkan lagi saat pengguna menekan Kembali.
+const KUNCI_TERAKHIR = 'cek-terakhir';
+let linkDicek = '';
 const go = (id: string): void => {
+  try {
+    sessionStorage.setItem(KUNCI_TERAKHIR, JSON.stringify({ id, link: linkDicek }));
+  } catch {
+    /* mode privat: cukup tanpa tawaran rapor terakhir */
+  }
   location.href = rute(`/r/${encodeURIComponent(id)}`);
 };
 
@@ -64,6 +72,7 @@ async function kirim(form: HTMLFormElement): Promise<void> {
   const status = wadah?.querySelector<HTMLElement>('.status');
   if (!input || !tombol || !status || !wadah) return;
   const link = input.value.trim();
+  linkDicek = link;
   if (!link) {
     status.textContent = t('Tempel dulu link yang mau dicek.', 'Paste the link you want to check first.');
     status.classList.add('galat');
@@ -146,6 +155,48 @@ for (const form of document.querySelectorAll<HTMLFormElement>('.cek-form')) {
     void kirim(form);
   });
 }
+
+// Tombol Kembali dari rapor: browser memulihkan halaman persis seperti ditinggal (bfcache),
+// lengkap dengan kartu "Rapor siap" dan tombol CEK yang masih terkunci. Kembalikan ke keadaan siap.
+function siapLagi(): void {
+  let terakhir: { id?: string; link?: string } = {};
+  try {
+    terakhir = JSON.parse(sessionStorage.getItem(KUNCI_TERAKHIR) ?? '{}') as typeof terakhir;
+  } catch {
+    /* abaikan */
+  }
+  let pertama = true;
+  for (const form of document.querySelectorAll<HTMLFormElement>('.cek-form')) {
+    const wadah = form.parentElement;
+    wadah?.querySelector('.endus')?.remove();
+    const tombol = form.querySelector<HTMLButtonElement>('button[type=submit]');
+    if (tombol) {
+      tombol.disabled = false;
+      tombol.classList.remove('sibuk');
+    }
+    const status = wadah?.querySelector<HTMLElement>('.status');
+    if (!status) continue;
+    status.classList.remove('galat');
+    status.replaceChildren();
+    const input = form.querySelector<HTMLInputElement>('input[name=link]');
+    // Halaman dimuat ulang (bukan dari bfcache): isi lagi kotak paling atas dengan link tadi.
+    if (pertama && input && input.value.trim() === '' && terakhir.link) input.value = terakhir.link;
+    pertama = false;
+    if (terakhir.id && input && input.value.trim() !== '' && input.value.trim() === terakhir.link) {
+      const a = document.createElement('a');
+      a.href = rute(`/r/${encodeURIComponent(terakhir.id)}`);
+      a.textContent = t('buka lagi rapornya', 'open the report again');
+      status.classList.add('kembali');
+      status.append(t('Agent ini sudah dicek, ', 'This agent has been checked, '), a, t('. Tempel link lain untuk cek agent berikutnya.', '. Paste another link to check the next agent.'));
+      // Di laptop teks link langsung terpilih, jadi paste berikutnya menggantinya. Di HP jangan munculkan keyboard.
+      if (matchMedia('(pointer:fine)').matches) input.select();
+    }
+  }
+}
+addEventListener('pageshow', (e) => {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  if (e.persisted || nav?.type === 'back_forward') siapLagi();
+});
 
 const bagikan = document.getElementById('bagikan');
 bagikan?.addEventListener('click', async () => {

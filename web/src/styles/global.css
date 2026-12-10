@@ -895,3 +895,6 @@ body:has(.tk-papan) .dft-kepala .lead{max-width:40rem;margin-inline:auto;color:#
 .endus-tanda svg{position:absolute}
 /* Selama kartu tampil, teks status hanya untuk pembaca layar (kartunya sudah menjelaskan). */
 .endus + .status{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important;min-height:0!important}
+/* Pesan setelah kembali dari rapor (scripts/cek.ts siapLagi) */
+.status.kembali{font-weight:400;animation:endus-muncul .4s ease both}
+.status.kembali a{color:inherit;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
