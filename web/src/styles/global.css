@@ -898,3 +898,9 @@ body:has(.tk-papan) .dft-kepala .lead{max-width:40rem;margin-inline:auto;color:#
 /* Pesan setelah kembali dari rapor (scripts/cek.ts siapLagi) */
 .status.kembali{font-weight:400;animation:endus-muncul .4s ease both}
 .status.kembali a{color:inherit;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+/* Langganan audit mendalam di rapor: lencana kedaluwarsa + tombol perpanjang */
+.pemilik.basi .lencana{border-color:var(--abu);color:var(--abu);background:transparent;text-decoration:line-through;text-decoration-thickness:2px}
+.pemilik.basi{color:var(--abu)}
+.lencana-sampai{white-space:nowrap;font-weight:700}
+.perpanjang{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center;margin:.6rem 0;font-size:.9rem}
+.perpanjang .tombol{text-decoration:none}

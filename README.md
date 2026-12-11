@@ -31,7 +31,7 @@ Sniff behaves like a mystery shopper.
 5. The verdict is combined: any Bahaya finding gives Bahaya; two or more tests without a reply give "cannot be tested"; otherwise any caution finding gives Hati-hati; otherwise Aman.
 6. The report is published at `/r/{id}` (and `/en/r/{id}`), and a hash of every report version is written to the `ReportRegistry` contract on Monad testnet, so a report cannot be edited quietly afterwards. Ordinary users never touch a wallet or the chain.
 
-The deep audit (Rp5,000, one time) uses 13 scam scenarios instead of 6, pushes the agent up to three times like a real scammer would, and rechecks the agent every week for a month. It can be paid with QRIS (Paymenku) or with USDC through [x402](docs/x402.md), which lets another AI agent order and pay for an audit without an account. An example payer is in `examples/x402-agent/`.
+The deep audit is a 30-day subscription (Rp49,000 or 3 USDC) for agent owners. It uses 13 scam scenarios instead of 6, pushes the agent up to three times like a real scammer would, and rechecks the agent every week while the subscription is active. A report that passes gets a "Verified by Sniff" badge with its end date; if the owner doesn't renew, the badge shows as expired. Renewing early adds 30 days to the current end date. It can be paid with QRIS (Paymenku) or with USDC through [x402](docs/x402.md), which lets another AI agent order and pay for an audit without an account. An example payer is in `examples/x402-agent/`.
 
 Sniff also checks itself. Every week it runs the free check against a fixed list of agents that should come out Aman and demo scam agents that should come out Bahaya, and publishes the result at `/akurasi`.
 

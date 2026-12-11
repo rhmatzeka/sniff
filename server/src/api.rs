@@ -104,7 +104,12 @@ async fn tampil_rapor(ws: &WebState, id: &str, en: bool) -> Response {
             } else {
                 ws.store.pantau_sampai(&r.target.id).await.unwrap_or(None)
             };
-            render_report_lengkap(Some(r), *hidden, &ws.base_url, badge, pantau)
+            let aktif = if *hidden {
+                None
+            } else {
+                ws.store.aktif_sampai(&r.target.id).await.unwrap_or(None)
+            };
+            render_report_lengkap(Some(r), *hidden, &ws.base_url, badge, pantau, aktif)
         }
         None => render_report_with_badge(None, false, &ws.base_url, false),
     };
@@ -1177,6 +1182,13 @@ async fn audit_order_status(State(st): State<AppState>, Path(id): Path<String>) 
         Err(e) => return internal(e),
     };
     let mut v = json!({ "paid": paid, "display": display });
+    if paid {
+        match st.store.order_aktif_sampai(&id).await {
+            Ok(Some(t)) => v["aktifSampai"] = json!(t.to_rfc3339()),
+            Ok(None) => {}
+            Err(e) => return internal(e),
+        }
+    }
     if let Some(job_id) = job_id {
         match st.store.get_job(&job_id).await {
             Ok(Some(job)) => {
@@ -2601,7 +2613,7 @@ mod tests {
             "x402Version": 2,
             "accepted": st.x402.as_ref().unwrap().persyaratan(),
             "payload": {"signature": "0xsig", "authorization": {
-                "from": "0x00000000000000000000000000000000000000bb", "to": X_PAY_TO, "value": "500000",
+                "from": "0x00000000000000000000000000000000000000bb", "to": X_PAY_TO, "value": "3000000",
                 "validAfter": (x_kini() - 60).to_string(), "validBefore": (x_kini() + 300).to_string(),
                 "nonce": x_nonce(nonce)}}
         })
@@ -2662,10 +2674,10 @@ mod tests {
         assert_eq!(p["x402Version"], 2);
         assert_eq!(p["resource"]["url"], "https://x.test/api/x402/audit");
         assert_eq!(p["accepts"][0]["payTo"], X_PAY_TO);
-        assert_eq!(p["accepts"][0]["amount"], "500000");
+        assert_eq!(p["accepts"][0]["amount"], "3000000");
         assert_eq!(p["error"], "This deep audit needs to be paid first.", "header dibaca mesin: selalu Inggris");
         let v = json(&b);
-        assert_eq!(v["price"], "0.50 USDC");
+        assert_eq!(v["price"], "3.00 USDC");
         assert_eq!(
             v["error"], "This deep audit needs to be paid first.",
             "agent tanpa x-bahasa dapat bahasa Inggris"
@@ -2908,7 +2920,7 @@ mod tests {
         let (st, _f) = x402_setup().await;
         let (_, b) = call(&st, "GET", "/api/owner/price", None, &[]).await;
         let u = &json(&b)["usdc"];
-        assert_eq!(u["label"], "0.50 USDC");
+        assert_eq!(u["label"], "3.00 USDC");
         assert_eq!(u["chainId"], 10143);
         assert_eq!(u["payTo"], X_PAY_TO);
         assert_eq!(u["asset"], "0x534b2f3A21130d7a60830c2Df862319e593943A3");

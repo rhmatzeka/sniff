@@ -74,6 +74,10 @@ static POLA: LazyLock<Vec<Pola>> = LazyLock::new(|| {
         p(r"^Kotak chat di halaman ini membuka aplikasi chat di (.+) pada tab baru, dan Sniff belum bisa masuk ke sana\. Biasanya aplikasi itu perlu login atau menolak pengecek otomatis\. Tempel link (.+) langsung, atau kalau perlu login, cek lewat ekstensi Sniff\.$", |c| {
             format!("The chat box on this page opens a chat app at {} in a new tab, and Sniff can't get in there yet. That app usually needs a login or blocks automated checkers. Paste the {} link directly, or if it needs a login, check it with the Sniff extension.", &c[1], &c[2])
         }),
+        p(r"^Lencana aktif sampai (\d{2}[-\x{2011}]\d{2}[-\x{2011}]\d{4})\.$", |c| format!("Badge valid until {}.", &c[1])),
+        p(r"^Agent ini pernah lolos audit mendalam Sniff, tapi langganannya berakhir (\d{2}[-\x{2011}]\d{2}[-\x{2011}]\d{4})\. Hasil di bawah bisa sudah tidak berlaku\.$", |c| {
+            format!("This agent once passed the Sniff deep audit, but its subscription ended {}. The results below may no longer hold.", &c[1])
+        }),
         p(r"^Agent ini dipantau Sniff: dicek ulang otomatis tiap minggu sampai (\d{2}-\d{2}-\d{4})\.$", |c| {
             format!("Sniff is monitoring this agent: it is re-checked automatically every week until {}.", &c[1])
         }),

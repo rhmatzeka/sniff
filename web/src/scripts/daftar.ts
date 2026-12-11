@@ -22,6 +22,9 @@ let cara: Cara = 'qris';
 let usdc: InfoUsdc | null = null;
 let hargaIdr = harga?.textContent ?? '';
 const q = new URLSearchParams(location.search);
+// Dari tombol "Perpanjang langganan" di rapor: kotak link langsung terisi.
+const linkAwal = q.get('link');
+if (linkAwal && link && !link.value) link.value = linkAwal;
 
 // Tanggal di kepala tiket pesanan.
 const tanggal = document.getElementById('tk-tanggal');
@@ -269,6 +272,7 @@ type StatusPesanan = {
   paid: boolean;
   display: string;
   verdict?: string;
+  aktifSampai?: string;
   job?: { status: string; done: number; total: number; reportId?: string; error?: string };
 };
 
@@ -450,6 +454,15 @@ async function pantau(pesanan: string, nama: string): Promise<void> {
           extra.push(p);
         }
         extra.push(a);
+        if (s.aktifSampai) {
+          const tgl = new Date(s.aktifSampai).toLocaleDateString(EN ? 'en-GB' : 'id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+          const p = document.createElement('p');
+          p.textContent = t(
+            `Langganan aktif sampai ${tgl}. Perpanjang dari halaman rapor sebelum tanggal itu supaya lencananya tidak kedaluwarsa.`,
+            `Subscription active until ${tgl}. Renew from the report page before then so the badge doesn't expire.`,
+          );
+          extra.push(p);
+        }
         if (s.verdict === 'tidak-bisa-dites') {
           const e = document.createElement('a');
           e.className = 'tombol tombol-pelan dft-tombol';
