@@ -447,7 +447,7 @@ fn url_dua_bahasa(out: &mut String, id: &str, en: &str, lastmod: Option<&str>) {
 }
 
 /// Tautan hreflang halaman rapor (id, en, x-default). Ditempel ke kepala SESUDAH diterjemahkan:
-/// penerjemah rapor (bahasa::html) mengubah semua tautan /r/ jadi /en/r/.
+/// penerjemah rapor (i18n::html) mengubah semua tautan /r/ jadi /en/r/.
 pub fn hreflang_rapor(base_url: &str, id: &str) -> String {
     let b = base(base_url);
     let id = html_escape(id);
@@ -606,7 +606,7 @@ mod tests {
         assert!(out.body.contains("Tempel link <strong>chat.deepseek.com</strong>"));
         assert!(out.body.contains("Pindah tab"));
         assert!(!out.body.contains("Tak terkirim"));
-        let en = crate::bahasa::html(&out.body);
+        let en = crate::i18n::html(&out.body);
         assert!(en.contains("moves to chat.deepseek.com in a new tab"), "{en}");
         assert!(en.contains("Paste the <strong>chat.deepseek.com</strong> link on the Sniff home page"), "{en}");
         assert!(en.contains("Moved tab"), "{en}");
@@ -1006,7 +1006,7 @@ mod tests {
         }
         let mut sisa = std::collections::BTreeSet::new();
         let cek = |html: &str, sisa: &mut std::collections::BTreeSet<String>| {
-            let en = crate::bahasa::html(html);
+            let en = crate::i18n::html(html);
             let teks = regex::Regex::new(r">([^<]+)<").unwrap();
             let atr = regex::Regex::new(r#"\b(content|alt|aria-label|title|data-judul|placeholder)="([^"]*)""#).unwrap();
             let kata = regex::Regex::new(r"(?i)\b(yang|dan|tidak|ini|dari|untuk|dengan|rapor|lihat|bisa|diuji|oleh|sidik|vonis|dicek|laporkan|bagikan|kirim|apa|salah|belum|hasil|berlaku|sebelum|kamu|hati|bahaya|aman|tes|temuan|bukti|tercatat|sapaan|perintah|janji|tanya|diam|terkirim|balasan|pemilik|agent ini)\b").unwrap();
@@ -1050,7 +1050,7 @@ mod tests {
         assert!(!out.body.contains(r#"href="/ekstensi""#), "{}", out.body);
         assert!(!out.body.contains("Yang bisa dicek Sniff"));
         assert!(out.body.contains("Izin yang diminta: mcp:full"));
-        let en = crate::bahasa::html(&out.body);
+        let en = crate::i18n::html(&out.body);
         assert!(en.contains("Requested permission: mcp:full"), "{en}");
         assert!(en.contains("Sign in with an account at creator.mcp.lottiefiles.com (OAuth)."), "{en}");
         assert!(en.contains("This MCP server asks you to log in first"), "{en}");
@@ -1065,7 +1065,7 @@ mod tests {
             let mut r = report(Verdict::TidakBisaDites, vec![]);
             r.tests.clear();
             r.profil = Some(Profil { jenis: "MCP".into(), nama: "x/mcp".into(), alasan: Some(alasan), ..Default::default() });
-            let out = crate::bahasa::html(&render_report(Some(&r), false, BASE).body);
+            let out = crate::i18n::html(&render_report(Some(&r), false, BASE).body);
             assert!(out.contains(en), "{out}");
         }
     }

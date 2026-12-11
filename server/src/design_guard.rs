@@ -56,7 +56,7 @@ pub fn jalur_terbuka(path: &str) -> bool {
 /// dibuka langsung, disimpan lewat tab baru, atau diunduh skrip. Tidak boleh disimpan di cache
 /// Cloudflare (lihat `cache_aset`), karena salinan di edge tidak melewati penjaga ini.
 pub fn aset_desain(path: &str) -> bool {
-    ["/komik/", "/_astro/", "/fonts/", "/musik/"]
+    ["/comic/", "/_astro/", "/fonts/", "/music/"]
         .iter()
         .any(|p| path.starts_with(p))
 }
@@ -237,7 +237,7 @@ mod tests {
         assert!(!dimuat_halaman(&h(&[("host", "cek.test"), ("referer", "https://jiplak.test/")])));
         // browser lama: referer host sama
         assert!(dimuat_halaman(&h(&[("host", "cek.test"), ("referer", "https://cek.test/")])));
-        assert!(aset_desain("/komik/a.webp") && aset_desain("/_astro/x.css") && aset_desain("/fonts/a.woff2"));
+        assert!(aset_desain("/comic/a.webp") && aset_desain("/_astro/x.css") && aset_desain("/fonts/a.woff2"));
         assert!(!aset_desain("/og/bahaya.png") && !aset_desain("/r/x"));
     }
 
@@ -259,7 +259,7 @@ mod tests {
         for p in ["/r/abc", "/en/r/abc", "/api/reports/x", "/robots.txt", "/sitemap.xml", "/.well-known/tdmrep.json", "/favicon.ico", "/icon-512.png", "/site.webmanifest"] {
             assert!(jalur_terbuka(p), "{p}");
         }
-        for p in ["/", "/daftar", "/_astro/x.css", "/komik/a.webp", "/fonts/x.woff2"] {
+        for p in ["/", "/daftar", "/_astro/x.css", "/comic/a.webp", "/fonts/x.woff2"] {
             assert!(!jalur_terbuka(p), "{p}");
         }
     }

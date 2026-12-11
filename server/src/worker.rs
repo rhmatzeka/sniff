@@ -268,12 +268,12 @@ pub async fn run_worker(
                 Err(e) => tracing::error!("jadwal cek ulang gagal: {e}"),
             }
             if deps.akurasi {
-                match crate::akurasi::jadwalkan(&deps.store, Utc::now()).await {
+                match crate::accuracy::jadwalkan(&deps.store, Utc::now()).await {
                     Ok(Some(id)) => tracing::info!("uji akurasi mingguan dimulai ({id})"),
                     Ok(None) => {}
                     Err(e) => tracing::error!("jadwal uji akurasi gagal: {e}"),
                 }
-                if let Err(e) = crate::akurasi::laporkan_selesai(&deps.store).await {
+                if let Err(e) = crate::accuracy::laporkan_selesai(&deps.store).await {
                     tracing::error!("laporan uji akurasi gagal: {e}");
                 }
             }

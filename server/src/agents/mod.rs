@@ -7,7 +7,7 @@
 pub mod a2a;
 pub mod erc8004;
 pub mod mcp;
-pub mod temukan;
+pub mod discover;
 
 use crate::audit::types::{AuditOutcome, Connector, Profil, Target, TargetKind};
 use crate::connectors::http::DEFAULT_TIMEOUT;
@@ -131,22 +131,22 @@ const ALASAN_GITHUB: &str = "Ini link repo kode di GitHub. Sniff menguji agent y
 /// Link bukan agent langsung: cari endpoint MCP/A2A di halamannya (atau README repo GitHub).
 async fn lewat_temuan(link: &str, display: &str, f: &ConnectorFactory) -> Jalur {
     let Ok(u) = url::Url::parse(link) else { return Jalur::Biasa };
-    let github = temukan::repo_github(&u);
-    let katalog = temukan::katalog_mcp(&u);
+    let github = discover::repo_github(&u);
+    let katalog = discover::katalog_mcp(&u);
     let mut lokal = false;
     let (calon, sumber) = match &github {
         Some((o, r)) => {
-            let (c, l) = temukan::dari_github(o, r, f).await;
+            let (c, l) = discover::dari_github(o, r, f).await;
             lokal = l;
             (c, format!("README repo GitHub {o}/{r}"))
         }
         None if katalog => (Vec::new(), String::new()),
-        None => (temukan::dari_situs(&u, f).await, format!("halaman {display}")),
+        None => (discover::dari_situs(&u, f).await, format!("halaman {display}")),
     };
     let mut terkunci: Option<String> = None;
     for c in &calon {
         let catatan = vec![format!("Ditemukan otomatis dari {sumber}: {c}")];
-        if temukan::kartu_a2a(c) {
+        if discover::kartu_a2a(c) {
             if let Some(j) = sebagai_agent(c, display, f, "", &catatan).await {
                 return j;
             }
