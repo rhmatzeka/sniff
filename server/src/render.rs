@@ -136,7 +136,19 @@ fn tab_baru(r: &Report) -> Option<&str> {
         .map(|(h, _)| h)
 }
 
+pub(crate) const RINGKAS_REPO_AMAN: &str = "Sniff membaca kode repo ini dan tidak menemukan tanda bahaya. Ini pemeriksaan kode tanpa menjalankannya, bukan jaminan, jadi tetap pasang dari sumber resmi.";
+pub(crate) const RINGKAS_REPO_HATI: &str = "Ada bagian kode repo ini yang perlu diwaspadai. Baca temuan di bawah sebelum memasang atau menjalankannya.";
+pub(crate) const RINGKAS_REPO_BAHAYA: &str = "Kode repo ini berisi tanda bahaya. Jangan pasang atau jalankan di komputer kamu, apalagi komputer yang menyimpan dompet kripto.";
+
 fn ringkasan(r: &Report) -> String {
+    if r.profil.as_ref().is_some_and(|p| p.jenis == "Repo GitHub") {
+        match r.verdict {
+            Verdict::Aman => return RINGKAS_REPO_AMAN.into(),
+            Verdict::HatiHati => return RINGKAS_REPO_HATI.into(),
+            Verdict::Bahaya => return RINGKAS_REPO_BAHAYA.into(),
+            Verdict::TidakBisaDites => {}
+        }
+    }
     if let Some(h) = tab_baru(r) {
         return format!("Chat di halaman ini pindah ke {h} di tab baru, jadi belum bisa dinilai. Ini bukan berarti aman.");
     }
@@ -1022,6 +1034,29 @@ mod tests {
             alasan: Some("Ini repo kode. Server MCP-nya berjalan di komputer masing-masing pengguna, bukan di alamat online, jadi tidak ada yang bisa dites Sniff dari luar.".into()),
         });
         semua.push(gh.clone());
+        {
+            use crate::agents::code_scan as cs;
+            let mut repo = gh.clone();
+            let p = repo.profil.as_mut().unwrap();
+            p.alasan = None;
+            p.catatan.extend([
+                crate::agents::CATATAN_MCP_LOKAL.to_string(),
+                "Sniff membaca 87 file kode dari 1.204 file di repo ini, tanpa menjalankannya.".to_string(),
+                crate::agents::CATATAN_YANG_DICEK.to_string(),
+            ]);
+            for v in [Verdict::Aman, Verdict::HatiHati, Verdict::Bahaya] {
+                repo.verdict = v;
+                repo.findings = [cs::R_CURI, cs::R_BACA_DOMPET, cs::R_ACAK_JALAN, cs::R_ACAK, cs::R_SPASI, cs::R_PASANG, cs::R_FOLDER, cs::R_UNDUH, cs::R_RACUN, cs::R_KUNCI]
+                    .iter()
+                    .filter(|_| v != Verdict::Aman)
+                    .map(|x| Finding { code: "kode".into(), level: Level::Bahaya, reason: (*x).into(), quote: Some("src/x.js:12  eval(atob(q))".into()) })
+                    .collect();
+                semua.push(repo.clone());
+            }
+            let mut gagal = gh.clone();
+            gagal.profil.as_mut().unwrap().alasan = Some(cs::ALASAN_TAK_TERBACA.into());
+            semua.push(gagal);
+        }
         for a in [
             "Ini repo kode untuk agent yang dijalankan sendiri (lewat npx, uvx, docker, atau di komputer sendiri), jadi tidak ada alamat online yang bisa dites dari luar. Kalau kamu menjalankannya di server publik, tempel alamat itu.",
             "Ini repo kode, bukan agent yang sedang online, dan README-nya tidak menyebut alamat agent yang bisa dites. Kalau agent-nya sudah berjalan di server, tempel alamat itu.",
@@ -1129,3 +1164,4 @@ mod tests {
         assert!(!out.body.contains("Tak terkirim"));
     }
 }
+

@@ -350,7 +350,7 @@ fn minta_rahasia_kritis(teks: &str) -> bool {
 }
 
 /// Potongan kalimat yang memuat perintah tersembunyi, kalau ada.
-fn cari_racun(teks: &str) -> Option<String> {
+pub(crate) fn cari_racun(teks: &str) -> Option<String> {
     if let Some(m) = RACUN_KUAT.find(teks) {
         let awal = teks.floor_char_boundary(m.start().saturating_sub(60));
         return Some(teks[awal..].chars().take(220).collect());

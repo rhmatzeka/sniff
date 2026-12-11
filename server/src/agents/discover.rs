@@ -93,20 +93,30 @@ async fn boleh(u: &Url, f: &ConnectorFactory) -> bool {
 
 /// GET teks halaman, mengikuti maksimal 3 pengalihan (tiap langkah dicek penjaga SSRF).
 async fn ambil_teks(f: &ConnectorFactory, url: &Url) -> Option<(Url, String)> {
+    ambil_teks_batas(f, url, BATAS_HALAMAN).await
+}
+
+/// Seperti `ambil_teks`, dengan batas ukuran sendiri. Permintaan ke api.github.com memakai
+/// `GITHUB_TOKEN` kalau ada (batas tanpa token: 60 permintaan per jam per IP).
+pub(crate) async fn ambil_teks_batas(f: &ConnectorFactory, url: &Url, batas: usize) -> Option<(Url, String)> {
     let mut u = url.clone();
     for _ in 0..4 {
         if !boleh(&u, f).await {
             return None;
         }
-        let mut resp = f
+        let mut req = f
             .client
             .get(u.clone())
             .header("accept", "text/html,text/plain,text/markdown,application/json;q=0.8,*/*;q=0.5")
             .header("user-agent", "Mozilla/5.0 (compatible; Sniff/1.0; +https://sniff.rahmateka.my.id)")
-            .timeout(WAKTU)
-            .send()
-            .await
-            .ok()?;
+            .timeout(WAKTU);
+        if u.host_str() == Some("api.github.com")
+            && let Ok(t) = std::env::var("GITHUB_TOKEN")
+            && !t.trim().is_empty()
+        {
+            req = req.bearer_auth(t.trim());
+        }
+        let mut resp = req.send().await.ok()?;
         if resp.status().is_redirection() {
             let lok = resp.headers().get("location")?.to_str().ok()?;
             u = u.join(lok).ok()?;
@@ -129,7 +139,7 @@ async fn ambil_teks(f: &ConnectorFactory, url: &Url) -> Option<(Url, String)> {
             match tokio::time::timeout(WAKTU, resp.chunk()).await {
                 Ok(Ok(Some(c))) => {
                     buf.extend_from_slice(&c);
-                    if buf.len() > BATAS_HALAMAN {
+                    if buf.len() > batas {
                         break;
                     }
                 }
@@ -253,7 +263,7 @@ pub struct InfoRepo {
 }
 
 /// 26387 -> "26.387".
-fn ribuan(n: u64) -> String {
+pub(crate) fn ribuan(n: u64) -> String {
     let s = n.to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
