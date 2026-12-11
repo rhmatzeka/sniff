@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Isi kunci Paymenku ke /opt/cek-agent/.env di srv lewat dialog, lalu restart layanan.
 # Kunci tidak muncul di chat, riwayat shell, maupun argumen proses (dikirim lewat stdin ssh).
-# Pakai: scripts/isi-paymenku.sh   (DEPLOY_HOST=srv bawaan)
+# Pakai: scripts/set-paymenku-keys.sh   (DEPLOY_HOST=srv bawaan)
 set -euo pipefail
 
 HOST="${DEPLOY_HOST:-srv}"

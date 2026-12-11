@@ -71,4 +71,4 @@ Untuk perubahan beranda, ukur kelancaran sebelum dan sesudah (lihat [frontend.md
 
 ## Aset
 
-Ilustrasi beranda ada di `web/public/komik`. Kalau mengganti aset, pakai nama berkas baru (misalnya `-v2`), karena aset di-cache browser 7 hari. Layar muat otomatis ikut menunggu aset baru (gambar, video, kanvas `data-gerak`, `url()` di CSS).
+Ilustrasi beranda ada di `web/public/comic`. Kalau mengganti aset, pakai nama berkas baru (misalnya `-v2`), karena aset di-cache browser 7 hari. Layar muat otomatis ikut menunggu aset baru (gambar, video, kanvas `data-gerak`, `url()` di CSS).

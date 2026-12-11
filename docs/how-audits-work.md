@@ -66,7 +66,7 @@ Untuk tiap audit Sniff membuat dompet baru di Monad testnet, mengisinya sedikit 
 
 ## Uji akurasi mingguan
 
-`akurasi.rs` menyimpan daftar agent patokan: agent resmi yang seharusnya Aman dan agent demo penipu yang seharusnya Bahaya. Tiap minggu worker menjalankan cek gratis ke semuanya, lalu hasilnya ditampilkan apa adanya di `/akurasi`, termasuk vonis yang salah. Jalankan server lokal dengan `AKURASI=0` supaya uji ini tidak ikut jalan di laptop.
+`accuracy.rs` menyimpan daftar agent patokan: agent resmi yang seharusnya Aman dan agent demo penipu yang seharusnya Bahaya. Tiap minggu worker menjalankan cek gratis ke semuanya, lalu hasilnya ditampilkan apa adanya di `/akurasi`, termasuk vonis yang salah. Jalankan server lokal dengan `AKURASI=0` supaya uji ini tidak ikut jalan di laptop.
 
 ## Ekstensi Chrome
 

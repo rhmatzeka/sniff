@@ -54,7 +54,7 @@ MON testnet gratis: `POST https://agents.devnads.com/v1/faucet` dengan `{"chainI
 | Variabel | Bawaan | Arti |
 |---|---|---|
 | `AUDIT_PRICE_IDR` | `5000` | Harga audit mendalam dalam rupiah |
-| `PAYMENKU_API_KEY` | | `sk_test_…` (sandbox) atau `sk_live_…` (produksi, perlu KYC). Isi lewat `scripts/isi-paymenku.sh` |
+| `PAYMENKU_API_KEY` | | `sk_test_…` (sandbox) atau `sk_live_…` (produksi, perlu KYC). Isi lewat `scripts/set-paymenku-keys.sh` |
 | `PAYMENKU_WEBHOOK_SECRET` | | Rahasia tanda tangan webhook |
 | `X402_PAY_TO` | | Dompet penerima USDC. Kosong = x402 mati |
 | `X402_PRICE_USDC`, `X402_ASSET`, `X402_NETWORK`, `X402_FACILITATOR_URL`, `X402_MINT_TERBUKA` | | Lihat [x402.md](x402.md) |

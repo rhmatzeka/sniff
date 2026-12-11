@@ -1,6 +1,6 @@
 // Pembaca balasan agent: teks baru di halaman sesudah pesan Sniff dikirim.
 // Salinan setia `extract_reply` di server/src/connectors/webchat.rs (tes di
-// web/src/scripts/balasan-ekstensi.test.ts memakai kasus yang sama).
+// web/src/scripts/extension-reply.test.ts memakai kasus yang sama).
 (function (g) {
   const MAX = 4000;
 
