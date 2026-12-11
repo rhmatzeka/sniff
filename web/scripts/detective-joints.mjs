@@ -3,7 +3,7 @@
 // di satu titik layar (selisih <= 2 px), di posisi gulir mana pun.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? '/home/mats/Projects/mentaribo/node_modules/playwright-core');
+const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const base = process.env.BASE ?? 'http://127.0.0.1:8080';
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? `${process.env.HOME}/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome` });
 let bad = 0;

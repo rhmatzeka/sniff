@@ -57,12 +57,12 @@ Aturan ini lahir dari pengukuran. Melanggarnya pernah membuat beranda patah-pata
 
 ## Mengukur
 
-Selalu ukur sebelum dan sesudah mengubah animasi. Build lalu jalankan `npx astro preview`.
+Selalu ukur sebelum dan sesudah mengubah animasi. Build lalu jalankan `npx astro preview`. Script QA di `web/scripts/` memakai `playwright-core` (`npm i -D playwright-core`, atau arahkan `PLAYWRIGHT_CORE` ke salinan yang sudah ada).
 
 ```
-node scripts/ukur-gulir.mjs                     # desktop 1808x930, GPU asli (Vulkan), gulir roda
-HP=1 node scripts/ukur-gulir.mjs                 # emulasi HP 390x844 DPR 3, CPU 4x, gulir sentuh
-TRACE=trace.json node scripts/ukur-gulir.mjs     # rekam trace Chrome untuk dibedah
+node scripts/scroll-perf.mjs                     # desktop 1808x930, GPU asli (Vulkan), gulir roda
+HP=1 node scripts/scroll-perf.mjs                 # emulasi HP 390x844 DPR 3, CPU 4x, gulir sentuh
+TRACE=trace.json node scripts/scroll-perf.mjs     # rekam trace Chrome untuk dibedah
 ```
 
 Laporan per bab: p50/p95 waktu frame dan `j25` (jumlah frame di atas 25 ms). Patokan desktop: 0-4 frame di atas 25 ms dari sekitar 1.000.

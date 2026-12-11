@@ -5,7 +5,7 @@
 import { createRequire } from 'node:module';
 import sharp from 'sharp';
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? '/home/mats/Projects/mentaribo/node_modules/playwright-core');
+const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const base = process.env.BASE ?? 'http://127.0.0.1:8080';
 const vps = (process.env.VPS ?? '1440x900,1280x720,1920x1080,390x844,360x800').split(',').map((s) => s.split('x').map(Number));
 const b = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? `${process.env.HOME}/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome` });
