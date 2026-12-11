@@ -170,4 +170,8 @@ A report describes how an agent behaved at the time it was checked. An agent can
 
 ## License
 
-[MIT](LICENSE)
+The code is [MIT](LICENSE). These files are not covered by the MIT license:
+
+- The comic art, illustrations, logo, report stamps and icons (`web/src/assets/comic`, `web/public/comic`, `web/public/og`, the favicons and app icons in `web/public`, `extension/icons`): © 2026 Sniff, all rights reserved.
+- The music in `web/public/music`: tracks by Shane Ivers ([silvermansound.com](https://www.silvermansound.com)), CC BY 4.0.
+- The fonts in `web/public/fonts`: SIL Open Font License, see the OFL files next to each font.
