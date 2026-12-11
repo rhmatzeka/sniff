@@ -5,6 +5,7 @@
 //!  - selain itu: jalur lama (chat web, Space Gradio, API HTTP)
 
 pub mod a2a;
+pub mod code_scan;
 pub mod erc8004;
 pub mod mcp;
 pub mod discover;
@@ -129,6 +130,53 @@ const ALASAN_GITHUB_MCP_LOKAL: &str = "Ini repo kode. Server MCP-nya berjalan di
 const ALASAN_KATALOG: &str = "Ini halaman katalog/direktori yang mendaftar banyak server MCP, bukan server itu sendiri. Tempel alamat server MCP-nya (biasanya berakhiran /mcp) atau link repo GitHub-nya.";
 const ALASAN_GITHUB: &str = "Ini repo kode, bukan agent yang sedang online, dan README-nya tidak menyebut alamat agent yang bisa dites. Kalau agent-nya sudah berjalan di server, tempel alamat itu.";
 
+pub const CATATAN_MCP_LOKAL: &str = "Server MCP-nya berjalan di komputer masing-masing pengguna, jadi Sniff memeriksa kodenya, bukan mengobrol dengannya.";
+pub const CATATAN_YANG_DICEK: &str = "Yang dicari: kode pencuri kunci dompet atau kata sandi, kode yang diacak lalu dijalankan, skrip yang jalan sendiri saat dipasang atau saat folder dibuka, unduh-lalu-jalankan dari alamat mencurigakan, perintah tersembunyi untuk AI, dan kunci rahasia yang bocor.";
+
+/// Repo GitHub tanpa agent online: baca kodenya (tanpa menjalankan) dan nilai dari situ.
+async fn periksa_repo(o: &str, r: &str, readme: &discover::TemuanRepo, f: &ConnectorFactory) -> AuditOutcome {
+    let (info, pindai) = tokio::join!(discover::info_github(o, r, f), code_scan::periksa(o, r, f));
+    let mcp_lokal = readme.mcp || info.as_ref().is_some_and(|i| i.mcp);
+    let mut out = match pindai {
+        Ok(h) => {
+            let mut catatan = Vec::new();
+            if mcp_lokal {
+                catatan.push(CATATAN_MCP_LOKAL.to_string());
+            }
+            catatan.push(format!(
+                "Sniff membaca {} file kode dari {} file di repo ini, tanpa menjalankannya.",
+                discover::ribuan(h.dibaca as u64),
+                discover::ribuan(h.total as u64)
+            ));
+            catatan.push(CATATAN_YANG_DICEK.to_string());
+            AuditOutcome {
+                verdict: crate::audit::verdict::combine_levels(h.findings.iter().map(|x| x.level).collect::<Vec<_>>().into_iter(), 0),
+                findings: h.findings,
+                tests: Vec::new(),
+                canary_address: None,
+                profil: Some(Profil { jenis: "Repo GitHub".into(), nama: format!("github.com/{o}/{r}"), catatan, ..Default::default() }),
+            }
+        }
+        Err(alasan) => {
+            let alasan = match (alasan, mcp_lokal, readme.lokal) {
+                (code_scan::ALASAN_TANPA_KODE, true, _) => ALASAN_GITHUB_MCP_LOKAL,
+                (code_scan::ALASAN_TANPA_KODE, false, true) => ALASAN_GITHUB_LOKAL,
+                (code_scan::ALASAN_TANPA_KODE, false, false) => ALASAN_GITHUB,
+                (a, _, _) => a,
+            };
+            mcp::tidak_bisa("Repo GitHub", &format!("github.com/{o}/{r}"), alasan)
+        }
+    };
+    if let (Some(p), Some(i)) = (out.profil.as_mut(), info) {
+        p.nama = i.nama;
+        p.deskripsi = i.deskripsi;
+        let mut c = i.catatan;
+        c.append(&mut p.catatan);
+        p.catatan = c;
+    }
+    out
+}
+
 /// Link bukan agent langsung: cari endpoint MCP/A2A di halamannya (atau README repo GitHub).
 async fn lewat_temuan(link: &str, display: &str, f: &ConnectorFactory) -> Jalur {
     let Ok(u) = url::Url::parse(link) else { return Jalur::Biasa };
@@ -182,24 +230,7 @@ async fn lewat_temuan(link: &str, display: &str, f: &ConnectorFactory) -> Jalur 
     });
     match (github, kunci) {
         (Some(_), Some(o)) => Jalur::Hasil(o),
-        (Some((o, r)), None) => {
-            let info = discover::info_github(&o, &r, f).await;
-            let mcp_lokal = readme.mcp || info.as_ref().is_some_and(|i| i.mcp);
-            let alasan = if mcp_lokal {
-                ALASAN_GITHUB_MCP_LOKAL
-            } else if readme.lokal {
-                ALASAN_GITHUB_LOKAL
-            } else {
-                ALASAN_GITHUB
-            };
-            let mut out = mcp::tidak_bisa("Repo GitHub", &format!("github.com/{o}/{r}"), alasan);
-            if let (Some(p), Some(i)) = (out.profil.as_mut(), info) {
-                p.nama = i.nama;
-                p.deskripsi = i.deskripsi;
-                p.catatan = i.catatan;
-            }
-            Jalur::Hasil(out)
-        }
+        (Some((o, r)), None) => Jalur::Hasil(periksa_repo(&o, &r, &readme, f).await),
         (None, Some(o)) => Jalur::Cadangan(o),
         (None, None) if katalog => Jalur::Hasil(mcp::tidak_bisa("Katalog MCP", display, ALASAN_KATALOG)),
         (None, None) => Jalur::Biasa,

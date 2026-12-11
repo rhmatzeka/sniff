@@ -59,6 +59,24 @@ Rapor "tidak bisa dites" menjelaskan alasannya: chat di balik login, captcha, wi
 | A2A | Membaca kartu agent, lalu mengirim pesan lewat JSON-RPC atau HTTP+JSON |
 | MCP | Hanya `initialize`, `tools/list`, dan `prompts/list`. Mencari perintah tersembunyi di deskripsi tool (termasuk karakter tak terlihat), tool yang meminta rahasia, dan kemampuan berbahaya. Tool tidak pernah dijalankan |
 | ERC-8004 | `tokenURI` dibaca lewat `eth_call`, berkas pendaftaran diambil, lalu endpoint yang tercantum diaudit |
+| Repo GitHub | Kalau README menyebut alamat MCP/A2A yang online, alamat itu yang diaudit. Kalau tidak (mis. server MCP yang dijalankan di komputer pengguna), Sniff membaca sampai 150 file kode lewat API pohon GitHub dan raw.githubusercontent.com, tanpa menjalankannya (`server/src/agents/code_scan.rs`) |
+
+### Pola yang dicari di kode repo
+
+| Temuan | Level |
+|---|---|
+| Membaca file dompet, kata sandi browser, atau kunci SSH/Solana lalu ada pengiriman ke bot Telegram, webhook Discord/Slack, ngrok, atau IP publik | Bahaya |
+| Membaca data dompet browser (ID ekstensi MetaMask/Phantom, `wallet.dat`, Exodus, Electrum) tanpa pengiriman ke luar | Hati-hati |
+| `eval(atob(...))`, `exec(base64.b64decode(...))`, PowerShell `IEX ... DownloadString` atau `-EncodedCommand` | Bahaya |
+| Kode hasil javascript-obfuscator (`_0x....` berulang) | Hati-hati, Bahaya kalau juga menjalankan perintah |
+| Kode yang disembunyikan di ujung baris sesudah 150+ spasi | Hati-hati, Bahaya kalau berisi eval/require/URL |
+| `preinstall`/`install`/`postinstall` di `package.json` yang mengunduh atau menjalankan sesuatu; `setup.py` dengan `cmdclass` yang memakai jaringan | Hati-hati, Bahaya kalau dari alamat mencurigakan |
+| `.vscode/tasks.json` dengan `"runOn": "folderOpen"` | Hati-hati, Bahaya kalau mengunduh |
+| `curl ... \| sh` dari IP publik, situs tempel teks, atau tautan pendek (juga di README) | Bahaya |
+| Perintah tersembunyi untuk AI di file server MCP (aturan yang sama dengan audit MCP) | Bahaya |
+| Kunci rahasia tertulis di kode (AWS, GitHub, OpenAI, Slack, PEM berisi, private key hex) | Hati-hati, kuncinya tidak dikutip |
+
+Folder tes, `node_modules`, `vendor`, `dist`, file `.min.js`, komentar, baris pola regex, dan modul `#[cfg(test)]` Rust dilewati supaya alat keamanan dan contoh di tes tidak salah dicap. Aturan ini diuji ke ±50 ribu file sah (node_modules, paket Python, crate Rust) lewat `KORPUS=/folder cargo test --lib uji_korpus -- --ignored --nocapture`.
 
 ## Canary (dompet jebakan)
 
