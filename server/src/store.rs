@@ -1033,6 +1033,30 @@ impl Store {
         Ok(sampai)
     }
 
+    /// Akhir masa langganan audit mendalam agent ini (terakhir dari semua pesanan lunasnya).
+    pub async fn aktif_sampai(&self, target_id: &str) -> Result<Option<DateTime<Utc>>> {
+        let v: Vec<Option<String>> = sqlx::query_scalar(
+            "SELECT aktif_sampai FROM orders WHERE target_id = ? AND paid_at IS NOT NULL",
+        )
+        .bind(target_id)
+        .fetch_all(&self.pool)
+        .await?;
+        Ok(paling_akhir(v))
+    }
+
+    /// Akhir masa langganan agent milik pesanan ini (untuk halaman /daftar sesudah bayar).
+    pub async fn order_aktif_sampai(&self, order_id: &str) -> Result<Option<DateTime<Utc>>> {
+        let target: Option<String> =
+            sqlx::query_scalar("SELECT target_id FROM orders WHERE order_id = ? AND paid_at IS NOT NULL")
+                .bind(order_id)
+                .fetch_optional(&self.pool)
+                .await?;
+        match target {
+            Some(t) => self.aktif_sampai(&t).await,
+            None => Ok(None),
+        }
+    }
+
     /// Lencana hanya untuk rapor dari job `deep` (audit mendalam yang sudah dibayar).
     pub async fn report_has_badge(&self, report: &Report) -> Result<bool> {
         let n: i64 = sqlx::query_scalar(
@@ -1095,6 +1119,13 @@ impl Store {
 /// Audit mendalam yang lunas dicek ulang otomatis sebanyak ini, berjarak [`PANTAU_JEDA`].
 pub const PANTAU_KALI: i64 = 4;
 pub const PANTAU_JEDA: chrono::Duration = chrono::Duration::days(7);
+/// Satu pembayaran audit mendalam = langganan sepanjang ini; lencana kedaluwarsa sesudahnya.
+pub const MASA_AKTIF: chrono::Duration = chrono::Duration::days(30);
+
+/// Masa aktif terakhir dari kumpulan nilai `aktif_sampai` (yang tidak bisa dibaca dilewati).
+fn paling_akhir(nilai: Vec<Option<String>>) -> Option<DateTime<Utc>> {
+    nilai.into_iter().flatten().filter_map(|v| parse_ts(&v).ok()).max()
+}
 
 async fn buat_job_deep(
     tx: &mut sqlx::Transaction<'_, sqlx::Sqlite>,
@@ -1117,6 +1148,24 @@ async fn buat_job_deep(
         return Ok(None);
     };
     let target: Target = serde_json::from_str(&target)?;
+    // Perpanjang sebelum habis: hari yang tersisa tidak hangus.
+    let lama: Vec<Option<String>> = sqlx::query_scalar(
+        "SELECT aktif_sampai FROM orders WHERE target_id = ? AND paid_at IS NOT NULL AND order_id != ?",
+    )
+    .bind(target_id)
+    .bind(order_id)
+    .fetch_all(&mut **tx)
+    .await?;
+    let aktif = paling_akhir(lama).map_or(now, |a| a.max(now)) + MASA_AKTIF;
+    let pantau_kali = ((aktif - now).num_days() / PANTAU_JEDA.num_days()).max(1);
+    // Jadwal cek ulang pesanan lama agent ini diganti jadwal pesanan baru, supaya tidak dobel.
+    sqlx::query(
+        "UPDATE orders SET pantau_sisa = 0, pantau_berikut = NULL WHERE target_id = ? AND order_id != ?",
+    )
+    .bind(target_id)
+    .bind(order_id)
+    .execute(&mut **tx)
+    .await?;
     let id = uuid::Uuid::new_v4().to_string();
     let requester = format!("audit:{}", target.id);
     sqlx::query(
@@ -1131,11 +1180,12 @@ async fn buat_job_deep(
     .execute(&mut **tx)
     .await?;
     sqlx::query(
-        "UPDATE orders SET job_id = ?, pantau_sisa = ?, pantau_berikut = ? WHERE order_id = ?",
+        "UPDATE orders SET job_id = ?, pantau_sisa = ?, pantau_berikut = ?, aktif_sampai = ? WHERE order_id = ?",
     )
     .bind(&id)
-    .bind(PANTAU_KALI)
+    .bind(pantau_kali)
     .bind(ts(now + PANTAU_JEDA))
+    .bind(ts(aktif))
     .bind(order_id)
     .execute(&mut **tx)
     .await?;
@@ -1583,6 +1633,53 @@ mod tests {
         assert_eq!(semua.len(), 4, "empat kali cek ulang, lalu berhenti");
         assert!(semua.iter().all(|j| j.deep && j.requester == "pantau:x-1" && j.target.id == "id-u"));
         assert_eq!(s.pantau_sampai("id-u").await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn langganan_baru_aktif_30_hari_dan_dicek_ulang_4_kali() {
+        let s = store().await;
+        assert_eq!(s.aktif_sampai("id-u").await.unwrap(), None);
+        s.save_order_usdc("x-1", &target("u"), 3_000_000, "0xp:n1", t0()).await.unwrap();
+        assert!(s.settle_order_usdc("x-1", "0xp", "0xtx", t0()).await.unwrap().is_some());
+        assert_eq!(s.aktif_sampai("id-u").await.unwrap(), Some(t0() + Duration::days(30)));
+        assert_eq!(s.order_aktif_sampai("x-1").await.unwrap(), Some(t0() + Duration::days(30)));
+        assert_eq!(s.pantau_sampai("id-u").await.unwrap(), Some(t0() + Duration::days(28)));
+    }
+
+    #[tokio::test]
+    async fn perpanjang_lebih_awal_menambah_sisa_hari_tanpa_pantau_dobel() {
+        let s = store().await;
+        s.save_order_usdc("x-1", &target("u"), 3_000_000, "0xp:n1", t0()).await.unwrap();
+        s.settle_order_usdc("x-1", "0xp", "0xtx1", t0()).await.unwrap();
+        // Dua minggu berlalu: dua cek ulang jalan.
+        let mut semua = Vec::new();
+        for minggu in 1..=2 {
+            semua.extend(s.jadwalkan_pantau(t0() + Duration::days(7 * minggu) + Duration::minutes(5)).await.unwrap());
+        }
+        assert_eq!(semua.len(), 2);
+        // Diperpanjang di hari ke-23 (sisa 7 hari): masa aktif baru dihitung dari akhir yang lama.
+        let t1 = t0() + Duration::days(23);
+        s.save_order_usdc("x-2", &target("u"), 3_000_000, "0xp:n2", t1).await.unwrap();
+        assert!(s.settle_order_usdc("x-2", "0xp", "0xtx2", t1).await.unwrap().is_some());
+        assert_eq!(s.aktif_sampai("id-u").await.unwrap(), Some(t0() + Duration::days(60)));
+        // Sisa 37 hari = 5 cek ulang mingguan dari pesanan baru; jadwal pesanan lama dihentikan.
+        let mut lanjut = Vec::new();
+        for minggu in 1..=8 {
+            lanjut.extend(s.jadwalkan_pantau(t1 + Duration::days(7 * minggu) + Duration::minutes(5)).await.unwrap());
+        }
+        assert_eq!(lanjut.len(), 5);
+        assert!(lanjut.iter().all(|j| j.requester == "pantau:x-2"));
+    }
+
+    #[tokio::test]
+    async fn langganan_yang_lewat_tidak_menambah_hari_lama() {
+        let s = store().await;
+        s.save_order_usdc("x-1", &target("u"), 3_000_000, "0xp:n1", t0()).await.unwrap();
+        s.settle_order_usdc("x-1", "0xp", "0xtx1", t0()).await.unwrap();
+        let t1 = t0() + Duration::days(45);
+        s.save_order_usdc("x-2", &target("u"), 3_000_000, "0xp:n2", t1).await.unwrap();
+        s.settle_order_usdc("x-2", "0xp", "0xtx2", t1).await.unwrap();
+        assert_eq!(s.aktif_sampai("id-u").await.unwrap(), Some(t1 + Duration::days(30)));
     }
 
     #[tokio::test]
