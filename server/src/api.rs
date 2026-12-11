@@ -1167,7 +1167,7 @@ async fn x402_well_known(State(st): State<AppState>) -> Response {
         "resources": [{
             "url": format!("{}/api/x402/audit", st.public_base_url.trim_end_matches('/')),
             "method": "POST",
-            "description": "Deep security audit of an AI agent (MCP server, A2A agent, ERC-8004 NFT, Hugging Face Space, GitHub repo or web chat). Body: {\"link\": \"<agent link>\"}. Returns orderId and statusUrl; poll statusUrl until job.reportId is set.",
+            "description": "Deep security audit of an AI agent (MCP server, A2A agent, ERC-8004 NFT, Hugging Face Space, GitHub repo or web chat). Body: {\"link\": \"<agent link>\"}. Returns orderId and statusUrl; poll statusUrl until job.reportId is set. One payment is a 30-day subscription: a deep audit now, weekly re-checks, and a badge on the report until aktifSampai (in statusUrl). Paying again for the same agent adds 30 days.",
             "mimeType": "application/json",
             "accepts": [x.persyaratan()],
         }],
