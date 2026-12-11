@@ -1,0 +1,54 @@
+---
+// Panel potret: tokoh (WebP animasi transparan) di depan bingkai, kepalanya menembus garis bingkai atas,
+// awan pucat mengalir di dalam bingkai, garis kecepatan berdenyut di sekeliling. Masuk saat digulir lewat
+// comic-ink.ts (.pt/.pt-panel), parallax pointer lewat data-dalam.
+import { awan, kecepatan } from '../data/ink';
+import VideoAlfa from './VideoAlpha.astro';
+/** video: dasar nama berkas animasi tokoh, mis. '/comic/portrait-32' (-> .webm, .webp, -poster.webp) */
+interface Props { bab: number; judul: string; alt: string; video: string; tinggi?: number }
+const { bab, judul, alt, video, tinggi = 240 } = Astro.props;
+const id = `pp-${bab}`;
+const aw = awan(1600, 700, 41, 0.55), aw2 = awan(1600, 700, 57, 0.7);
+---
+<section class="pt pp" data-bab={bab} data-miring="0.8" style={`--tinggi:${tinggi}svh`} aria-labelledby={id}>
+  <h2 id={id} class="sembunyi">{judul}</h2>
+  <div class="pt-lekat">
+    <svg class="pp-garis" data-dalam="0.3" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true" set:html={kecepatan(1000, 1000, 30, 13)}></svg>
+    <div class="pt-panel pp-panel" data-dalam="0.6" data-bingkai>
+      <div class="pp-dalam" aria-hidden="true">
+        <svg class="pp-awan a1" viewBox="0 0 3200 700" preserveAspectRatio="none"><path d={aw.badan} fill="#dcd8ce" /><path d={aw.badan} fill="#dcd8ce" transform="translate(1600 0)" /></svg>
+        <svg class="pp-awan a2" viewBox="0 0 3200 700" preserveAspectRatio="none"><path d={aw2.badan} fill="#d1ccc0" /><path d={aw2.badan} fill="#d1ccc0" transform="translate(1600 0)" /></svg>
+      </div>
+      <i class="pp-tepi kiri"></i><i class="pp-tepi kanan"></i><i class="pp-tepi bawah"></i><i class="pp-tepi atas"></i>
+      <div class="pp-tokoh"><VideoAlfa webm={`${video}.webm`} webp={`${video}.webp`} poster={`${video}-poster.webp`} alt={alt} lebar={528} tinggi={804} /></div>
+    </div>
+    <slot />
+  </div>
+</section>
+
+<style is:global>
+.pp .pt-panel.pp-panel{background:#ebe8df;aspect-ratio:.6;height:min(60svh,110vw);width:auto;margin-top:14svh}
+.pp .pt-panel.pp-panel::after{content:none}
+.pp-dalam{position:absolute;inset:0;overflow:hidden;background:#ebe8df}
+.pp-awan{position:absolute;left:0;width:200%;animation:alir linear infinite}
+.pp-awan.a1{bottom:18%;height:46%;animation-duration:38s;opacity:.9}
+.pp-awan.a2{bottom:-6%;height:40%;animation-duration:24s}
+/* garis bingkai tinta di belakang tokoh */
+.pp-tepi{position:absolute;background:var(--tinta);filter:url(#goyang-k);z-index:1}
+.pp-tepi.kiri{left:-2px;top:-2px;bottom:-2px;width:4px}
+.pp-tepi.kanan{right:-2px;top:-2px;bottom:-2px;width:4px}
+.pp-tepi.bawah{left:-2px;right:-2px;bottom:-2px;height:4px}
+.pp-tepi.atas{left:-2px;right:-2px;top:-2px;height:4px}
+/* tokoh lebih besar dari panel: kepala keluar di atas, terpotong di garis bawah */
+/* tokoh di depan bingkai: kepala keluar di atas, topi meluber ke kanan, ujung bawah gambar yang kasar
+   diturunkan di bawah garis bingkai lalu dipotong */
+.pp-tokoh{position:absolute;left:-1%;right:-41%;bottom:-8%;aspect-ratio:394/600;clip-path:inset(-60% -60% 6.5% -60%);z-index:3;pointer-events:none}
+.pp-tokoh img,.pp-tokoh video{width:100%;height:100%;display:block;object-fit:contain}
+.pp-garis{position:absolute;inset:0;margin:auto;width:min(110vw,1100px);height:min(96svh,1000px);animation:denyut 5s ease-in-out infinite}
+.pp-garis path{animation:redup 3.6s ease-in-out infinite alternate}
+.pp-garis path:nth-child(3n){animation-delay:-1.2s}.pp-garis path:nth-child(3n+1){animation-delay:-2.4s}
+@keyframes denyut{50%{transform:scale(1.02)}}
+@keyframes redup{from{opacity:.95}to{opacity:.45}}
+@media (max-width:700px){.pp .pt-panel.pp-panel{height:48svh;margin-top:10svh}.pp-tokoh{left:-2%;right:-30%}}
+@media (prefers-reduced-motion:reduce){.pp-awan,.pp-garis,.pp-garis path{animation:none}}
+</style>

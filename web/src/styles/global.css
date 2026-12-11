@@ -1,5 +1,5 @@
 @font-face{font-family:"DM Serif Display";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/dmserif-display.v2.woff2) format("woff2")}
-/* bagian akhir beranda (Akhir.astro), semua OFL: Imbue (judul ramping), Gloock (vonis raksasa), Archivo lebar (label) */
+/* bagian akhir beranda (Outro.astro), semua OFL: Imbue (judul ramping), Gloock (vonis raksasa), Archivo lebar (label) */
 @font-face{font-family:"Imbue";font-style:normal;font-weight:600;font-display:swap;src:url(/fonts/imbue-600.v1.woff2) format("woff2")}
 @font-face{font-family:"Gloock";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/gloock.v1.woff2) format("woff2")}
 @font-face{font-family:"Plex Mono";font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/plexmono-400.v1.woff2) format("woff2")}
@@ -509,7 +509,7 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
 }
 .tenang .pt [data-masuk],.tenang .pt-panel{opacity:1}
 
-/* Bingkai tinta panel besar (scripts/bingkai-tinta.ts) */
+/* Bingkai tinta panel besar (scripts/ink-frame.ts) */
 .bingkai-tinta{position:absolute;left:-24px;top:-24px;width:calc(100% + 48px);height:calc(100% + 48px);overflow:visible;pointer-events:none;z-index:3}
 .bingkai-js .pt-panel.berbingkai::after{content:none}
 .bingkai-js .pp-panel .pp-tepi{display:none}
@@ -517,8 +517,8 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
 .bingkai-js .tg-bingkai{display:none}
 .bingkai-js .pmb-tepi{border:none;filter:none}
 
-/* bagian di luar layar: animasi CSS dijeda (komik-tinta.ts) */
-/* .luar-layar (komik-tinta.ts) sengaja TANPA aturan CSS: animasi berbasis waktu di bagian luar layar dijeda lewat
+/* bagian di luar layar: animasi CSS dijeda (comic-ink.ts) */
+/* .luar-layar (comic-ink.ts) sengaja TANPA aturan CSS: animasi berbasis waktu di bagian luar layar dijeda lewat
    Web Animations API. Dulu '.luar-layar *{animation-play-state:paused}' menghitung ulang gaya SELURUH isi bagian
    tiap ganti bab (sentakan di batas bab, terasa di HP) dan ikut membekukan animasi gulir (panel Bab 4 melompat). */
 
@@ -527,7 +527,7 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
 }
 
 /* Animasi masuk digerakkan gulir langsung oleh browser (compositor), sinkron dengan jari/roda tanpa menunggu JS.
-   Rentang sama dengan komik-tinta.ts: p = kemajuan bagian lengket (contain 0%..100%), komponen masuk pada
+   Rentang sama dengan comic-ink.ts: p = kemajuan bagian lengket (contain 0%..100%), komponen masuk pada
    p = --a .. --a + --w dengan ease-out kubik. Hanya aktif kalau didukung (kelas .stl dipasang JS); selain itu JS. */
 @supports (animation-timeline: view()) {
   .stl .pmb,.stl .pt{view-timeline-name:--bagian;view-timeline-axis:block}
@@ -551,7 +551,7 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
 }
 @keyframes panel-hp{from{translate:0 17svh}to{translate:0 -13svh}}
 
-/* Komponen kecil: masuk sekali (transisi waktu, compositor) saat .tampil dipasang komik-tinta.ts, lalu diam. */
+/* Komponen kecil: masuk sekali (transisi waktu, compositor) saat .tampil dipasang comic-ink.ts, lalu diam. */
 .pt [data-masuk],.masuk-css{opacity:0;transform:translate(var(--dx,0px),var(--dy,50px)) rotate(var(--rot,0deg));
   transition:opacity .4s ease-out,transform .55s cubic-bezier(.22,1,.36,1);will-change:transform,opacity}
 .pt [data-dari=kiri]{--dx:-70px;--dy:0px;--rot:-2deg}
@@ -572,7 +572,7 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
 /* masuk berurutan begitu terlihat (jeda diisi JS per urutan) */
 .pt [data-masuk],.masuk-css{transition-delay:var(--jeda,0s)}
 .pt [data-masuk]:not(.tampil),.masuk-css:not(.tampil){transition-delay:0s}
-/* digulir cepat (komik-tinta.ts): langsung tampil, tanpa fade/jeda */
+/* digulir cepat (comic-ink.ts): langsung tampil, tanpa fade/jeda */
 .pt [data-masuk].langsung,.masuk-css.langsung{transition:none!important}
 
 /* HP: bab 2-5 TIDAK menempel. Bagian setinggi panelnya sendiri dan bergulir 1:1 mengikuti jari seperti halaman
@@ -604,7 +604,7 @@ body:has(.rapor-meja) main.bungkus{width:min(100% - 2rem,82rem)}
 @keyframes awan-kiri{from{transform:translateX(8%) scale(1.06)}to{transform:translateX(-48%) scale(.95)}}
 @keyframes awan-kanan{from{transform:translateX(-8%) scale(1.05)}to{transform:translateX(46%) scale(.95)}}
 
-/* Bab portal: lantai berarsir memusat + angin, lingkaran merah berdenyut (efek kelip gerak.ts) */
+/* Bab portal: lantai berarsir memusat + angin, lingkaran merah berdenyut (efek kelip motion.ts) */
 .lantai-portal{height:auto;aspect-ratio:1000/170;pointer-events:none;opacity:.8}
 .angin-portal{height:100%;pointer-events:none}
 
@@ -613,11 +613,11 @@ html.lenis,html.lenis body{height:auto}
 .lenis.lenis-smooth{scroll-behavior:auto!important}
 .lenis.lenis-stopped{overflow:hidden}
 
-/* gambar/video adegan disembunyikan sampai selesai dimuat (komik-tinta.ts), lalu pudar masuk */
+/* gambar/video adegan disembunyikan sampai selesai dimuat (comic-ink.ts), lalu pudar masuk */
 .pmb img,.pt img,.pmb video,.pt video{transition:opacity .35s ease-out}
 .muat{opacity:0!important}
 
-/* Layar muat beranda (scripts/pemuat.ts): hanya tampil kalau JS jalan (kelas .memuat dipasang skrip inline di head).
+/* Layar muat beranda (scripts/loader.ts): hanya tampil kalau JS jalan (kelas .memuat dipasang skrip inline di head).
    Angka 0-100 mengikuti aset yang benar-benar selesai dimuat; di 100 layar tersibak ke atas dengan tepi tinta. */
 .pemuat{display:none}
 .memuat .pemuat,.pemuat.pergi{display:grid}
@@ -647,7 +647,7 @@ html.lenis,html.lenis body{height:auto}
 .kh-ket{color:#a9a49b;font-size:.7rem}
 @media (max-width:700px){.kaki-hitam{flex-direction:column;gap:2rem;padding:6svh 6vw 10svh}}
 
-/* penghalang ringan penyalinan aset (lihat scripts/jaga-desain.ts) */
+/* penghalang ringan penyalinan aset (lihat scripts/design-guard.ts) */
 img,video,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:none}
 .hak-cipta{font-size:.72rem;opacity:.7;margin:.6rem 0 0;max-width:46rem;text-align:center}
 .pemilik-ulang{display:flex;gap:.45rem;align-items:center;font-size:.78rem;margin:.35rem 0 0;cursor:pointer}
@@ -660,18 +660,18 @@ img,video,canvas{-webkit-user-drag:none;user-select:none;-webkit-touch-callout:n
 .contoh button{font:inherit;font-size:.78rem;line-height:1.2;color:inherit;background:transparent;border:1px solid currentColor;padding:.2rem .55rem;cursor:pointer}
 .contoh button:hover,.contoh button:focus-visible{text-decoration:underline;text-underline-offset:3px;outline:none;border-width:2px;padding:calc(.2rem - 1px) calc(.55rem - 1px)}
 
-/* penanda gulir tinta (gulir-tinta.ts): scrollbar bawaan disembunyikan hanya kalau skripnya jalan di layar ber-mouse */
+/* penanda gulir tinta (scroll-ink.ts): scrollbar bawaan disembunyikan hanya kalau skripnya jalan di layar ber-mouse */
 html.gulir-kustom{scrollbar-width:none}
 html.gulir-kustom::-webkit-scrollbar{display:none}
 .gulir-tinta{position:fixed;top:0;right:0;bottom:0;width:26px;z-index:40;display:none}
 html.gulir-kustom .gulir-tinta:not([hidden]){display:block}
-.gt-jempol{position:absolute;top:0;right:-1px;width:28px;height:124px;cursor:grab;will-change:transform;touch-action:none;background:url(/komik/jempol-tinta-v2.webp) 0 0/224px 248px no-repeat;animation:gt-didih .66s steps(8) infinite}
+.gt-jempol{position:absolute;top:0;right:-1px;width:28px;height:124px;cursor:grab;will-change:transform;touch-action:none;background:url(/comic/thumb-ink-v2.webp) 0 0/224px 248px no-repeat;animation:gt-didih .66s steps(8) infinite}
 @keyframes gt-didih{to{background-position-x:-224px}}
 .gulir-tinta.seret .gt-jempol{cursor:grabbing}
 /* bentuk goresan kuas sama di semua latar: hitam di terang/merah, merah di gelap (baris 2 lembar sprite) */
 .gulir-tinta[data-latar=gelap] .gt-jempol{background-position-y:-124px}
 @media (prefers-reduced-motion:reduce){.gt-jempol{animation:none}}
-/* logo kop mengikuti latar di bawahnya (data-latar diisi gulir-tinta.ts) */
+/* logo kop mengikuti latar di bawahnya (data-latar diisi scroll-ink.ts) */
 .kop .logo[data-latar]{transition:color .3s}
 .kop .logo[data-latar] svg{transition:color .3s}
 .kop .logo[data-latar=terang]{color:var(--tinta)}
@@ -683,7 +683,7 @@ html.gulir-kustom .gulir-tinta:not([hidden]){display:block}
 /* kop dan tombol suara bergeser sedikit dari tepi kanan supaya tidak menempel ke penanda gulir */
 html.gulir-kustom .kop{padding-right:calc(clamp(.8rem,3vw,1.6rem) + 14px)}
 html.gulir-kustom .suara{right:calc(1.1rem + 14px)}
-/* logo terbalik per piksel (gulir-tinta.ts): huruf asli transparan, lapisan backdrop-filter bertopeng huruf + lingkar hidung */
+/* logo terbalik per piksel (scroll-ink.ts): huruf asli transparan, lapisan backdrop-filter bertopeng huruf + lingkar hidung */
 .logo{position:relative}
 .logo-balik{position:absolute;inset:-6px;pointer-events:none;display:none;-webkit-backdrop-filter:grayscale(1) invert(1) contrast(40);backdrop-filter:grayscale(1) invert(1) contrast(40);-webkit-mask:var(--topeng) 0 0/100% 100% no-repeat;mask:var(--topeng) 0 0/100% 100% no-repeat}
 html.logo-balik-aktif .logo-balik{display:block}
@@ -852,7 +852,7 @@ body:has(.tk-papan) .dft-kepala .lead{max-width:40rem;margin-inline:auto;color:#
 .ak-salah{color:var(--merah);font-weight:700}
 .ak-ket{margin:1rem 0 0;font-size:.85rem;color:var(--abu)}
 @media(max-width:520px){.ak-tabel{font-size:.85rem}.ak-tabel th:nth-child(2),.ak-tabel td:nth-child(2){display:none}}
-/* Kartu "Sniff sedang mengendus" selama pengecekan (scripts/endus.ts) */
+/* Kartu "Sniff sedang mengendus" selama pengecekan (scripts/sniffing.ts) */
 .endus{--kertas-e:#F4F1EA;margin:.9rem auto 0;max-width:40rem;padding:1rem 1.15rem .85rem;background:var(--kertas-e) var(--noise);color:var(--tinta);border:2.5px solid var(--tinta);box-shadow:6px 7px 0 rgba(0,0,0,.55);text-align:left;font-family:var(--badan);animation:endus-masuk .35s cubic-bezier(.2,.9,.3,1.2) both}
 @keyframes endus-masuk{from{opacity:0;transform:translateY(-10px) rotate(-1deg)}to{opacity:1;transform:none}}
 .endus-kepala{display:grid;grid-template-columns:auto 1fr auto;gap:.85rem;align-items:center}
@@ -895,7 +895,7 @@ body:has(.tk-papan) .dft-kepala .lead{max-width:40rem;margin-inline:auto;color:#
 .endus-tanda svg{position:absolute}
 /* Selama kartu tampil, teks status hanya untuk pembaca layar (kartunya sudah menjelaskan). */
 .endus + .status{position:absolute!important;width:1px!important;height:1px!important;margin:-1px!important;padding:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap!important;border:0!important;min-height:0!important}
-/* Pesan setelah kembali dari rapor (scripts/cek.ts siapLagi) */
+/* Pesan setelah kembali dari rapor (scripts/check.ts siapLagi) */
 .status.kembali{font-weight:400;animation:endus-muncul .4s ease both}
 .status.kembali a{color:inherit;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
 /* Langganan audit mendalam di rapor: lencana kedaluwarsa + tombol perpanjang */

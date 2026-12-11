@@ -1,0 +1,135 @@
+---
+// Bab vonis (meniru koreografi santionispirits sesudah halaman empat panel):
+//  1. peralihan: dari kertas, tinta garis vertikal naik makin rapat sampai hitam pekat (kanvas WebGL sekali
+//     gambar, scripts/ink-rise.ts)
+//  2. aula pilar merah-hitam = bingkai setinggi layar yang menempel. Kamera mula-mula melihat bagian ATAS aula (lampu
+//     di bawah layar), lalu turun pelan (~1/3 kecepatan gulir, scroll timeline di compositor) sampai altar dan
+//     lantai terlihat, seperti referensi. Aula TIDAK ikut parallax mouse (translate per frame + animasi gulir =
+//     patah-patah di GPU laptop).
+//  3. panel mata lewat dengan kecepatan gulir biasa (tanpa ditahan), masuk dari bawah selagi kamera masih di atas,
+//     melintasi tengah atas di atas altar; iris melirik + kelopak berkedip. Lampu Bahaya menyala saat kotak cerita
+//     terakhir tampil (:has, tanpa JS).
+//  4. detektif tampak belakang MENYATU dengan aula (animasi kamera yang sama, tidak bergeser sendiri terhadap
+//     lantai): di awal ada di bawah layar (kamera masih melihat atas aula), tampak dari bawah saat kamera turun,
+//     berakhir di kiri bawah dengan kepala di tengah layar.
+// HP: sama seperti desktop (referensi di HP juga menempel), aula dipotong tegak di sekitar altar.
+// Slot: kotak cerita / inset (.taruh) berkoordinat terhadap wadah aula.
+interface Props { bab: number; judul: string; alt: string }
+const { bab, judul, alt } = Astro.props;
+const id = `vn-${bab}`;
+---
+<section class="pt vn" data-bab={bab} aria-labelledby={id}>
+  <h2 id={id} class="sembunyi">{judul}</h2>
+  <div class="vn-tinta" aria-hidden="true"><canvas class="tinta-naik"></canvas></div>
+  <div class="vn-wadah">
+    <div class="vn-aula">
+      <div class="vn-panggung">
+        <picture>
+          <img class="muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/comic/verdict-hall.webp"
+            width="1800" height="1571" alt={alt} loading="lazy" decoding="sync" />
+        </picture>
+        <!-- aula hidup (scripts/hall-gl.ts): tinta mendidih, bayangan lantai merayap, mouse = kamera menoleh -->
+        <canvas class="vn-aula-gl" data-aula="/comic/verdict-hall.webp" aria-hidden="true"></canvas>
+        <div class="vn-lampu" aria-hidden="true"><i class="aman"></i><i class="hati"></i><i class="bahaya"></i></div>
+        <!-- detektif DI DALAM gambar aula: satu lapisan yang digeser kamera, jadi tidak bergeser sendiri terhadap lantai -->
+        <div class="vn-tokoh" data-dalam="1.3">
+          <picture>
+            <source media="(max-width:700px)" srcset="/comic/verdict-figure-small.webp" />
+            <img class="muat" onload="this.classList.remove('muat')" onerror="this.classList.remove('muat')" src="/comic/verdict-figure.webp"
+              width="874" height="1980" alt="Detektif bermantel dan bertopi fedora dilihat dari belakang, menatap altar di ujung aula" loading="lazy" decoding="sync" />
+          </picture>
+        </div>
+      </div>
+    </div>
+    <slot />
+  </div>
+</section>
+
+<style is:global>
+/* --A = tinggi gambar aula selebar layar (1800x1571). Wadah = 270svh: bingkai aula (100svh) menempel selama
+   170svh gulir; panel mata dan kotak cerita lewat di atasnya dengan kecepatan gulir biasa, kamera turun pelan,
+   detektif ikut aula (selalu ada yang bergerak, tidak ada gulir yang terasa menunggu). */
+.vn{--A:calc(100vw * 1571 / 1800);height:auto!important;background:#141110;overflow-x:clip}
+.vn-tinta{position:relative;height:120svh;background:linear-gradient(#efede6 12%,#8c8a85 55%,#141110 90%)}
+/* kanvas seukuran layar menempel di bloknya (ink-rise.ts menggeser medan sesuai posisinya) */
+.vn-tinta canvas{position:sticky;top:0;width:100%;height:min(100svh,100%);display:block;opacity:0}
+.vn-tinta canvas.siap{opacity:1}
+.vn-wadah{position:relative;height:270svh;overflow:clip;view-timeline-name:--vonis;view-timeline-axis:block}
+.vn-aula{position:sticky;top:0;height:100svh;overflow:hidden;background:#141110}
+/* tepi atas bingkai memudar ke hitam (menyambung dasar tinta di atasnya, puncak pilar gelap seperti referensi) */
+.vn-aula::after{content:'';position:absolute;left:0;right:0;top:0;height:24svh;z-index:2;pointer-events:none;
+  background:linear-gradient(#141110 0%,rgba(20,17,16,.92) 22%,rgba(20,17,16,.55) 55%,rgba(20,17,16,0) 100%)}
+/* kotak gambar aula; posisi AKHIR kamera: lampu di 48% tinggi layar (paling atas yang masih menutup dasar layar
+   16:10), awalnya 62svh lebih bawah. Puncak gambar hitam pekat, jadi celah di atas saat awal tidak terlihat. */
+.vn-panggung{position:absolute;left:-1.2vw;width:102.4vw;height:calc(var(--A) * 1.024);top:calc(48svh - var(--A) * .6518);will-change:transform}
+.vn-panggung img{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover}
+.vn-aula-gl{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .3s}
+.vn-aula-gl.siap{opacity:1}
+/* tiga lampu vonis di atas altar (koordinat gambar aula): Aman, Hati-hati, Bahaya */
+.vn-lampu{position:absolute;left:47.5%;width:4.4%;top:61.5%;height:4.3%;display:flex;justify-content:space-between;align-items:flex-end}
+.vn-lampu i{position:relative;width:21%;height:78%;border-radius:30% 30% 12% 12%/18% 18% 6% 6%;background:var(--c);box-shadow:0 0 .5vw .05vw var(--c);
+  transition:opacity .6s ease-out,box-shadow .6s ease-out}
+.vn-lampu i::before{content:'';position:absolute;left:30%;width:40%;top:-26%;height:28%;border-radius:2px 2px 0 0;background:var(--c)}
+.vn-lampu .aman{--c:#9fe0ab}
+.vn-lampu .hati{--c:#f2d877}
+.vn-lampu .bahaya{--c:#fff0e4}
+/* vonis keluar: lampu Bahaya menyala, dua lainnya meredup (denyut pelan, bukan kedip) */
+.vn:has(.vn-c3.tampil) .vn-lampu i:not(.bahaya){opacity:.3;box-shadow:none}
+.vn:has(.vn-c3.tampil) .vn-lampu .bahaya{box-shadow:0 0 1vw .3vw #ff6a4a,0 0 3.2vw 1.2vw rgba(255,70,40,.5);animation:vn-denyut 3s ease-in-out infinite}
+@keyframes vn-denyut{50%{box-shadow:0 0 1.4vw .45vw #ff6a4a,0 0 4.4vw 1.8vw rgba(255,70,40,.62)}}
+/* detektif tampak belakang (di dalam .vn-panggung): posisi akhir kamera di kiri bawah layar (16vw, 38svh) =
+   topi sampai pinggang terlihat seperti tokoh referensi; di awal (kamera 62svh lebih atas) seluruhnya di bawah
+   layar. Koordinat = posisi layar dikurangi posisi panggung (left -1.2vw, top 48svh - A * .6518). */
+.vn-tokoh{position:absolute;z-index:3;left:17.2vw;top:calc(var(--A) * .6518 - 10svh);height:100svh;aspect-ratio:874/1980}
+.vn-tokoh img{width:100%;height:100%;display:block}
+/* inset mata hidup: wajah dengan bola mata kosong + lapisan bola mata (topeng alfa) berisi iris dan kelopak */
+/* panel mata ikut gulir 1:1 (tanpa sticky, tanpa efek meluncur, tanpa ikut mouse) */
+.vn-mata-jalur{pointer-events:none}
+.vn-mata-lekat{position:relative;width:min(52vw,920px);margin-inline:auto;pointer-events:auto}
+.vn .inset-tinta.vn-mata{position:relative;width:100%}
+.vn .cerita.vn-c2{left:auto;right:-6%;top:calc(100% + 3svh);width:min(26vw,22rem)}
+.vn-mata{aspect-ratio:1500/430;box-shadow:6px 6px 0 rgba(0,0,0,.55)}
+.vn-mata>picture>img{width:100%;height:100%;display:block;object-fit:cover}
+.vn-bola{position:absolute;inset:0;overflow:hidden;-webkit-mask:url(/comic/verdict-eyeball.webp) 0 0/100% 100% no-repeat;mask:url(/comic/verdict-eyeball.webp) 0 0/100% 100% no-repeat}
+.vn-iris{position:absolute;width:5.7333%;height:20%;display:block;animation:vn-lirik 7.6s infinite;will-change:transform}
+.vn-iris.ki{left:33.0667%;top:42.7907%}
+.vn-iris.ka{left:59.9333%;top:42.5581%}
+/* kelopak atas (tinta) per mata: turun menutup bola mata sebentar lalu naik lagi */
+.vn-kelopak{position:absolute;width:9%;height:32%;background:#141110;border-radius:0 0 50% 50%/0 0 34% 34%;transform:translateY(-104%);animation:vn-kedip 5.2s infinite;will-change:transform}
+.vn-kelopak.ki{left:31.4%;top:37.2%}
+.vn-kelopak.ka{left:58.3%;top:37%}
+/* lirikan kiri-kanan saja (tanpa naik-turun): pindah cepat tapi mulus, lalu diam beberapa saat */
+@keyframes vn-lirik{
+  0%,11%{transform:translateX(0);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  14%,29%{transform:translateX(-21%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  32%,47%{transform:translateX(19%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  50%,58%{transform:translateX(7%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  61%,74%{transform:translateX(0);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  77%,88%{transform:translateX(-15%);animation-timing-function:cubic-bezier(.45,0,.2,1)}
+  91%,100%{transform:translateX(0)}}
+@keyframes vn-kedip{
+  0%,90%{transform:translateY(-104%);animation-timing-function:cubic-bezier(.5,0,.8,.4)}
+  93%{transform:translateY(0);animation-timing-function:cubic-bezier(.2,.6,.5,1)}
+  97%,100%{transform:translateY(-104%)}}
+/* kamera turun pelan selama bingkai menempel (contain = wadah menutupi layar penuh = fase menempel); detektif ada
+   di dalam panggung, jadi ikut tergeser bersama aula sebagai satu lapisan */
+@supports (animation-timeline: view()) {
+  .stl .vn-panggung{animation:vn-kamera linear both;animation-timeline:--vonis;animation-range:contain 0% contain 100%}
+}
+@keyframes vn-kamera{from{transform:translateY(62svh)}to{transform:none}}
+/* HP (seperti referensi di HP): sama-sama bingkai setinggi layar yang menempel, aula dipotong tegak di sekitar
+   altar (gambar 370vw, tengahnya = altar), panel mata diam di atas altar, detektif besar dari kiri bawah */
+@media (max-width:700px){
+  .vn-tinta{height:70svh}
+  .vn{--A:calc(370vw * 1571 / 1800)}
+  .vn-panggung{left:calc(50vw - 185vw);width:370vw;height:var(--A);top:calc(48svh - var(--A) * .6365)}
+  .vn-aula::after{height:18svh}
+  /* layar -23vw, 40svh; panggung HP: left -135vw, top 48svh - A * .6365 */
+  .vn-tokoh{left:112vw;top:calc(var(--A) * .6365 - 8svh);height:66svh}
+  .vn-mata-lekat{width:92vw}
+  .vn .cerita.vn-c2{left:18vw;right:auto;width:74vw}
+  .vn-lampu i{box-shadow:0 0 6px 1px var(--c)}
+  .vn:has(.vn-c3.tampil) .vn-lampu .bahaya{box-shadow:0 0 8px 3px #ff6a4a,0 0 22px 8px rgba(255,70,40,.5);animation:none}
+}
+@media (prefers-reduced-motion:reduce){.vn-lampu .bahaya,.vn-iris,.vn-kelopak,.vn-panggung{animation:none!important}}
+</style>

@@ -1,7 +1,7 @@
 ---
 import '../styles/global.css';
-import Kaca from '../components/Kaca.astro';
-import Hidung from '../components/Hidung.astro';
+import Kaca from '../components/Magnifier.astro';
+import Hidung from '../components/Nose.astro';
 
 interface Props {
   title?: string;
@@ -15,7 +15,7 @@ interface Props {
   jsonLd?: object[];
   /** Beranda: kop di atas latar gelap. */
   gelap?: boolean;
-  /** Layar muat 0-100: halaman baru terbuka setelah semua gambar/video/font beranda selesai dimuat (scripts/pemuat.ts). */
+  /** Layar muat 0-100: halaman baru terbuka setelah semua gambar/video/font beranda selesai dimuat (scripts/loader.ts). */
   pemuat?: boolean;
 }
 const { title = '', description = '', path = '/', image = '/og/bahaya.png', noindex = false, bare = false, jsonLd = [], gelap = false, pemuat = false } = Astro.props;
@@ -25,7 +25,7 @@ const url = base + path;
 let benih = 7;
 const acak = (): number => { benih = (benih * 1664525 + 1013904223) >>> 0; return benih / 4294967296; };
 const gerigi = ['0% 0%', ...Array.from({ length: 41 }, (_, i) => `${(i * 2.5).toFixed(1)}% ${(15 + acak() * 85).toFixed(0)}%`), '100% 0%'].join(',');
-// versi bahasa: halaman statis yang juga dibuat dalam bahasa Inggris oleh scripts/terjemah.mjs (RUTE di sana)
+// versi bahasa: halaman statis yang juga dibuat dalam bahasa Inggris oleh scripts/translate.mjs (RUTE di sana)
 const adaEn = !noindex && ['/', '/daftar', '/ekstensi', '/akurasi'].includes(path);
 const urlEn = base + (path === '/' ? '/en' : '/en' + path);
 ---
@@ -123,8 +123,8 @@ const urlEn = base + (path === '/' ? '/en' : '/en' + path);
       </footer>
     )}
     <div class="gulir-tinta" aria-hidden="true" hidden><div class="gt-jempol"></div></div>
-    <script>import "../scripts/cek.ts";</script>
-    <script>import "../scripts/gulir-tinta.ts";</script>
-    <script>import "../scripts/jaga-desain.ts";</script>
+    <script>import "../scripts/check.ts";</script>
+    <script>import "../scripts/scroll-ink.ts";</script>
+    <script>import "../scripts/design-guard.ts";</script>
   </body>
 </html>
