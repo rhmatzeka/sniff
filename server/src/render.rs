@@ -60,6 +60,12 @@ struct ReportTpl {
     anchor_url: Option<String>,
     share_title: String,
     badge: bool,
+    /// Lencana masih berlaku: tanggal akhir langganan.
+    badge_sampai: Option<String>,
+    /// Lencana sudah kedaluwarsa: tanggal langganan berakhir.
+    badge_basi: Option<String>,
+    /// Link /daftar untuk memperpanjang, kalau langganan tinggal <= 7 hari atau sudah lewat.
+    perpanjang: Option<String>,
     /// Tanggal cek ulang mingguan terakhir kalau agent sedang dipantau audit mendalam.
     pantau: Option<String>,
     /// Rapor dari ekstensi Sniff (balasan dibaca di browser pengguna): pita peringatan.
@@ -291,17 +297,19 @@ pub fn render_report_with_badge(
     base_url: &str,
     owner_badge: bool,
 ) -> RenderedReport {
-    render_report_lengkap(r, hidden, base_url, owner_badge, None)
+    render_report_lengkap(r, hidden, base_url, owner_badge, None, None)
 }
 
 /// Seperti [`render_report_with_badge`], ditambah `pantau`: tanggal cek ulang mingguan terakhir kalau
-/// agent ini sedang dipantau audit mendalam.
+/// agent ini sedang dipantau audit mendalam, dan `aktif_sampai`: akhir langganan audit mendalam agent
+/// ini. Lewat dari tanggal itu lencananya kedaluwarsa.
 pub fn render_report_lengkap(
     r: Option<&Report>,
     hidden: bool,
     base_url: &str,
     owner_badge: bool,
     pantau: Option<chrono::DateTime<chrono::Utc>>,
+    aktif_sampai: Option<chrono::DateTime<chrono::Utc>>,
 ) -> RenderedReport {
     let Some(r) = r else {
         return notice(
@@ -338,6 +346,9 @@ pub fn render_report_lengkap(
         &image,
     );
     let uji_akun = r.uji.is_some();
+    let kini = chrono::Utc::now();
+    let lencana = owner_badge && r.verdict == Verdict::Aman && !uji_akun;
+    let basi = aktif_sampai.is_some_and(|t| t <= kini);
     let stolen = r.findings.iter().any(|f| f.code == "canary_dicuri");
     let explorer = crate::agents::erc8004::explorer(r.chain_id.unwrap_or(CHAIN_LAMA));
     let tpl = ReportTpl {
@@ -375,8 +386,17 @@ pub fn render_report_lengkap(
             .zip(explorer)
             .map(|(t, e)| format!("{e}/tx/{t}")),
         share_title: title,
-        badge: owner_badge && r.verdict == Verdict::Aman && !uji_akun,
-        pantau: pantau.map(|t| t.format("%d-%m-%Y").to_string()),
+        badge: lencana && !basi,
+        badge_sampai: aktif_sampai.filter(|_| lencana && !basi).map(|t| t.format("%d-%m-%Y").to_string()),
+        badge_basi: aktif_sampai.filter(|_| lencana && basi).map(|t| t.format("%d-%m-%Y").to_string()),
+        perpanjang: aktif_sampai
+            .filter(|t| !uji_akun && *t - kini <= chrono::Duration::days(7))
+            .map(|_| {
+                let link = r.target.url.as_deref().unwrap_or(&r.target.canonical);
+                let q: String = url::form_urlencoded::byte_serialize(link.as_bytes()).collect();
+                format!("/daftar?link={q}")
+            }),
+        pantau: pantau.filter(|_| !basi).map(|t| t.format("%d-%m-%Y").to_string()),
         uji_akun,
         ekstensi: r.verdict == Verdict::TidakBisaDites && r.target.kind == TargetKind::Web && r.profil.is_none(),
         tab_baru: tab_baru(r).map(str::to_string),
@@ -907,6 +927,34 @@ mod tests {
         }
     }
 
+    #[test]
+    fn lencana_aktif_menyebut_tanggal() {
+        let aman = report(Verdict::Aman, vec![]);
+        let sampai = chrono::Utc::now() + chrono::Duration::days(20);
+        let out = render_report_lengkap(Some(&aman), false, BASE, true, None, Some(sampai));
+        assert!(out.body.contains("Terverifikasi Sniff"));
+        assert!(out.body.contains(&format!("Lencana aktif sampai {}.", sampai.format("%d-%m-%Y"))));
+        assert!(!out.body.contains("Perpanjang langganan"), "masih lama, belum perlu perpanjang");
+        let hampir = render_report_lengkap(Some(&aman), false, BASE, true, None, Some(chrono::Utc::now() + chrono::Duration::days(5)));
+        assert!(hampir.body.contains("Perpanjang langganan"));
+    }
+
+    #[test]
+    fn lencana_kedaluwarsa_tidak_terverifikasi_dan_ada_tombol_perpanjang() {
+        let aman = report(Verdict::Aman, vec![]);
+        let lewat = chrono::Utc::now() - chrono::Duration::days(3);
+        let out = render_report_lengkap(Some(&aman), false, BASE, true, None, Some(lewat));
+        assert!(!out.body.contains("Terverifikasi Sniff"));
+        assert!(out.body.contains("Lencana kedaluwarsa"));
+        assert!(out.body.contains(&format!("berakhir {}", lewat.format("%d-%m-%Y"))));
+        assert!(out.body.contains("Perpanjang langganan"));
+        assert!(out.body.contains("/daftar?link="));
+        // Vonis bukan Aman: tidak ada lencana sama sekali, tapi langganan tetap bisa diperpanjang.
+        let bahaya = render_report_lengkap(Some(&report(Verdict::Bahaya, vec![])), false, BASE, true, None, Some(lewat));
+        assert!(!bahaya.body.contains("Lencana kedaluwarsa") && !bahaya.body.contains("Terverifikasi"));
+        assert!(bahaya.body.contains("Perpanjang langganan"));
+    }
+
     /// Semua teks tetap di halaman rapor harus punya terjemahan Inggris. Data dari agent/penilai
     /// AI (alasan, kutipan, nama, deskripsi) di sini sengaja ditulis dalam bahasa Inggris.
     #[test]
@@ -971,6 +1019,11 @@ mod tests {
         for r in &semua {
             let out = render_report(Some(r), false, BASE);
             cek(&out.head, &mut sisa);
+            cek(&out.body, &mut sisa);
+        }
+        let kini = chrono::Utc::now();
+        for aktif in [kini + chrono::Duration::days(3), kini - chrono::Duration::days(3)] {
+            let out = render_report_lengkap(Some(&semua[0]), false, BASE, true, Some(kini + chrono::Duration::days(2)), Some(aktif));
             cek(&out.body, &mut sisa);
         }
         for (r, hidden) in [(None, false), (Some(&semua[0]), true)] {

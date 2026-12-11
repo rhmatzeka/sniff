@@ -104,7 +104,12 @@ async fn tampil_rapor(ws: &WebState, id: &str, en: bool) -> Response {
             } else {
                 ws.store.pantau_sampai(&r.target.id).await.unwrap_or(None)
             };
-            render_report_lengkap(Some(r), *hidden, &ws.base_url, badge, pantau)
+            let aktif = if *hidden {
+                None
+            } else {
+                ws.store.aktif_sampai(&r.target.id).await.unwrap_or(None)
+            };
+            render_report_lengkap(Some(r), *hidden, &ws.base_url, badge, pantau, aktif)
         }
         None => render_report_with_badge(None, false, &ws.base_url, false),
     };
