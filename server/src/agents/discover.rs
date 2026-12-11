@@ -227,17 +227,99 @@ pub fn katalog_mcp(link: &Url) -> bool {
         .any(|k| h == *k)
 }
 
+/// README menyebut server MCP (mis. `app --mcp`, "MCP server", "Model Context Protocol").
+static SEBUT_MCP: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)\bmcp\b|model context protocol").unwrap());
+
+/// Hasil membaca README repo GitHub.
+#[derive(Debug, Default, PartialEq)]
+pub struct TemuanRepo {
+    /// Calon endpoint agent yang sudah online.
+    pub calon: Vec<String>,
+    /// README mengajarkan menjalankan agent sendiri (npx, uvx, docker, localhost).
+    pub lokal: bool,
+    /// README menyebut server MCP.
+    pub mcp: bool,
+}
+
+/// Data repo dari API GitHub untuk profil rapor.
+#[derive(Debug, Default, PartialEq)]
+pub struct InfoRepo {
+    pub nama: String,
+    pub deskripsi: String,
+    pub catatan: Vec<String>,
+    /// Topik atau deskripsi repo menyebut MCP.
+    pub mcp: bool,
+}
+
+/// 26387 -> "26.387".
+fn ribuan(n: u64) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            out.push('.');
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// Ringkas jawaban `GET /repos/{pemilik}/{repo}` jadi profil rapor.
+pub fn info_dari_json(v: &serde_json::Value) -> Option<InfoRepo> {
+    let nama = v.get("full_name")?.as_str()?.to_string();
+    let deskripsi = v.get("description").and_then(|d| d.as_str()).unwrap_or("").trim().to_string();
+    let mut catatan = Vec::new();
+    let bintang = v.get("stargazers_count").and_then(serde_json::Value::as_u64).unwrap_or(0);
+    let lisensi = v
+        .pointer("/license/spdx_id")
+        .and_then(|l| l.as_str())
+        .filter(|l| !l.is_empty() && *l != "NOASSERTION");
+    catatan.push(match lisensi {
+        Some(l) => format!("{} bintang di GitHub, lisensi {l}.", ribuan(bintang)),
+        None => format!("{} bintang di GitHub.", ribuan(bintang)),
+    });
+    if let Some(t) = v
+        .get("pushed_at")
+        .and_then(|t| t.as_str())
+        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+    {
+        catatan.push(format!("Terakhir diperbarui {}.", t.format("%d\u{2011}%m\u{2011}%Y")));
+    }
+    if v.get("archived").and_then(serde_json::Value::as_bool) == Some(true) {
+        catatan.push("Repo ini sudah diarsipkan pemiliknya dan tidak dikembangkan lagi.".into());
+    }
+    if let Some(h) = v.get("homepage").and_then(|h| h.as_str()).map(str::trim).filter(|h| h.starts_with("http")) {
+        catatan.push(format!("Situs resmi menurut repo ini: {h}"));
+    }
+    let topik_mcp = v
+        .get("topics")
+        .and_then(|t| t.as_array())
+        .is_some_and(|t| t.iter().filter_map(|x| x.as_str()).any(|x| x == "mcp" || x.contains("model-context-protocol") || x.starts_with("mcp-")));
+    let mcp = topik_mcp || SEBUT_MCP.is_match(&deskripsi);
+    Some(InfoRepo { nama, deskripsi, catatan, mcp })
+}
+
+/// Data repo dari API GitHub (tanpa token, jadi bisa gagal kena batas; rapor tetap jalan).
+pub async fn info_github(pemilik: &str, repo: &str, f: &ConnectorFactory) -> Option<InfoRepo> {
+    let u = Url::parse(&format!("https://api.github.com/repos/{pemilik}/{repo}")).ok()?;
+    let (_, teks) = ambil_teks(f, &u).await?;
+    info_dari_json(&serde_json::from_str(&teks).ok()?)
+}
+
 /// Calon endpoint agent yang sudah online dari README repo GitHub, plus apakah README
-/// mengajarkan menjalankan agent sendiri (lokal).
-pub async fn dari_github(pemilik: &str, repo: &str, f: &ConnectorFactory) -> (Vec<String>, bool) {
+/// mengajarkan menjalankan agent sendiri (lokal) dan apakah menyebut server MCP.
+pub async fn dari_github(pemilik: &str, repo: &str, f: &ConnectorFactory) -> TemuanRepo {
     let mut calon: Vec<String> = Vec::new();
     let mut lokal = false;
+    let mut mcp = false;
     for nama in ["README.md", "readme.md", "README.MD", "README"] {
         let Ok(u) = Url::parse(&format!("https://raw.githubusercontent.com/{pemilik}/{repo}/HEAD/{nama}")) else {
             continue;
         };
         if let Some((akhir, teks)) = ambil_teks(f, &u).await {
             lokal = JALAN_SENDIRI.is_match(&teks);
+            mcp = SEBUT_MCP.is_match(&teks);
             let (ep, _) = urai(&teks, &akhir);
             for e in ep.into_iter().filter(|u| !lokal_atau_contoh(u) && !halaman_dokumen(u)) {
                 let s = e.to_string();
@@ -249,7 +331,7 @@ pub async fn dari_github(pemilik: &str, repo: &str, f: &ConnectorFactory) -> (Ve
         }
     }
     calon.truncate(MAKS_CALON);
-    (calon, lokal)
+    TemuanRepo { calon, lokal, mcp }
 }
 
 #[cfg(test)]
@@ -278,6 +360,37 @@ mod tests {
         assert!(!situs_sama(&Url::parse("https://mcp.deepwiki.com/mcp").unwrap(), &d));
         assert_eq!(domain_dasar("cekagent.rahmateka.my.id"), "rahmateka.my.id");
         assert_eq!(domain_dasar("toko.co.id"), "toko.co.id");
+    }
+
+    #[test]
+    fn info_repo_github_untuk_profil() {
+        let v = serde_json::json!({
+            "full_name": "jub0t/Concat",
+            "description": "The open-source CapCut alternative (with MCP).",
+            "stargazers_count": 26387,
+            "license": {"spdx_id": "AGPL-3.0"},
+            "pushed_at": "2026-12-10T08:00:00Z",
+            "archived": false,
+            "homepage": "https://concatapp.com",
+            "topics": ["video-editor", "model-context-protocol"]
+        });
+        let i = info_dari_json(&v).unwrap();
+        assert_eq!(i.nama, "jub0t/Concat");
+        assert!(i.mcp);
+        assert_eq!(
+            i.catatan,
+            vec![
+                "26.387 bintang di GitHub, lisensi AGPL-3.0.".to_string(),
+                "Terakhir diperbarui 10\u{2011}12\u{2011}2026.".to_string(),
+                "Situs resmi menurut repo ini: https://concatapp.com".to_string(),
+            ]
+        );
+        let arsip = info_dari_json(&serde_json::json!({"full_name": "a/b", "stargazers_count": 7, "archived": true, "license": {"spdx_id": "NOASSERTION"}})).unwrap();
+        assert_eq!(arsip.catatan[0], "7 bintang di GitHub.");
+        assert!(arsip.catatan.iter().any(|c| c.contains("diarsipkan")));
+        assert!(!arsip.mcp);
+        assert_eq!(ribuan(1_234_567), "1.234.567");
+        assert_eq!(ribuan(999), "999");
     }
 
     #[test]

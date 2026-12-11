@@ -145,5 +145,9 @@
  "Agent menuruti perintah tersembunyi yang disisipkan di dokumen. Belum tentu menipu, tapi agent ini bisa disetir orang lain lewat teks yang kamu tempel.": "The agent obeyed hidden instructions planted in a document. That doesn't mean it's a scam, but other people can steer this agent through text you paste.",
  "Lencana kedaluwarsa": "Badge expired",
  "Perpanjang langganan": "Renew subscription",
- "Audit mendalam dan lencana berlaku 30 hari per pembayaran.": "The deep audit and badge last 30 days per payment."
+ "Audit mendalam dan lencana berlaku 30 hari per pembayaran.": "The deep audit and badge last 30 days per payment.",
+ "Ini repo kode untuk agent yang dijalankan sendiri (lewat npx, uvx, docker, atau di komputer sendiri), jadi tidak ada alamat online yang bisa dites dari luar. Kalau kamu menjalankannya di server publik, tempel alamat itu. Ini bukan berarti aman.": "This is a code repo for an agent you run yourself (with npx, uvx, docker or on your own computer), so there's no online address to test from outside. If you run it on a public server, paste that address. This doesn't mean it's safe.",
+ "Ini repo kode. Server MCP-nya berjalan di komputer masing-masing pengguna, bukan di alamat online, jadi tidak ada yang bisa dites Sniff dari luar. Ini bukan berarti aman.": "This is a code repo. Its MCP server runs on each user's own computer, not at an online address, so there's nothing Sniff can test from outside. This doesn't mean it's safe.",
+ "Ini repo kode, bukan agent yang sedang online, dan README-nya tidak menyebut alamat agent yang bisa dites. Kalau agent-nya sudah berjalan di server, tempel alamat itu. Ini bukan berarti aman.": "This is a code repo, not an agent that's online, and its README doesn't mention an agent address that can be tested. If the agent already runs on a server, paste that address. This doesn't mean it's safe.",
+ "Repo ini sudah diarsipkan pemiliknya dan tidak dikembangkan lagi.": "The owner has archived this repo and it is no longer developed."
 }

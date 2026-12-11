@@ -116,6 +116,8 @@ pub fn detect_target(input: &str) -> Option<Target> {
         return None;
     }
     let path = parsed.path().trim_end_matches('/');
+    // Link clone repo GitHub (`.../repo.git`) sama dengan halaman repo-nya.
+    let path = if authority_is_github(&host) { path.strip_suffix(".git").unwrap_or(path) } else { path };
     // `Url::port()` kosong untuk port bawaan skema, jadi port non-bawaan selalu ikut.
     let authority = match parsed.port() {
         Some(p) => format!("{host}:{p}"),
@@ -132,9 +134,23 @@ pub fn detect_target(input: &str) -> Option<Target> {
     })
 }
 
+fn authority_is_github(host: &str) -> bool {
+    host == "github.com"
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn github_clone_link_is_the_repo_page() {
+        let a = detect_target("https://github.com/jub0t/Concat.git").unwrap();
+        let b = detect_target("github.com/jub0t/Concat").unwrap();
+        assert_eq!(a.canonical, b.canonical);
+        assert_eq!(a.display, "github.com/jub0t/Concat");
+        // Selain GitHub, akhiran .git tidak disentuh.
+        assert_eq!(detect_target("https://contoh.com/a.git").unwrap().display, "contoh.com/a.git");
+    }
 
     #[test]
     fn telegram_forms_are_one_target() {
