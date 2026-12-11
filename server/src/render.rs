@@ -1039,7 +1039,15 @@ mod tests {
             let mut repo = gh.clone();
             let p = repo.profil.as_mut().unwrap();
             p.alasan = None;
+            p.daftar = vec![
+                "execute_typescript: Run TypeScript code in Node.js on this computer. [hati-hati]".into(),
+                "delete_module: Delete a module. [bisa mengubah/menghapus data]".into(),
+                "import_wallet: Import a wallet. [BAHAYA]".into(),
+                "list_courses: List courses for the current user.".into(),
+            ];
             p.catatan.extend([
+                "Kode ini berisi 131 tool MCP, sebagian mungkin hanya aktif lewat pengaturan. Daftarnya dibaca dari kode, tidak ada tool yang dijalankan.".to_string(),
+                "Yang ditampilkan 12 tool, yang berisiko lebih dulu.".to_string(),
                 crate::agents::CATATAN_MCP_LOKAL.to_string(),
                 "Sniff membaca 87 file kode dari 1.204 file di repo ini, tanpa menjalankannya.".to_string(),
                 crate::agents::CATATAN_YANG_DICEK.to_string(),

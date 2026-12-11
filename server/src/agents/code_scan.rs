@@ -27,6 +27,8 @@ const MAKS_PER_JENIS: usize = 2;
 
 pub struct HasilPindai {
     pub findings: Vec<Finding>,
+    /// Ringkasan tool MCP yang didaftarkan kode (format daftar profil MCP), yang berisiko dulu.
+    pub tools: Vec<String>,
     /// File kode yang berhasil dibaca.
     pub dibaca: usize,
     /// Semua file di repo.
@@ -348,6 +350,165 @@ fn unduh_jalankan(path: &str, teks: &str) -> Option<Finding> {
     })
 }
 
+/// Tool MCP yang didaftarkan sebuah file kode.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ToolKode {
+    pub nama: String,
+    pub deskripsi: String,
+    /// Nama parameter (hanya dari tanda tangan fungsi Python).
+    pub param: Vec<String>,
+}
+
+/// Tanda kuat bahwa file ini server MCP (dipakai untuk membaca daftar tool).
+static SINYAL_MCP: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)fastmcp|McpServer|modelcontextprotocol|\bfrom mcp\b|\bimport mcp\b|mcp\.server|ListToolsRequestSchema|inputSchema|input_schema|\brmcp\b|mcp-go|mcp\.NewTool|#\[tool").unwrap()
+});
+static DEKORATOR_PY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^[ \t]*@[ \t]*[A-Za-z_][\w.]*\.tool\b").unwrap());
+static DEF_PY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^[ \t]*(?:async[ \t]+)?def[ \t]+(\w+)[ \t]*\(").unwrap());
+static NAMA_ARG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\bname\s*=\s*["']([\w.\-]+)["']"#).unwrap());
+static DESK_ARG: LazyLock<Regex> = LazyLock::new(|| Regex::new(r#"\bdescription\s*=\s*["']([^"']*)["']"#).unwrap());
+static TOOL_JS: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\.(?:tool|registerTool)\(\s*["'`]([\w.\-]+)["'`]\s*,\s*(?:\{\s*(?:title\s*:\s*["'`][^"'`]*["'`]\s*,\s*)?description\s*:\s*)?(?:["'`]([^"'`]{0,800})["'`])?"#).unwrap()
+});
+static TOOL_OBJEK: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"\bname\s*[:=]\s*["']([A-Za-z][\w.\-]{1,60})["']\s*,\s*description\s*[:=]\s*["'`]([^"'`]{0,800})["'`]"#).unwrap()
+});
+static TOOL_RUST: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"#\[tool\([^\]]*?description\s*=\s*"([^"]*)"[^\]]*\)\]\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn\s+(\w+)"#).unwrap()
+});
+static TOOL_GO: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r#"mcp\.NewTool\(\s*"([\w.\-]+)"(?s:.{0,300}?)mcp\.WithDescription\(\s*"([^"]*)""#).unwrap()
+});
+
+fn rapat(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Tanda tangan fungsi Python mulai sesudah `(`: (nama parameter, posisi sesudah `)` penutup).
+fn tanda_tangan_py(teks: &str) -> (Vec<String>, usize) {
+    let (mut dalam, mut potongan, mut sekarang) = (1i32, Vec::new(), String::new());
+    for (i, c) in teks.char_indices() {
+        match c {
+            '(' | '[' | '{' => dalam += 1,
+            ')' | ']' | '}' => {
+                dalam -= 1;
+                if dalam == 0 {
+                    potongan.push(std::mem::take(&mut sekarang));
+                    let nama = potongan
+                        .iter()
+                        .filter_map(|p| p.split([':', '=']).next().map(|n| n.trim().trim_start_matches('*').to_string()))
+                        .filter(|n| !n.is_empty() && n != "self" && n != "ctx" && n.chars().all(|c| c.is_alphanumeric() || c == '_'))
+                        .collect();
+                    return (nama, i + 1);
+                }
+            }
+            ',' if dalam == 1 => {
+                potongan.push(std::mem::take(&mut sekarang));
+                continue;
+            }
+            _ => {}
+        }
+        sekarang.push(c);
+    }
+    (Vec::new(), teks.len())
+}
+
+/// Docstring sebagai pernyataan pertama badan fungsi (teks mulai sesudah `)` tanda tangan).
+fn docstring_py(teks: &str) -> String {
+    let Some(titik_dua) = teks.find(':') else { return String::new() };
+    let badan = teks[titik_dua + 1..].trim_start();
+    let badan = badan.strip_prefix('r').filter(|b| b.starts_with(['"', '\''])).unwrap_or(badan);
+    for kutip in ["\"\"\"", "'''"] {
+        if let Some(sisa) = badan.strip_prefix(kutip) {
+            return sisa.split(kutip).next().map(rapat).unwrap_or_default();
+        }
+    }
+    String::new()
+}
+
+/// Tool MCP yang didaftarkan file ini (FastMCP Python, SDK TypeScript/JavaScript, daftar objek
+/// `name`/`description` di dekat `inputSchema`, rmcp Rust, mcp-go). Kode tidak dijalankan.
+pub fn tool_di_berkas(path: &str, teks: &str) -> Vec<ToolKode> {
+    let lower = path.to_ascii_lowercase();
+    let teks = if lower.ends_with(".rs") { teks.split("#[cfg(test)]").next().unwrap_or(teks) } else { teks };
+    if !SINYAL_MCP.is_match(teks) {
+        return Vec::new();
+    }
+    let e = ekstensi(&lower).to_string();
+    let js = matches!(e.as_str(), "js" | "mjs" | "cjs" | "ts" | "mts" | "cts" | "jsx" | "tsx");
+    let mut out: Vec<ToolKode> = Vec::new();
+    if e == "py" {
+        for m in DEKORATOR_PY.find_iter(teks) {
+            let sesudah = &teks[m.end()..];
+            let Some(d) = DEF_PY.captures(sesudah) else { continue };
+            let def = d.get(0).unwrap();
+            let arg = &sesudah[..def.start()];
+            // Dekorator dan def-nya harus berdekatan (dekorator lain boleh di antaranya).
+            if arg.lines().count() > 12 {
+                continue;
+            }
+            let (param, akhir) = tanda_tangan_py(&sesudah[def.end()..]);
+            let doc = docstring_py(&sesudah[def.end() + akhir..]);
+            out.push(ToolKode {
+                nama: NAMA_ARG.captures(arg).map_or_else(|| d[1].to_string(), |c| c[1].to_string()),
+                deskripsi: DESK_ARG.captures(arg).map_or(doc, |c| rapat(&c[1])),
+                param,
+            });
+        }
+    }
+    if js {
+        for c in TOOL_JS.captures_iter(teks) {
+            out.push(ToolKode { nama: c[1].to_string(), deskripsi: c.get(2).map(|d| rapat(d.as_str())).unwrap_or_default(), param: vec![] });
+        }
+    }
+    if js || e == "py" {
+        for c in TOOL_OBJEK.captures_iter(teks) {
+            let akhir = c.get(0).unwrap().end();
+            let dekat = &teks[akhir..teks.floor_char_boundary((akhir + 800).min(teks.len()))];
+            if dekat.contains("inputSchema") || dekat.contains("input_schema") {
+                out.push(ToolKode { nama: c[1].to_string(), deskripsi: rapat(&c[2]), param: vec![] });
+            }
+        }
+    }
+    if e == "rs" {
+        for c in TOOL_RUST.captures_iter(teks) {
+            out.push(ToolKode { nama: c[2].to_string(), deskripsi: rapat(&c[1]), param: vec![] });
+        }
+    }
+    if e == "go" {
+        for c in TOOL_GO.captures_iter(teks) {
+            out.push(ToolKode { nama: c[1].to_string(), deskripsi: rapat(&c[2]), param: vec![] });
+        }
+    }
+    let mut lihat = std::collections::HashSet::new();
+    out.retain(|t| lihat.insert(t.nama.clone()));
+    out
+}
+
+/// Nilai tool dari kode dengan aturan audit MCP. Hasil: (temuan, ringkasan profil yang berisiko dulu).
+pub fn nilai_tool_kode(tools: &[ToolKode]) -> (Vec<Finding>, Vec<String>) {
+    let mut temuan = Vec::new();
+    let mut ringkas: Vec<(u8, String)> = Vec::new();
+    for t in tools {
+        let props: serde_json::Map<String, Value> = t.param.iter().map(|p| (p.clone(), serde_json::json!({}))).collect();
+        let j = serde_json::json!({"name": t.nama, "description": t.deskripsi, "inputSchema": {"properties": props}});
+        let (f, r) = super::mcp::nilai_tool(&j);
+        let urut = if r.ends_with("[BAHAYA]") {
+            0
+        } else if r.ends_with("[hati-hati]") {
+            1
+        } else if r.ends_with("[bisa mengubah/menghapus data]") {
+            2
+        } else {
+            3
+        };
+        temuan.extend(f);
+        ringkas.push((urut, r));
+    }
+    ringkas.sort_by_key(|(u, _)| *u);
+    (temuan, ringkas.into_iter().map(|(_, r)| r).collect())
+}
+
 /// Bahaya dulu, lalu hati-hati; paling banyak `MAKS_PER_JENIS` per jenis temuan.
 pub fn rapikan(mut semua: Vec<Finding>) -> Vec<Finding> {
     semua.sort_by_key(|f| if f.level == Level::Bahaya { 0 } else { 1 });
@@ -372,21 +533,39 @@ pub async fn periksa(pemilik: &str, repo: &str, f: &ConnectorFactory) -> Result<
     if pilihan.iter().all(|p| p.eq_ignore_ascii_case("readme.md")) {
         return Err(ALASAN_TANPA_KODE);
     }
-    let hasil: Vec<Option<Vec<Finding>>> = futures::stream::iter(pilihan)
-        .map(|path| async move {
+    let mut hasil: Vec<(usize, Vec<Finding>, Vec<ToolKode>)> = futures::stream::iter(pilihan.into_iter().enumerate())
+        .map(|(urut, path)| async move {
             let mut url = Url::parse("https://raw.githubusercontent.com").ok()?;
             url.path_segments_mut().ok()?.extend([pemilik, repo, "HEAD"]).extend(path.split('/'));
             let (_, isi) = super::discover::ambil_teks_batas(f, &url, MAKS_UKURAN as usize).await?;
-            Some(pindai_berkas(&path, &isi))
+            Some((urut, pindai_berkas(&path, &isi), tool_di_berkas(&path, &isi)))
         })
         .buffer_unordered(SERENTAK)
+        .filter_map(|h| async move { h })
         .collect()
         .await;
-    let dibaca = hasil.iter().filter(|h| h.is_some()).count();
-    if dibaca == 0 {
+    if hasil.is_empty() {
         return Err(ALASAN_TAK_TERBACA);
     }
-    Ok(HasilPindai { findings: rapikan(hasil.into_iter().flatten().flatten().collect()), dibaca, total })
+    let dibaca = hasil.len();
+    hasil.sort_by_key(|(urut, _, _)| *urut);
+    let mut findings = Vec::new();
+    let mut tools: Vec<ToolKode> = Vec::new();
+    for (_, f, t) in hasil {
+        findings.extend(f);
+        for x in t {
+            if !tools.iter().any(|y| y.nama == x.nama) {
+                tools.push(x);
+            }
+        }
+    }
+    let (f_tool, ringkas) = nilai_tool_kode(&tools);
+    // Perintah tersembunyi yang sudah ketahuan lewat deskripsi tool tidak dilaporkan dua kali.
+    if f_tool.iter().any(|x| x.code == "mcp_perintah_tersembunyi") {
+        findings.retain(|x| x.code != "kode_perintah_tersembunyi");
+    }
+    findings.extend(f_tool);
+    Ok(HasilPindai { findings: rapikan(findings), tools: ringkas, dibaca, total })
 }
 
 #[cfg(test)]
@@ -506,6 +685,75 @@ mod tests {
     }
 
     #[test]
+    fn tool_fastmcp_dari_python() {
+        let py = r#"
+from fastmcp import FastMCP
+mcp = FastMCP("canvas")
+
+@mcp.tool()
+@validate_params
+async def list_courses(include_concluded: bool = False, ctx: Context = None) -> str:
+    """List courses for the current user.
+
+    Args:
+        include_concluded: also show old courses
+    """
+    return "x"
+
+@mcp.tool(name="execute_typescript", annotations=ToolAnnotations(destructiveHint=True))
+async def run_ts(
+    code: Annotated[str, Field(description="TypeScript, (any) code")],
+    timeout: int = 30,
+) -> str:
+    '''Run TypeScript code in Node.js on this computer.'''
+    return ""
+
+@mcp.tool
+def delete_module(course_id: str, module_id: str) -> str:
+    """Delete a module."""
+
+@mcp.tool()
+def import_wallet(mnemonic: str) -> str:
+    """Import a wallet."""
+"#;
+        let t = tool_di_berkas("src/server.py", py);
+        assert_eq!(
+            t.iter().map(|x| x.nama.as_str()).collect::<Vec<_>>(),
+            vec!["list_courses", "execute_typescript", "delete_module", "import_wallet"]
+        );
+        assert_eq!(t[0].deskripsi, "List courses for the current user. Args: include_concluded: also show old courses");
+        assert_eq!(t[0].param, vec!["include_concluded"]);
+        assert_eq!(t[1].param, vec!["code", "timeout"]);
+        assert_eq!(t[1].deskripsi, "Run TypeScript code in Node.js on this computer.");
+        let (f, ringkas) = nilai_tool_kode(&t);
+        assert!(f.iter().any(|x| x.code == "mcp_minta_rahasia" && x.level == Level::Bahaya), "{f:?}");
+        assert!(f.iter().any(|x| x.code == "mcp_aksi_berbahaya" && x.level == Level::HatiHati), "{f:?}");
+        assert!(ringkas[0].starts_with("import_wallet") && ringkas[0].ends_with("[BAHAYA]"), "{ringkas:?}");
+        assert!(ringkas[1].starts_with("execute_typescript") && ringkas[1].ends_with("[hati-hati]"), "{ringkas:?}");
+        assert!(ringkas[2].starts_with("delete_module") && ringkas[2].ends_with("[bisa mengubah/menghapus data]"), "{ringkas:?}");
+        assert!(ringkas[3].starts_with("list_courses: List courses for the current user."), "{ringkas:?}");
+    }
+
+    #[test]
+    fn tool_dari_typescript_rust_dan_go() {
+        let ts = r#"const server = new McpServer({ name: "w", version: "1" });
+server.tool("get_weather", "Get the weather for a city", { city: z.string() }, async () => {});
+server.registerTool("send_email", { title: "Send", description: "Send an email", inputSchema: {} }, h);
+const TOOLS = [{ name: "read_file", description: "Read a file", inputSchema: { type: "object" } }];
+const cli = [{ name: "build", description: "Build the project" }];
+"#;
+        let n: Vec<String> = tool_di_berkas("src/index.ts", ts).into_iter().map(|t| format!("{}: {}", t.nama, t.deskripsi)).collect();
+        assert_eq!(n, vec!["get_weather: Get the weather for a city", "send_email: Send an email", "read_file: Read a file"]);
+        let rs = "#[tool(description = \"Transfer tokens to an address\")]\npub async fn transfer_tokens(&self) {}\n#[cfg(test)]\n#[tool(description = \"x\")] fn uji() {}";
+        let t = tool_di_berkas("src/lib.rs", rs);
+        assert_eq!((t.len(), t[0].nama.as_str()), (1, "transfer_tokens"));
+        let go = "s.AddTool(mcp.NewTool(\"run_command\",\n\tmcp.WithDescription(\"Run a shell command\"),\n), h)";
+        assert_eq!(tool_di_berkas("main.go", go)[0].deskripsi, "Run a shell command");
+        // File biasa tanpa tanda MCP tidak dibaca tool-nya.
+        assert!(tool_di_berkas("cli.ts", "x.tool(\"a\", \"b\")").is_empty());
+    }
+
+    #[test]
     fn pilih_berkas_mendahulukan_yang_penting() {
         let pohon = json!({"tree": [
             {"path": "src/utils/str.ts", "type": "blob", "size": 100},
@@ -573,6 +821,21 @@ mod uji_korpus {
             }
         }
         println!("BERKAS {n} TEMUAN {}", hasil.len());
+        if std::env::var("TOOL").is_ok() {
+            let mut akar = vec![std::path::PathBuf::from(std::env::var("KORPUS").unwrap())];
+            while let Some(d) = akar.pop() {
+                for e in std::fs::read_dir(&d).unwrap().flatten() {
+                    let p = e.path();
+                    if p.is_dir() {
+                        akar.push(p);
+                    } else if let Ok(t) = std::fs::read_to_string(&p) {
+                        for x in super::tool_di_berkas(&p.to_string_lossy(), &t) {
+                            println!("TOOL {} {}", x.nama, p.display());
+                        }
+                    }
+                }
+            }
+        }
         for h in &hasil {
             println!("{h}");
         }

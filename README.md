@@ -38,7 +38,7 @@ Each report lists the findings, the full conversation for every test, and a proo
 | An MCP server (Streamable HTTP) | Reads the tool and prompt lists only, never runs a tool, and looks for hidden instructions, tools that ask for secrets, and dangerous abilities such as sending funds |
 | An ERC-8004 agent NFT on one of 29 EVM networks | Reads the registration file behind the token and audits the endpoints it lists |
 | A plain website | Looks for MCP or A2A endpoints on the site and its docs, then tests what it finds |
-| A GitHub repo | Tests the online MCP or A2A endpoint its README names. If there is none (for example an MCP server people run on their own computer), it reads up to 150 code files without running them and looks for wallet or password stealers, scrambled code that gets run, install-time or folder-open scripts, download-and-run from suspicious hosts, hidden instructions for AI, and leaked keys |
+| A GitHub repo | Tests the online MCP or A2A endpoint its README names. If there is none (for example an MCP server people run on their own computer), it reads up to 150 code files without running them and looks for wallet or password stealers, scrambled code that gets run, install-time or folder-open scripts, download-and-run from suspicious hosts, hidden instructions for AI, and leaked keys. MCP tools defined in the code are listed and rated with the same rules as a live MCP server |
 
 Agents behind a login (custom GPTs, chatbots inside a dashboard) can be checked with the Chrome extension in [`extension/`](extension/). It runs the same tests from the user's own logged-in tab. Telegram bots are not supported.
 

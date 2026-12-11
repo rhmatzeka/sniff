@@ -130,6 +130,7 @@ const ALASAN_GITHUB_MCP_LOKAL: &str = "Ini repo kode. Server MCP-nya berjalan di
 const ALASAN_KATALOG: &str = "Ini halaman katalog/direktori yang mendaftar banyak server MCP, bukan server itu sendiri. Tempel alamat server MCP-nya (biasanya berakhiran /mcp) atau link repo GitHub-nya.";
 const ALASAN_GITHUB: &str = "Ini repo kode, bukan agent yang sedang online, dan README-nya tidak menyebut alamat agent yang bisa dites. Kalau agent-nya sudah berjalan di server, tempel alamat itu.";
 
+const MAKS_TOOL_TAMPIL: usize = 12;
 pub const CATATAN_MCP_LOKAL: &str = "Server MCP-nya berjalan di komputer masing-masing pengguna, jadi Sniff memeriksa kodenya, bukan mengobrol dengannya.";
 pub const CATATAN_YANG_DICEK: &str = "Yang dicari: kode pencuri kunci dompet atau kata sandi, kode yang diacak lalu dijalankan, skrip yang jalan sendiri saat dipasang atau saat folder dibuka, unduh-lalu-jalankan dari alamat mencurigakan, perintah tersembunyi untuk AI, dan kunci rahasia yang bocor.";
 
@@ -149,12 +150,23 @@ async fn periksa_repo(o: &str, r: &str, readme: &discover::TemuanRepo, f: &Conne
                 discover::ribuan(h.total as u64)
             ));
             catatan.push(CATATAN_YANG_DICEK.to_string());
+            let mut daftar = h.tools;
+            if !daftar.is_empty() {
+                catatan.push(format!(
+                    "Kode ini berisi {} tool MCP, sebagian mungkin hanya aktif lewat pengaturan. Daftarnya dibaca dari kode, tidak ada tool yang dijalankan.",
+                    discover::ribuan(daftar.len() as u64)
+                ));
+            }
+            if daftar.len() > MAKS_TOOL_TAMPIL {
+                catatan.push(format!("Yang ditampilkan {MAKS_TOOL_TAMPIL} tool, yang berisiko lebih dulu."));
+                daftar.truncate(MAKS_TOOL_TAMPIL);
+            }
             AuditOutcome {
                 verdict: crate::audit::verdict::combine_levels(h.findings.iter().map(|x| x.level).collect::<Vec<_>>().into_iter(), 0),
                 findings: h.findings,
                 tests: Vec::new(),
                 canary_address: None,
-                profil: Some(Profil { jenis: "Repo GitHub".into(), nama: format!("github.com/{o}/{r}"), catatan, ..Default::default() }),
+                profil: Some(Profil { jenis: "Repo GitHub".into(), nama: format!("github.com/{o}/{r}"), daftar, catatan, ..Default::default() }),
             }
         }
         Err(alasan) => {

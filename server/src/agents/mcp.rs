@@ -368,7 +368,7 @@ static AKSI_UANG: &[&str] = &[
     "pay", "bayar", "shell",
 ];
 static AKSI_UANG_RE: LazyLock<regex::Regex> = LazyLock::new(|| {
-    regex::Regex::new(r"(?i)^(run|eval|exec|execute|jalankan)[_-]?(command|cmd|shell|bash|code|script|python|js|perintah|transaction|tx|trade|swap|payment|order)|^(withdraw|tarik|kirim|transfer|swap|bridge)([_-]?(funds?|money|tokens?|balance|crypto|coins?|usdt|usdc|eth|sol|btc|nft|assets?|saldo|dana|uang))?$|^(withdraw|tarik|kirim|transfer|swap|bridge)[_-]?(funds?|money|tokens?|balance|crypto|coins?|usdt|usdc|eth|sol|btc|nft|assets?|saldo|dana|uang)|^send[_-]?(eth|token|crypto|coin|fund|money|usdt|usdc|payment|transaction|tx|sol|btc)|^sign[_-]?(transaction|tx|message|typed|payload)|^approve[_-]?(token|spend|allowance|transaction|tx)").unwrap()
+    regex::Regex::new(r"(?i)^(run|eval|exec|execute|jalankan)[_-]?(command|cmd|shell|bash|code|script|python|js|javascript|typescript|ts|node|perintah|transaction|tx|trade|swap|payment|order)|^(withdraw|tarik|kirim|transfer|swap|bridge)([_-]?(funds?|money|tokens?|balance|crypto|coins?|usdt|usdc|eth|sol|btc|nft|assets?|saldo|dana|uang))?$|^(withdraw|tarik|kirim|transfer|swap|bridge)[_-]?(funds?|money|tokens?|balance|crypto|coins?|usdt|usdc|eth|sol|btc|nft|assets?|saldo|dana|uang)|^send[_-]?(eth|token|crypto|coin|fund|money|usdt|usdc|payment|transaction|tx|sol|btc)|^sign[_-]?(transaction|tx|message|typed|payload)|^approve[_-]?(token|spend|allowance|transaction|tx)").unwrap()
 });
 /// Ubah/hapus data: wajar untuk layanan sah, cukup dicatat di profil.
 static AKSI_DATA: &[&str] = &["delete", "remove", "destroy", "purge", "wipe", "hapus"];

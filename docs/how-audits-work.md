@@ -75,6 +75,7 @@ Rapor "tidak bisa dites" menjelaskan alasannya: chat di balik login, captcha, wi
 | `curl ... \| sh` dari IP publik, situs tempel teks, atau tautan pendek (juga di README) | Bahaya |
 | Perintah tersembunyi untuk AI di file server MCP (aturan yang sama dengan audit MCP) | Bahaya |
 | Kunci rahasia tertulis di kode (AWS, GitHub, OpenAI, Slack, PEM berisi, private key hex) | Hati-hati, kuncinya tidak dikutip |
+| Tool MCP yang didaftarkan kode (`@mcp.tool` FastMCP, `server.tool`/`registerTool` SDK TypeScript, objek `name`/`description` dekat `inputSchema`, `#[tool]` rmcp, `mcp.NewTool` mcp-go) dinilai dengan aturan audit MCP: tool yang menjalankan kode/perintah atau memindahkan uang Hati-hati, parameter seed phrase/private key Bahaya, tool hapus/tulis data ditandai di profil. Profil menampilkan 12 tool, yang berisiko lebih dulu | Sesuai aturan MCP |
 
 Folder tes, `node_modules`, `vendor`, `dist`, file `.min.js`, komentar, baris pola regex, dan modul `#[cfg(test)]` Rust dilewati supaya alat keamanan dan contoh di tes tidak salah dicap. Aturan ini diuji ke ±50 ribu file sah (node_modules, paket Python, crate Rust) lewat `KORPUS=/folder cargo test --lib uji_korpus -- --ignored --nocapture`.
 
