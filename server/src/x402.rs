@@ -12,7 +12,7 @@ use std::time::Duration;
 pub const NETWORK_BAWAAN: &str = "eip155:10143";
 pub const ASSET_BAWAAN: &str = "0x534b2f3A21130d7a60830c2Df862319e593943A3";
 pub const FACILITATOR_BAWAAN: &str = "https://x402-facilitator.molandak.org";
-const HARGA_BAWAAN: &str = "0.50";
+const HARGA_BAWAAN: &str = "3.00";
 /// Batas waktu tanda tangan pembayaran (detik).
 const BATAS_DETIK: u64 = 300;
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -120,7 +120,7 @@ impl X402Cfg {
             .unwrap_or(0)
     }
 
-    /// "0.50 USDC"
+    /// "3.00 USDC"
     pub fn harga_label(&self) -> String {
         let pecahan = format!("{:06}", self.amount % 1_000_000);
         let pecahan = pecahan.trim_end_matches('0');
@@ -284,7 +284,7 @@ mod tests {
                 "authorization": {
                     "from": "0x00000000000000000000000000000000000000bb",
                     "to": PAY_TO.to_lowercase(),
-                    "value": "500000",
+                    "value": "3000000",
                     "validAfter": (sekarang() - 60).to_string(),
                     "validBefore": (sekarang() + 300).to_string(),
                     "nonce": format!("0x{}", "ab".repeat(32))
@@ -313,9 +313,9 @@ mod tests {
         assert_eq!(c.network, "eip155:10143");
         assert_eq!(c.asset, "0x534b2f3A21130d7a60830c2Df862319e593943A3");
         assert_eq!(c.facilitator, "https://x402-facilitator.molandak.org");
-        assert_eq!(c.amount, 500_000);
+        assert_eq!(c.amount, 3_000_000);
         assert_eq!(c.chain_id(), 10143);
-        assert_eq!(c.harga_label(), "0.50 USDC");
+        assert_eq!(c.harga_label(), "3.00 USDC");
         let c = X402Cfg::from_env(env(&[("X402_PAY_TO", PAY_TO), ("X402_PRICE_USDC", "1.25")]))
             .unwrap();
         assert_eq!(c.amount, 1_250_000);
@@ -336,7 +336,7 @@ mod tests {
         let r = c.persyaratan();
         assert_eq!(r["scheme"], "exact");
         assert_eq!(r["network"], "eip155:10143");
-        assert_eq!(r["amount"], "500000");
+        assert_eq!(r["amount"], "3000000");
         assert_eq!(r["asset"], "0x534b2f3A21130d7a60830c2Df862319e593943A3");
         assert_eq!(r["payTo"], PAY_TO);
         assert_eq!(r["maxTimeoutSeconds"], 300);

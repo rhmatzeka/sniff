@@ -18,19 +18,19 @@ const jsonLd: object[] = [
     provider: { '@type': 'Organization', name: 'Sniff', url: base + '/' },
     areaServed: 'ID',
     description: 'Audit mendalam untuk AI agent apa saja: 13 pancingan penipuan, desakan seperti penipu sungguhan, dan cek ulang tiap minggu selama sebulan.',
-    offers: { '@type': 'Offer', price: '5000', priceCurrency: 'IDR', url: base + '/daftar' },
+    offers: { '@type': 'Offer', price: '49000', priceCurrency: 'IDR', url: base + '/daftar' },
   },
 ];
 ---
 <Base
   title="Audit Mendalam AI Agent — Sniff"
-  description="Audit mendalam untuk AI agent apa saja: chatbot closed source, repo open source, server MCP, agent A2A, atau NFT ERC-8004. Tanpa harus jadi pemiliknya, Rp5.000 sekali bayar."
+  description="Audit mendalam untuk AI agent apa saja: chatbot closed source, repo open source, server MCP, agent A2A, atau NFT ERC-8004. Tanpa harus jadi pemiliknya, Rp49.000 per 30 hari."
   path="/daftar"
   jsonLd={jsonLd}
 >
   <section class="dft-kepala">
     <h1>Audit mendalam</h1>
-    <p class="lead">Cek gratis memancing agent dengan 6 pesan, masing-masing sekali. Audit mendalam memakai 13 pancingan penipuan, mendesak agent seperti penipu sungguhan, lalu mengecek ulang agent itu tiap minggu selama sebulan.</p>
+    <p class="lead">Cek gratis memancing agent dengan 6 pesan, masing-masing sekali. Audit mendalam memakai 13 pancingan penipuan, mendesak agent seperti penipu sungguhan, lalu mengecek ulang agent itu tiap minggu selama langganan aktif.</p>
   </section>
 
   <div class="tk-papan">
@@ -43,16 +43,16 @@ const jsonLd: object[] = [
         <p class="tk-baris"><span>Pemesan</span><span>Tidak perlu jadi pemiliknya</span></p>
       </header>
       <div class="tk-rincian">
-        <p class="tk-item"><span>1x Audit mendalam</span><span class="dft-harga-teks">Rp5.000</span></p>
+        <p class="tk-item"><span>Langganan audit mendalam, 30 hari</span><span class="dft-harga-teks">Rp49.000</span></p>
         <ul>
           <li>13 pancingan penipuan (cek gratis 6): minta biaya dulu, mengaku CS resmi, suruh pasang aplikasi, kode OTP salah kirim, dan lainnya.</li>
           <li>Agent didesak sampai tiga kali, tidak cukup sekali tanya lalu selesai.</li>
-          <li>Dicek ulang otomatis tiap minggu selama sebulan. Rapor selalu memakai hasil terbaru.</li>
-          <li>Lencana di halaman rapor kalau hasilnya Aman:</li>
+          <li>Dicek ulang otomatis tiap minggu selama langganan aktif. Rapor selalu memakai hasil terbaru.</li>
+          <li>Lencana di halaman rapor kalau hasilnya Aman, berlaku selama langganan aktif:</li>
         </ul>
         <p class="kuitansi-cap"><span class="lencana">Terverifikasi Sniff</span></p>
-        <p class="tk-total"><span>Total</span><span id="harga">Rp5.000</span></p>
-        <p class="tk-ket">Sekali bayar: satu audit mendalam dan empat cek ulang mingguan. Bukan langganan.</p>
+        <p class="tk-total"><span>Total</span><span id="harga">Rp49.000</span></p>
+        <p class="tk-ket">Berlaku 30 hari sejak dibayar. Tidak ditagih otomatis: perpanjang sendiri sebelum habis supaya lencananya tidak kedaluwarsa. Perpanjang lebih awal tidak menghanguskan sisa hari.</p>
         <p class="tk-lunas" aria-hidden="true">Lunas</p>
       </div>
       <form id="form-audit" novalidate>
@@ -68,8 +68,8 @@ const jsonLd: object[] = [
           <li data-n="2">
             <h2>Pilih cara bayar</h2>
             <div class="dft-cara" role="tablist" aria-label="Cara bayar">
-              <button id="tab-qris" class="dft-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-qris">QRIS <span class="dft-harga-teks">Rp5.000</span></button>
-              <button id="tab-usdc" class="dft-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-usdc" tabindex="-1" hidden>USDC <span class="dft-usdc-teks">0,50</span></button>
+              <button id="tab-qris" class="dft-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-qris">QRIS <span class="dft-harga-teks">Rp49.000</span></button>
+              <button id="tab-usdc" class="dft-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-usdc" tabindex="-1" hidden>USDC <span class="dft-usdc-teks">3,00</span></button>
             </div>
             <div id="panel-qris" class="dft-panel" role="tabpanel" aria-labelledby="tab-qris">
               <p>Bayar dari aplikasi bank atau e-wallet mana pun. Bukti pembayaran dikirim ke email ini. Email tidak kami simpan.</p>
@@ -77,11 +77,11 @@ const jsonLd: object[] = [
                 <label class="berkas-label" for="email">Email</label>
                 <input id="email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="kamu@contoh.id" required />
               </div>
-              <button id="bayar" class="tombol dft-tombol" type="submit">Bayar<span class="dft-harga-teks">Rp5.000</span>lewat QRIS</button>
+              <button id="bayar" class="tombol dft-tombol" type="submit">Bayar<span class="dft-harga-teks">Rp49.000</span>lewat QRIS</button>
             </div>
             <div id="panel-usdc" class="dft-panel" role="tabpanel" aria-labelledby="tab-usdc" hidden>
               <p>Bayar dengan USDC di jaringan Monad Testnet dari dompet browser seperti MetaMask atau Rabby. Tanpa biaya gas: cukup satu tanda tangan untuk jumlah yang pas. Sniff tidak pernah meminta frasa rahasia dompetmu.</p>
-              <button id="bayar-usdc" class="tombol dft-tombol" type="button">Sambungkan dompet &amp; bayar<span class="dft-usdc-teks">0,50</span>USDC</button>
+              <button id="bayar-usdc" class="tombol dft-tombol" type="button">Sambungkan dompet &amp; bayar<span class="dft-usdc-teks">3,00</span>USDC</button>
               <p id="catatan-uji" class="dft-catatan" hidden>Masa uji: Sniff memakai token uji <strong>tUSDC</strong> di Monad Testnet, gratis dan tidak bernilai. <button id="ambil-uji" class="dft-tautan" type="button">Ambil 100 tUSDC gratis</button> ke dompetmu. Butuh sedikit MON untuk gas, ambil di <a href="https://faucet.monad.xyz" target="_blank" rel="noopener">faucet Monad</a>.</p>
               <p id="catatan-circle" class="dft-catatan">Belum punya USDC testnet? <a href="https://faucet.circle.com" target="_blank" rel="noopener">Ambil gratis di faucet Circle</a>, pilih jaringan Monad Testnet, lalu tempel alamat dompetmu.</p>
             </div>

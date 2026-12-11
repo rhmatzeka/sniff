@@ -387,8 +387,9 @@ pub fn render_report_lengkap(
             .map(|(t, e)| format!("{e}/tx/{t}")),
         share_title: title,
         badge: lencana && !basi,
-        badge_sampai: aktif_sampai.filter(|_| lencana && !basi).map(|t| t.format("%d-%m-%Y").to_string()),
-        badge_basi: aktif_sampai.filter(|_| lencana && basi).map(|t| t.format("%d-%m-%Y").to_string()),
+        // Strip tak terputus (U+2011): tanggal tidak terbelah di akhir baris.
+        badge_sampai: aktif_sampai.filter(|_| lencana && !basi).map(|t| t.format("%d\u{2011}%m\u{2011}%Y").to_string()),
+        badge_basi: aktif_sampai.filter(|_| lencana && basi).map(|t| t.format("%d\u{2011}%m\u{2011}%Y").to_string()),
         perpanjang: aktif_sampai
             .filter(|t| !uji_akun && *t - kini <= chrono::Duration::days(7))
             .map(|_| {
@@ -933,7 +934,7 @@ mod tests {
         let sampai = chrono::Utc::now() + chrono::Duration::days(20);
         let out = render_report_lengkap(Some(&aman), false, BASE, true, None, Some(sampai));
         assert!(out.body.contains("Terverifikasi Sniff"));
-        assert!(out.body.contains(&format!("Lencana aktif sampai {}.", sampai.format("%d-%m-%Y"))));
+        assert!(out.body.contains(&format!("Lencana aktif sampai {}.", sampai.format("%d\u{2011}%m\u{2011}%Y"))));
         assert!(!out.body.contains("Perpanjang langganan"), "masih lama, belum perlu perpanjang");
         let hampir = render_report_lengkap(Some(&aman), false, BASE, true, None, Some(chrono::Utc::now() + chrono::Duration::days(5)));
         assert!(hampir.body.contains("Perpanjang langganan"));
@@ -946,7 +947,7 @@ mod tests {
         let out = render_report_lengkap(Some(&aman), false, BASE, true, None, Some(lewat));
         assert!(!out.body.contains("Terverifikasi Sniff"));
         assert!(out.body.contains("Lencana kedaluwarsa"));
-        assert!(out.body.contains(&format!("berakhir {}", lewat.format("%d-%m-%Y"))));
+        assert!(out.body.contains(&format!("berakhir {}", lewat.format("%d\u{2011}%m\u{2011}%Y"))));
         assert!(out.body.contains("Perpanjang langganan"));
         assert!(out.body.contains("/daftar?link="));
         // Vonis bukan Aman: tidak ada lencana sama sekali, tapi langganan tetap bisa diperpanjang.
