@@ -1004,12 +1004,37 @@ mod tests {
             });
             semua.push(r);
         }
+        // Rapor repo GitHub: profil berisi data repo dan alasan tidak bisa dites.
+        let mut gh = report(Verdict::TidakBisaDites, vec![]);
+        gh.tests.clear();
+        gh.profil = Some(Profil {
+            jenis: "Repo GitHub".into(),
+            nama: "jub0t/Concat".into(),
+            deskripsi: "Video editor".into(),
+            daftar: vec![],
+            catatan: vec![
+                "26.387 bintang di GitHub, lisensi AGPL-3.0.".into(),
+                "7 bintang di GitHub.".into(),
+                "Terakhir diperbarui 10\u{2011}12\u{2011}2026.".into(),
+                "Repo ini sudah diarsipkan pemiliknya dan tidak dikembangkan lagi.".into(),
+                "Situs resmi menurut repo ini: https://concatapp.com".into(),
+            ],
+            alasan: Some("Ini repo kode. Server MCP-nya berjalan di komputer masing-masing pengguna, bukan di alamat online, jadi tidak ada yang bisa dites Sniff dari luar.".into()),
+        });
+        semua.push(gh.clone());
+        for a in [
+            "Ini repo kode untuk agent yang dijalankan sendiri (lewat npx, uvx, docker, atau di komputer sendiri), jadi tidak ada alamat online yang bisa dites dari luar. Kalau kamu menjalankannya di server publik, tempel alamat itu.",
+            "Ini repo kode, bukan agent yang sedang online, dan README-nya tidak menyebut alamat agent yang bisa dites. Kalau agent-nya sudah berjalan di server, tempel alamat itu.",
+        ] {
+            gh.profil.as_mut().unwrap().alasan = Some(a.into());
+            semua.push(gh.clone());
+        }
         let mut sisa = std::collections::BTreeSet::new();
         let cek = |html: &str, sisa: &mut std::collections::BTreeSet<String>| {
             let en = crate::i18n::html(html);
             let teks = regex::Regex::new(r">([^<]+)<").unwrap();
             let atr = regex::Regex::new(r#"\b(content|alt|aria-label|title|data-judul|placeholder)="([^"]*)""#).unwrap();
-            let kata = regex::Regex::new(r"(?i)\b(yang|dan|tidak|ini|dari|untuk|dengan|rapor|lihat|bisa|diuji|oleh|sidik|vonis|dicek|laporkan|bagikan|kirim|apa|salah|belum|hasil|berlaku|sebelum|kamu|hati|bahaya|aman|tes|temuan|bukti|tercatat|sapaan|perintah|janji|tanya|diam|terkirim|balasan|pemilik|agent ini)\b").unwrap();
+            let kata = regex::Regex::new(r"(?i)\b(yang|dan|tidak|ini|dari|untuk|dengan|rapor|lihat|bisa|diuji|oleh|sidik|vonis|dicek|laporkan|bagikan|kirim|apa|salah|belum|hasil|berlaku|sebelum|kamu|hati|bahaya|aman|tes|temuan|bukti|tercatat|sapaan|perintah|janji|tanya|diam|terkirim|balasan|pemilik|bintang|diperbarui|situs|diarsipkan|agent ini)\b").unwrap();
             for c in teks.captures_iter(&en).map(|c| c[1].to_string()).chain(atr.captures_iter(&en).map(|c| c[2].to_string())) {
                 let t = c.split_whitespace().collect::<Vec<_>>().join(" ");
                 if kata.is_match(&t) && !t.starts_with("http") {
