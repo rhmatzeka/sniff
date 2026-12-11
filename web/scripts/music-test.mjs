@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module';
 import { readdirSync } from 'node:fs';
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? '/home/mats/Projects/mentaribo/node_modules/playwright-core');
+const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const base = process.env.BASE ?? 'http://127.0.0.1:8080';
 const dir = new URL('../dist/_astro/', import.meta.url).pathname;
 const chunk = readdirSync(dir).find((f) => f.startsWith('music.') && f.endsWith('.js'));

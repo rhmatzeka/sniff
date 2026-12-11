@@ -2,7 +2,7 @@
 // Pakai: BASE=http://127.0.0.1:8080 REPORT_ID=<id> node scripts/overflow.mjs
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? '/home/mats/Projects/mentaribo/node_modules/playwright-core');
+const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? 'playwright-core');
 const base = process.env.BASE ?? 'http://127.0.0.1:8080';
 const chrome = process.env.CHROME_PATH ?? `${process.env.HOME}/.cache/ms-playwright/chromium-1243/chrome-linux64/chrome`;
 const paths = ['/', '/daftar', `/r/${process.env.REPORT_ID ?? '44692758-a84c-4932-9954-c3ef75144212'}`];
