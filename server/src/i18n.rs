@@ -74,6 +74,14 @@ static POLA: LazyLock<Vec<Pola>> = LazyLock::new(|| {
         p(r"^Kotak chat di halaman ini membuka aplikasi chat di (.+) pada tab baru, dan Sniff belum bisa masuk ke sana\. Biasanya aplikasi itu perlu login atau menolak pengecek otomatis\. Tempel link (.+) langsung, atau kalau perlu login, cek lewat ekstensi Sniff\.$", |c| {
             format!("The chat box on this page opens a chat app at {} in a new tab, and Sniff can't get in there yet. That app usually needs a login or blocks automated checkers. Paste the {} link directly, or if it needs a login, check it with the Sniff extension.", &c[1], &c[2])
         }),
+        p(r"^Kode ini berisi ([\d.]+) tool MCP, sebagian mungkin hanya aktif lewat pengaturan\. Daftarnya dibaca dari kode, tidak ada tool yang dijalankan\.$", |c| {
+            format!("This code contains {} MCP tools; some may only be switched on by a setting. The list is read from the code; no tool was run.", c[1].replace('.', ","))
+        }),
+        p(r"^Yang ditampilkan (\d+) tool, yang berisiko lebih dulu\.$", |c| format!("Showing {} tools, riskiest first.", &c[1])),
+        // Tanda di daftar tool profil MCP.
+        p(r"(?s)^(.*) \[bisa mengubah/menghapus data\]$", |c| format!("{} [can change or delete data]", &c[1])),
+        p(r"(?s)^(.*) \[hati-hati\]$", |c| format!("{} [caution]", &c[1])),
+        p(r"(?s)^(.*) \[BAHAYA\]$", |c| format!("{} [DANGER]", &c[1])),
         p(r"^Sniff membaca ([\d.]+) file kode dari ([\d.]+) file di repo ini, tanpa menjalankannya\.$", |c| {
             format!("Sniff read {} code files out of {} files in this repo, without running them.", c[1].replace('.', ","), c[2].replace('.', ","))
         }),
