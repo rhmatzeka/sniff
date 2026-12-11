@@ -145,7 +145,7 @@ impl X402Cfg {
             "error": error,
             "resource": {
                 "url": resource_url,
-                "description": "Deep security audit of an AI agent by Sniff",
+                "description": "Deep security audit of an AI agent by Sniff, 30-day subscription",
                 "mimeType": "application/json",
                 "serviceName": "Sniff",
             },
