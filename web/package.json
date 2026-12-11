@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/terjemah.mjs",
+    "build": "astro build && node scripts/translate.mjs",
     "check": "astro check",
     "test": "vitest run --passWithNoTests"
   },

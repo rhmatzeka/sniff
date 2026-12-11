@@ -115,9 +115,9 @@ async fn tampil_rapor(ws: &WebState, id: &str, en: bool) -> Response {
     };
     let mut rendered = if en {
         crate::render::RenderedReport {
-            head: crate::bahasa::html(&rendered.head)
+            head: crate::i18n::html(&rendered.head)
                 .replacen(r#"<meta property="og:locale" content="id_ID">"#, r#"<meta property="og:locale" content="en_US">"#, 1),
-            body: crate::bahasa::html(&rendered.body),
+            body: crate::i18n::html(&rendered.body),
             status: rendered.status,
         }
     } else {
@@ -142,7 +142,7 @@ async fn cache_headers(req: axum::extract::Request, next: axum::middleware::Next
         .get(header::CONTENT_TYPE)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.starts_with("text/html"));
-    // Aset desain (/_astro, /fonts, /komik, /musik) diberi `private` oleh penjaga::penjaga.
+    // Aset desain (/_astro, /fonts, /comic, /music) diberi `private` oleh design_guard::penjaga.
     let value = if path.starts_with("/_astro/") {
         "private, max-age=31536000, immutable"
     } else if is_html {
@@ -207,7 +207,7 @@ pub fn app(state: AppState, web_dist: Option<std::path::PathBuf>) -> Router {
     router
         .layer(axum::middleware::from_fn(cache_headers))
         .layer(CompressionLayer::new().gzip(true).br(true))
-        .layer(axum::middleware::from_fn(crate::penjaga::penjaga))
+        .layer(axum::middleware::from_fn(crate::design_guard::penjaga))
 }
 
 /// `x-bahasa: en` (atau `?bahasa=en` untuk SSE): terjemahkan pesan galat JSON ke bahasa Inggris.
@@ -269,7 +269,7 @@ fn terjemah_galat(v: &mut Value) {
                 if k == "error"
                     && let Value::String(s) = x
                 {
-                    *s = crate::bahasa::teks(s);
+                    *s = crate::i18n::teks(s);
                 } else {
                     terjemah_galat(x);
                 }
@@ -355,7 +355,7 @@ fn err(status: StatusCode, text: &str) -> Response {
 
 /// Hasil uji akurasi mingguan terakhir yang sudah selesai (publik, untuk halaman /akurasi).
 async fn akurasi(State(st): State<AppState>) -> Response {
-    match crate::akurasi::terakhir(&st.store).await {
+    match crate::accuracy::terakhir(&st.store).await {
         Ok(Some(r)) => Json(r).into_response(),
         Ok(None) => Json(json!({ "belum": true })).into_response(),
         Err(e) => internal(e),
@@ -897,7 +897,7 @@ fn x402_tagih(st: &AppState, x: &crate::x402::X402Cfg, pesan: &str) -> Response 
         st.public_base_url.trim_end_matches('/')
     );
     // Header dibaca mesin (klien x402 di mana pun): pesannya selalu bahasa Inggris.
-    let pr = crate::x402::b64_json(&x.payment_required(&url, &crate::bahasa::teks(pesan)));
+    let pr = crate::x402::b64_json(&x.payment_required(&url, &crate::i18n::teks(pesan)));
     let mut r = (
         StatusCode::PAYMENT_REQUIRED,
         Json(json!({ "error": pesan, "price": x.harga_label(), "x402Version": 2 })),
@@ -2838,7 +2838,7 @@ mod tests {
         assert!(alasan_x402("kode_baru").contains("kode_baru"));
         // Semua pesan punya terjemahan.
         for k in ["invalid_exact_evm_signature", "invalid_exact_evm_network_mismatch", "settle_failed"] {
-            assert_ne!(crate::bahasa::teks(&alasan_x402(k)), alasan_x402(k), "{k}");
+            assert_ne!(crate::i18n::teks(&alasan_x402(k)), alasan_x402(k), "{k}");
         }
     }
 

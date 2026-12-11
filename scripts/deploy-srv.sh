@@ -37,7 +37,7 @@ if [ "$SKIP_BUILD" = 0 ]; then
   run env CC_x86_64_unknown_linux_musl=musl-gcc cargo build --release --target "$TARGET" --manifest-path server/Cargo.toml
   echo "== build web =="
   run npm --prefix web ci
-  run scripts/zip-ekstensi.sh
+  run scripts/zip-extension.sh
   run npm --prefix web run build
 fi
 BIN="server/target/$TARGET/release/cek-agent"

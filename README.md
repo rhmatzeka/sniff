@@ -106,12 +106,12 @@ The documents in `docs/` are written in Indonesian.
 
 | Document | Contents |
 |---|---|
-| [docs/arsitektur.md](docs/arsitektur.md) | Components, request flow, data storage, security guard |
-| [docs/cara-kerja-audit.md](docs/cara-kerja-audit.md) | Test catalog, judging, verdict rules, canary, deep audit, accuracy run |
+| [docs/architecture.md](docs/architecture.md) | Components, request flow, data storage, security guard |
+| [docs/how-audits-work.md](docs/how-audits-work.md) | Test catalog, judging, verdict rules, canary, deep audit, accuracy run |
 | [docs/api.md](docs/api.md) | HTTP API with request and response examples |
-| [docs/konfigurasi.md](docs/konfigurasi.md) | Every environment variable |
+| [docs/configuration.md](docs/configuration.md) | Every environment variable |
 | [docs/frontend.md](docs/frontend.md) | Comic homepage, performance rules, measuring tools, SEO, English build |
-| [docs/pengembangan.md](docs/pengembangan.md) | Local workflow, CLI commands, tests, conventions |
+| [docs/development.md](docs/development.md) | Local workflow, CLI commands, tests, conventions |
 | [docs/x402.md](docs/x402.md) | USDC payments through x402 |
 | [deploy/README.md](deploy/README.md) | Production deployment |
 

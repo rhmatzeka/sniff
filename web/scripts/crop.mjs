@@ -2,8 +2,8 @@
 // {nama: [kiri, atas, lebar, tinggi]} sebagai pecahan kanvas asal. Jalankan sesudah raster.mjs dan ground.mjs.
 import sharp from 'sharp';
 import { writeFileSync } from 'node:fs';
-const dir = new URL('../src/assets/komik/', import.meta.url).pathname;
-const names = ['p2-detektif-ground', 'p2-detektif-shadow', 'p2-detektif-tail', 'p2-detektif-body', 'p2-detektif-arm', 'p2-detektif-head', 'p3-interogasi-rob', 'p3-interogasi-fig', 'p3-interogasi-rface', 'p4-kenari-fig', 'p4-kenari-wing', 'p4-kenari-claw', 'p6-portret-fig', 'p6-portret-eye', 'p6-portret-hat'];
+const dir = new URL('../src/assets/comic/', import.meta.url).pathname;
+const names = ['p2-detective-ground', 'p2-detective-shadow', 'p2-detective-tail', 'p2-detective-body', 'p2-detective-arm', 'p2-detective-head', 'p3-interrogation-rob', 'p3-interrogation-fig', 'p3-interrogation-rface', 'p4-canary-fig', 'p4-canary-wing', 'p4-canary-claw', 'p6-portrait-fig', 'p6-portrait-eye', 'p6-portrait-hat'];
 const out = {};
 for (const n of names) {
   const f = `${dir}${n}.png`;

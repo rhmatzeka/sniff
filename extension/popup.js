@@ -12,7 +12,7 @@ document.getElementById('cek').addEventListener('click', async () => {
     return;
   }
   try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['balasan.js', 'uji.js'] });
+    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['reply.js', 'probe.js'] });
     window.close();
   } catch {
     tampilGalat('Halaman ini tidak bisa dicek. Buka halaman chat agent-nya dulu.');

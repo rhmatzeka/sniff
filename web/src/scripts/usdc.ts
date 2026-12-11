@@ -1,7 +1,7 @@
 // Bayar audit mendalam dengan USDC lewat x402: dompet browser (EIP-1193) menandatangani satu izin
 // transfer EIP-3009 untuk jumlah pas ke alamat Sniff; facilitator yang mengirimkannya (tanpa gas).
 // viem dan klien x402 baru dimuat saat tombol bayar ditekan.
-import { EN, t } from './bahasa';
+import { EN, t } from './i18n';
 
 export type InfoUsdc = {
   enabled: boolean;

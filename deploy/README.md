@@ -134,4 +134,4 @@ Dua aturan Monad yang memengaruhi kode:
 - Gas ditagih sesuai gas limit, bukan gas yang terpakai, dan base fee minimal 100 gwei. Kuras canary (21.000 gas) bisa makan sampai ~0,004 MON, jadi canary diisi 0,01 MON.
 - Reserve balance: dompet bersaldo di bawah 10 MON hanya boleh mengirim nilai kalau tidak mengirim transaksi lain dalam 3 blok terakhir. `AlloyChain::fund` menunggu 2 detik sejak kiriman terakhir penulis. Canary baru selalu lolos karena transaksi kurasnya transaksi pertama.
 
-Agent demo ERC-8004 bisa dicek di `https://testnet.monadscan.com/nft/0x8Bc305D27413a5722612a94B84ee8907a3C5792C/1`. Untuk mendaftar ulang: `scripts/daftar-8004-demo.sh`.
+Agent demo ERC-8004 bisa dicek di `https://testnet.monadscan.com/nft/0x8Bc305D27413a5722612a94B84ee8907a3C5792C/1`. Untuk mendaftar ulang: `scripts/register-8004-demo.sh`.
