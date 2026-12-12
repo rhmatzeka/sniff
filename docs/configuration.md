@@ -27,7 +27,7 @@ Saat `serve` dijalankan, server mencetak peringatan untuk konfigurasi yang belum
 | `ALLOW_PRIVATE_TARGETS` | mati | `1` mengizinkan target di alamat privat (hanya untuk uji lokal) |
 | `AUDIT_PAUSE_MS` | `3000` | Jeda antar pesan tes (ms) |
 | `CHROME_PATH` | cari otomatis | Lokasi Chrome/Chromium untuk web chat |
-| `GITHUB_TOKEN` | | Opsional. Token GitHub (tanpa izin apa pun) untuk API GitHub saat memeriksa repo. Tanpa token batasnya 60 permintaan per jam per IP, dan satu cek repo memakai 2 |
+| `GITHUB_TOKEN` | | Opsional. Token GitHub (tanpa izin apa pun) untuk API GitHub saat memeriksa repo. Tanpa token batasnya 60 permintaan per jam per IP (dipakai bersama semua perangkat di jaringan itu), dan satu cek repo memakai 2. Kalau kuota habis, daftar file repo diambil lewat `git clone` tanpa isi file (butuh `git` di server), tapi data bintang/lisensi tidak tampil |
 | `DEMO_BUKTI_FILE` | | Berkas kode bukti agar agent demo bisa diklaim di alur pemilik |
 
 ## Penilai LLM

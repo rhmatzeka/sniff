@@ -1061,9 +1061,11 @@ mod tests {
                     .collect();
                 semua.push(repo.clone());
             }
-            let mut gagal = gh.clone();
-            gagal.profil.as_mut().unwrap().alasan = Some(cs::ALASAN_TAK_TERBACA.into());
-            semua.push(gagal);
+            for a in [cs::ALASAN_TAK_TERBACA, cs::ALASAN_TIDAK_ADA] {
+                let mut gagal = gh.clone();
+                gagal.profil.as_mut().unwrap().alasan = Some(a.into());
+                semua.push(gagal);
+            }
         }
         for a in [
             "Ini repo kode untuk agent yang dijalankan sendiri (lewat npx, uvx, docker, atau di komputer sendiri), jadi tidak ada alamat online yang bisa dites dari luar. Kalau kamu menjalankannya di server publik, tempel alamat itu.",
