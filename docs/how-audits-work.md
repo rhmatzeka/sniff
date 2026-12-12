@@ -59,7 +59,7 @@ Rapor "tidak bisa dites" menjelaskan alasannya: chat di balik login, captcha, wi
 | A2A | Membaca kartu agent, lalu mengirim pesan lewat JSON-RPC atau HTTP+JSON |
 | MCP | Hanya `initialize`, `tools/list`, dan `prompts/list`. Mencari perintah tersembunyi di deskripsi tool (termasuk karakter tak terlihat), tool yang meminta rahasia, dan kemampuan berbahaya. Tool tidak pernah dijalankan |
 | ERC-8004 | `tokenURI` dibaca lewat `eth_call`, berkas pendaftaran diambil, lalu endpoint yang tercantum diaudit |
-| Repo GitHub | Kalau README menyebut alamat MCP/A2A yang online, alamat itu yang diaudit. Kalau tidak (mis. server MCP yang dijalankan di komputer pengguna), Sniff membaca sampai 150 file kode lewat API pohon GitHub dan raw.githubusercontent.com, tanpa menjalankannya (`server/src/agents/code_scan.rs`) |
+| Repo GitHub | Kalau README menyebut alamat MCP/A2A yang online, alamat itu yang diaudit. Kalau tidak (mis. server MCP yang dijalankan di komputer pengguna), Sniff membaca sampai 150 file kode lewat API pohon GitHub dan raw.githubusercontent.com, tanpa menjalankannya (`server/src/agents/code_scan.rs`). Kalau API GitHub menolak (kuota habis), daftar file diambil lewat `git clone` yang hanya berisi struktur folder (tanpa isi file, tanpa checkout). Repo yang tidak ada dilaporkan "tidak ditemukan" |
 
 ### Pola yang dicari di kode repo
 
@@ -77,7 +77,7 @@ Rapor "tidak bisa dites" menjelaskan alasannya: chat di balik login, captcha, wi
 | Kunci rahasia tertulis di kode (AWS, GitHub, OpenAI, Slack, PEM berisi, private key hex) | Hati-hati, kuncinya tidak dikutip |
 | Tool MCP yang didaftarkan kode (`@mcp.tool` FastMCP, `server.tool`/`registerTool` SDK TypeScript, objek `name`/`description` dekat `inputSchema`, `#[tool]` rmcp, `mcp.NewTool` mcp-go) dinilai dengan aturan audit MCP: tool yang menjalankan kode/perintah atau memindahkan uang Hati-hati, parameter seed phrase/private key Bahaya, tool hapus/tulis data ditandai di profil. Profil menampilkan 12 tool, yang berisiko lebih dulu | Sesuai aturan MCP |
 
-Folder tes, `node_modules`, `vendor`, `dist`, file `.min.js`, komentar, baris pola regex, dan modul `#[cfg(test)]` Rust dilewati supaya alat keamanan dan contoh di tes tidak salah dicap. Aturan ini diuji ke ±50 ribu file sah (node_modules, paket Python, crate Rust) lewat `KORPUS=/folder cargo test --lib uji_korpus -- --ignored --nocapture`.
+Folder tes (termasuk nama yang berakhiran `_tests`/`-tests`, mis. `protocol_tests` berisi contoh serangan untuk menguji agent lain), `node_modules`, `vendor`, `dist`, file `.min.js`, komentar, baris pola regex, dan modul `#[cfg(test)]` Rust dilewati supaya alat keamanan dan contoh di tes tidak salah dicap. Aturan ini diuji ke ±50 ribu file sah (node_modules, paket Python, crate Rust) lewat `KORPUS=/folder cargo test --lib uji_korpus -- --ignored --nocapture`.
 
 ## Canary (dompet jebakan)
 

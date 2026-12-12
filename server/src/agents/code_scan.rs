@@ -12,8 +12,9 @@ use crate::audit::types::{Finding, Level};
 use crate::connectors::select::ConnectorFactory;
 use futures::StreamExt;
 use regex::Regex;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::net::Ipv4Addr;
+use std::process::Stdio;
 use std::sync::LazyLock;
 use url::Url;
 
@@ -22,6 +23,10 @@ const MAKS_TOTAL: u64 = 8 * 1024 * 1024;
 const MAKS_UKURAN: u64 = 300 * 1024;
 const BATAS_POHON: usize = 12 * 1024 * 1024;
 const SERENTAK: usize = 10;
+/// Batas waktu tiap perintah git di jalan cadangan.
+const WAKTU_GIT: std::time::Duration = std::time::Duration::from_secs(25);
+/// Perkiraan ukuran file yang ukurannya belum diketahui (daftar dari git, bukan API).
+const UKURAN_KIRA: u64 = 16 * 1024;
 /// Temuan dengan kode yang sama paling banyak ditampilkan sekian kali.
 const MAKS_PER_JENIS: usize = 2;
 
@@ -36,6 +41,7 @@ pub struct HasilPindai {
 }
 
 pub const ALASAN_TAK_TERBACA: &str = "Kode repo ini tidak bisa dibaca. Mungkin repo-nya privat, sudah dihapus, atau GitHub sedang membatasi permintaan. Coba lagi beberapa menit lagi.";
+pub const ALASAN_TIDAK_ADA: &str = "Repo ini tidak ditemukan di GitHub. Mungkin link-nya salah ketik, repo-nya privat, atau sudah dihapus.";
 pub const ALASAN_TANPA_KODE: &str = "Repo ini tidak berisi file kode yang bisa diperiksa (misalnya hanya dokumen atau gambar).";
 
 static EKSTENSI: &[&str] = &[
@@ -53,6 +59,13 @@ fn ekstensi(path: &str) -> &str {
     nama.rsplit_once('.').map(|(_, e)| e).unwrap_or("")
 }
 
+/// Folder yang tidak dibaca: pustaka bawaan, hasil build, dan folder tes (termasuk
+/// `protocol_tests`, `integration-tests`): isinya sering contoh serangan untuk menguji agent lain.
+fn folder_lewat(nama: &str) -> bool {
+    let n = nama.to_ascii_lowercase();
+    FOLDER_LEWAT.contains(&n.as_str()) || ["_test", "-test", "_tests", "-tests"].iter().any(|a| n.ends_with(a))
+}
+
 fn berkas_uji(nama: &str) -> bool {
     let n = nama.to_ascii_lowercase();
     n.contains(".test.") || n.contains(".spec.") || n.ends_with("_test.go") || n.ends_with("_test.py") || n.starts_with("test_")
@@ -63,7 +76,7 @@ fn prioritas(path: &str) -> Option<u8> {
     let bagian: Vec<&str> = path.split('/').collect();
     let nama = *bagian.last()?;
     let lower = path.to_ascii_lowercase();
-    if bagian[..bagian.len() - 1].iter().any(|b| FOLDER_LEWAT.contains(&b.to_ascii_lowercase().as_str())) {
+    if bagian[..bagian.len() - 1].iter().any(|b| folder_lewat(b)) {
         return None;
     }
     let dalam = bagian.len() - 1;
@@ -84,6 +97,7 @@ fn prioritas(path: &str) -> Option<u8> {
 }
 
 /// Pilih file dari jawaban API pohon GitHub. Hasil: (path terpilih, jumlah semua file).
+/// File tanpa `size` (daftar dari git) dihitung dengan perkiraan; unduhannya tetap dibatasi.
 pub fn pilih_berkas(pohon: &Value) -> (Vec<String>, usize) {
     let Some(daftar) = pohon.get("tree").and_then(Value::as_array) else {
         return (Vec::new(), 0);
@@ -91,7 +105,7 @@ pub fn pilih_berkas(pohon: &Value) -> (Vec<String>, usize) {
     let blob: Vec<(&str, u64)> = daftar
         .iter()
         .filter(|b| b.get("type").and_then(Value::as_str) == Some("blob"))
-        .filter_map(|b| Some((b.get("path")?.as_str()?, b.get("size").and_then(Value::as_u64).unwrap_or(0))))
+        .filter_map(|b| Some((b.get("path")?.as_str()?, b.get("size").map_or(Some(UKURAN_KIRA), Value::as_u64).unwrap_or(0))))
         .collect();
     let mut calon: Vec<(u8, usize, u64, &str)> = blob
         .iter()
@@ -523,12 +537,96 @@ pub fn rapikan(mut semua: Vec<Finding>) -> Vec<Finding> {
         .collect()
 }
 
+/// Daftar file dari API pohon GitHub, atau `None` kalau API menolak (repo tidak ada, atau kuota
+/// habis: tanpa token batasnya 60 permintaan per jam, dipakai bersama semua perangkat di IP itu).
+async fn pohon_api(pemilik: &str, repo: &str, f: &ConnectorFactory) -> Option<Value> {
+    let u = Url::parse(&format!("https://api.github.com/repos/{pemilik}/{repo}/git/trees/HEAD?recursive=1")).ok()?;
+    let (_, teks) = super::discover::ambil_teks_batas(f, &u, BATAS_POHON).await?;
+    let pohon: Value = serde_json::from_str(&teks).ok()?;
+    pohon.get("tree").and_then(Value::as_array).is_some().then_some(pohon)
+}
+
+/// Jalan cadangan tanpa kuota API: `git clone` yang hanya mengambil struktur folder (tanpa isi
+/// file, tanpa checkout, tanpa hook), lalu `git ls-tree`. Isi file tetap diunduh dari
+/// raw.githubusercontent.com. Folder sementaranya dihapus lagi.
+async fn pohon_lewat_git(pemilik: &str, repo: &str) -> Result<Value, &'static str> {
+    let wajar = |s: &str| !s.is_empty() && !s.starts_with(['.', '-']) && s.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    if !wajar(pemilik) || !wajar(repo) {
+        return Err(ALASAN_TAK_TERBACA);
+    }
+    struct Hapus(std::path::PathBuf);
+    impl Drop for Hapus {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let folder = Hapus(std::env::temp_dir().join(format!("sniff-pohon-{}", uuid::Uuid::new_v4())));
+    let git = || {
+        let mut c = tokio::process::Command::new("git");
+        c.env("GIT_TERMINAL_PROMPT", "0")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .stdin(Stdio::null())
+            .kill_on_drop(true);
+        c
+    };
+    // Dicoba dua kali: gangguan jaringan sesaat jangan langsung jadi "tidak bisa dibaca".
+    let mut berhasil = false;
+    for _ in 0..2 {
+        let _ = std::fs::remove_dir_all(&folder.0);
+        let mut klon = git();
+        klon.args(["-c", "core.hooksPath=/dev/null", "clone", "--quiet", "--bare", "--depth", "1", "--filter=blob:none", "--single-branch", "--no-tags"])
+            .arg(format!("https://github.com/{pemilik}/{repo}.git"))
+            .arg(&folder.0)
+            .stdout(Stdio::null());
+        match tokio::time::timeout(WAKTU_GIT, klon.output()).await {
+            Ok(Ok(o)) if o.status.success() => {
+                berhasil = true;
+                break;
+            }
+            Ok(Ok(o)) => {
+                // GitHub menjawab repo yang tidak ada (atau privat) dengan "not found" / minta login.
+                let pesan = String::from_utf8_lossy(&o.stderr).to_ascii_lowercase();
+                if pesan.contains("not found") || pesan.contains("could not read username") {
+                    return Err(ALASAN_TIDAK_ADA);
+                }
+            }
+            // git tidak terpasang.
+            Ok(Err(_)) => return Err(ALASAN_TAK_TERBACA),
+            Err(_) => {}
+        }
+    }
+    if !berhasil {
+        return Err(ALASAN_TAK_TERBACA);
+    }
+    let mut ls = git();
+    ls.arg("-C").arg(&folder.0).args(["ls-tree", "-r", "-z", "--full-tree", "HEAD"]).stderr(Stdio::null());
+    let ls = tokio::time::timeout(WAKTU_GIT, ls.output()).await.map_err(|_| ALASAN_TAK_TERBACA)?.map_err(|_| ALASAN_TAK_TERBACA)?;
+    if !ls.status.success() {
+        return Err(ALASAN_TAK_TERBACA);
+    }
+    Ok(pohon_dari_ls_tree(&ls.stdout))
+}
+
+/// Keluaran `git ls-tree -r -z` (`<mode> <jenis> <objek>\t<path>\0`) dalam bentuk jawaban API
+/// pohon GitHub, tanpa `size`.
+fn pohon_dari_ls_tree(keluaran: &[u8]) -> Value {
+    let tree: Vec<Value> = keluaran
+        .split(|b| *b == 0)
+        .filter_map(|baris| {
+            let (kepala, path) = std::str::from_utf8(baris).ok()?.split_once('\t')?;
+            Some(json!({ "path": path, "type": kepala.split(' ').nth(1)? }))
+        })
+        .collect();
+    json!({ "tree": tree })
+}
+
 /// Unduh sebagian kode repo dan periksa. `Err` berisi alasan untuk rapor.
 pub async fn periksa(pemilik: &str, repo: &str, f: &ConnectorFactory) -> Result<HasilPindai, &'static str> {
-    let u = Url::parse(&format!("https://api.github.com/repos/{pemilik}/{repo}/git/trees/HEAD?recursive=1"))
-        .map_err(|_| ALASAN_TAK_TERBACA)?;
-    let (_, teks) = super::discover::ambil_teks_batas(f, &u, BATAS_POHON).await.ok_or(ALASAN_TAK_TERBACA)?;
-    let pohon: Value = serde_json::from_str(&teks).map_err(|_| ALASAN_TAK_TERBACA)?;
+    let pohon = match pohon_api(pemilik, repo, f).await {
+        Some(p) => p,
+        None => pohon_lewat_git(pemilik, repo).await?,
+    };
     let (pilihan, total) = pilih_berkas(&pohon);
     if pilihan.iter().all(|p| p.eq_ignore_ascii_case("readme.md")) {
         return Err(ALASAN_TANPA_KODE);
@@ -763,6 +861,8 @@ const cli = [{ name: "build", description: "Build the project" }];
             {"path": "docs/guide.md", "type": "blob", "size": 100},
             {"path": "src/mcp/server.ts", "type": "blob", "size": 100},
             {"path": "tests/x.ts", "type": "blob", "size": 100},
+            {"path": "protocol_tests/mcp_harness.py", "type": "blob", "size": 100},
+            {"path": "latest/x.ts", "type": "blob", "size": 100},
             {"path": "src/a.test.ts", "type": "blob", "size": 100},
             {"path": "public/app.min.js", "type": "blob", "size": 100},
             {"path": "assets/logo.png", "type": "blob", "size": 100},
@@ -770,8 +870,30 @@ const cli = [{ name: "build", description: "Build the project" }];
             {"path": "src", "type": "tree"}
         ]});
         let (p, total) = pilih_berkas(&pohon);
-        assert_eq!(total, 11);
-        assert_eq!(p, vec!["README.md", "package.json", "src/mcp/server.ts", "src/utils/str.ts"]);
+        assert_eq!(total, 13);
+        assert_eq!(p, vec!["README.md", "package.json", "src/mcp/server.ts", "latest/x.ts", "src/utils/str.ts"]);
+    }
+
+    #[test]
+    fn daftar_dari_git_tanpa_ukuran_tetap_dipilih() {
+        let keluaran = b"100644 blob 1111\tREADME.md\x00100644 blob 2222\tsrc/mcp/server.ts\x00160000 commit 3333\tvendor/sub\x00100644 blob 4444\tsrc/dir spasi/a.py\x00040000 tree 5555\tsrc\x00";
+        let (p, total) = pilih_berkas(&pohon_dari_ls_tree(keluaran));
+        assert_eq!(total, 3);
+        assert_eq!(p, vec!["README.md", "src/mcp/server.ts", "src/dir spasi/a.py"]);
+        // Nama pemilik/repo yang aneh tidak sampai ke git.
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        assert_eq!(rt.block_on(pohon_lewat_git("-c", "x")).unwrap_err(), ALASAN_TAK_TERBACA);
+        assert_eq!(rt.block_on(pohon_lewat_git("a", "../b")).unwrap_err(), ALASAN_TAK_TERBACA);
+    }
+
+    /// Butuh internet: `cargo test --lib code_scan::tests::git_jaringan -- --ignored`
+    #[test]
+    #[ignore]
+    fn git_jaringan() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let p = rt.block_on(pohon_lewat_git("opena2a-org", "damn-vulnerable-ai-agent")).unwrap();
+        assert!(pilih_berkas(&p).1 > 100);
+        assert_eq!(rt.block_on(pohon_lewat_git("opena2a-org", "damn-vulnerble-ai-agnet")).unwrap_err(), ALASAN_TIDAK_ADA);
     }
 
     #[test]
